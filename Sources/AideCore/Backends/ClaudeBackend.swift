@@ -1,0 +1,94 @@
+import Foundation
+
+public final class ClaudeBackend: AgentBackend {
+    public var onEvent: ((AgentEvent) -> Void)?
+
+    private let claudePath: String, cuaDriverPath: String, model: String?
+    private let env: [String: String], workspace: URL
+    private var proc: LineProcess?
+    private var inTurn = false
+    private var interruptTimer: DispatchWorkItem?
+
+    public init(claudePath: String, cuaDriverPath: String, model: String?, env: [String: String], workspace: URL) {
+        self.claudePath = claudePath; self.cuaDriverPath = cuaDriverPath; self.model = model
+        self.env = env; self.workspace = workspace
+    }
+
+    static func mcpConfig(cuaDriverPath: String) -> String {
+        let cfg: [String: Any] = ["mcpServers": ["cua": ["command": cuaDriverPath, "args": ["mcp"]]]]
+        let data = try! JSONSerialization.data(withJSONObject: cfg)
+        return String(data: data, encoding: .utf8)!
+    }
+
+    func arguments() -> [String] {
+        var a = ["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
+                 "--include-partial-messages", "--strict-mcp-config",
+                 "--mcp-config", Self.mcpConfig(cuaDriverPath: cuaDriverPath),
+                 "--dangerously-skip-permissions", "--effort", "low",
+                 // 사용자 플러그인·훅·스킬을 안 불러와 빠르게
+                 "--setting-sources", "project", "--disable-slash-commands",
+                 "--append-system-prompt", PromptBuilder.systemPrompt]
+        if let m = model { a += ["--model", m] }
+        return a
+    }
+
+    public func start() throws {
+        var e = env
+        e["ENABLE_TOOL_SEARCH"] = "false"   // cua 도구를 처음부터 실어 왕복 한 번 줄임
+        let p = LineProcess(executable: claudePath, arguments: arguments(), environment: e, cwd: workspace)
+        p.onLine = { [weak self] line in
+            guard let self else { return }
+            for e in ClaudeStreamParser.events(fromLine: line) {
+                if e == .turnFinished || { if case .error = e { return true }; return false }() {
+                    self.inTurn = false
+                    self.interruptTimer?.cancel()
+                }
+                self.onEvent?(e)
+            }
+        }
+        p.onExit = { [weak self, weak p] code in
+            guard let self else { return }
+            self.interruptTimer?.cancel()
+            self.inTurn = false
+            if code != 0 && code != 15, let tail = p?.stderrTail, !tail.isEmpty {
+                self.onEvent?(.error(tail))
+            }
+            self.onEvent?(.exited)
+        }
+        try p.start()
+        proc = p
+    }
+
+    public func send(_ userTurn: String) throws {
+        guard let p = proc else { throw LineProcessError.notRunning }
+        let msg: [String: Any] = ["type": "user",
+                                  "message": ["role": "user", "content": [["type": "text", "text": userTurn]]]]
+        let data = try JSONSerialization.data(withJSONObject: msg)
+        try p.write(line: String(data: data, encoding: .utf8)!)
+        inTurn = true
+    }
+
+    public func interrupt() {
+        guard let p = proc, inTurn else { return }
+        let msg: [String: Any] = ["type": "control_request", "request_id": UUID().uuidString,
+                                  "request": ["subtype": "interrupt"]]
+        if let data = try? JSONSerialization.data(withJSONObject: msg) {
+            try? p.write(line: String(data: data, encoding: .utf8)!)
+        }
+        // 2초 안에 턴이 안 끝나면 프로세스를 끊는다 (→ .exited, 다음 질문 때 새로 띄움)
+        let work = DispatchWorkItem { [weak self] in
+            guard let self, self.inTurn else { return }
+            self.proc?.terminate()
+        }
+        interruptTimer = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2, execute: work)
+    }
+
+    public func stop() {
+        interruptTimer?.cancel()
+        proc?.onExit = nil
+        proc?.onLine = nil
+        proc?.terminate()
+        proc = nil
+    }
+}

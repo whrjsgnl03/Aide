@@ -64,6 +64,9 @@ import Testing
         for n in ["mcp__cua__get_window_state", "get_browser_state", "list_windows", "get_accessibility_tree", "zoom"] {
             #expect(ToolKind.classify(n) == .look)
         }
+        for n in ["ToolSearch", "Skill", "Task"] {   // Claude 내장 도구(대문자)는 조작이 아님
+            #expect(ToolKind.classify(n) == .look)
+        }
         for n in ["click", "type_text", "press_key", "mcp__cua__browser_click", "scroll", "hotkey", "whatever"] {
             #expect(ToolKind.classify(n) == .act)
         }

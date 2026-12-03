@@ -2,6 +2,8 @@ public enum ToolKind: Equatable {
     case look, act
 
     public static func classify(_ toolName: String) -> ToolKind {
+        // Claude 내장 도구(ToolSearch, Skill 등)는 대문자로 시작하고 화면을 건드리지 않는다
+        if let f = toolName.first, f.isUppercase { return .look }
         var name = toolName
         if name.hasPrefix("mcp__"), let r = name.range(of: "__", options: .backwards) {
             name = String(name[r.upperBound...])
