@@ -1,0 +1,38 @@
+import Foundation
+
+/// CLI를 구독 로그인으로만 돌리기 위해 API 라우팅 변수를 지우고, Finder 실행 시의 최소 PATH를 보강한다.
+public enum CleanEnvironment {
+    static let removedKeys: Set<String> = [
+        "ANTHROPIC_BASE_URL", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_API_KEY",
+        "GEMINI_API_KEY", "GOOGLE_API_KEY", "GOOGLE_GEMINI_BASE_URL",
+        "CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT",
+    ]
+    static let removedPrefixes = ["OPENAI_", "LITELLM_", "MONOROUTER_"]
+
+    public static func extraPaths(home: String) -> [String] {
+        ["\(home)/.local/bin", "/opt/homebrew/bin", "/usr/local/bin", "\(home)/.bun/bin", "\(home)/.npm-global/bin"]
+    }
+
+    public static func make(from env: [String: String], home: String) -> [String: String] {
+        var out = env.filter { key, _ in
+            !removedKeys.contains(key) && !removedPrefixes.contains(where: { key.hasPrefix($0) })
+        }
+        var parts = (env["PATH"] ?? "").split(separator: ":").map(String.init)
+        for p in extraPaths(home: home).reversed() where !parts.contains(p) { parts.insert(p, at: 0) }
+        for p in ["/usr/bin", "/bin", "/usr/sbin", "/sbin"] where !parts.contains(p) { parts.append(p) }
+        out["PATH"] = parts.joined(separator: ":")
+        return out
+    }
+}
+
+public enum ExecutableLocator {
+    public static func find(_ name: String, env: [String: String], home: String,
+                            isExecutable: (String) -> Bool = { FileManager.default.isExecutableFile(atPath: $0) }) -> String? {
+        let path = CleanEnvironment.make(from: env, home: home)["PATH"] ?? ""
+        for dir in path.split(separator: ":") {
+            let candidate = "\(dir)/\(name)"
+            if isExecutable(candidate) { return candidate }
+        }
+        return nil
+    }
+}

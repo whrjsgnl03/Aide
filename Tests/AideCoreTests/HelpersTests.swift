@@ -1,0 +1,71 @@
+import Testing
+@testable import AideCore
+
+@Suite struct EnvironmentTests {
+    @Test func cleanEnvRemovesApiRouting() {
+        let input = ["ANTHROPIC_BASE_URL": "x", "ANTHROPIC_AUTH_TOKEN": "x", "ANTHROPIC_API_KEY": "x",
+                     "OPENAI_API_KEY": "x", "OPENAI_BASE_URL": "x", "GEMINI_API_KEY": "x", "GOOGLE_API_KEY": "x",
+                     "GOOGLE_GEMINI_BASE_URL": "x", "MONOROUTER_KEY": "x", "LITELLM_MASTER_KEY": "x",
+                     "CLAUDECODE": "1", "CLAUDE_CODE_ENTRYPOINT": "cli", "HOME": "/Users/u", "LANG": "ko_KR.UTF-8"]
+        let out = CleanEnvironment.make(from: input, home: "/Users/u")
+        #expect(Set(out.keys) == ["HOME", "LANG", "PATH"])
+    }
+    @Test func cleanEnvExtendsMinimalPath() {
+        let out = CleanEnvironment.make(from: ["PATH": "/usr/bin:/bin"], home: "/Users/u")
+        let parts = out["PATH"]!.split(separator: ":").map(String.init)
+        for p in ["/Users/u/.local/bin", "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"] {
+            #expect(parts.contains(p))
+        }
+    }
+    @Test func locatorFindsInLocalBin() {
+        let path = ExecutableLocator.find("claude", env: ["PATH": "/usr/bin"], home: "/Users/u",
+                                          isExecutable: { $0 == "/Users/u/.local/bin/claude" })
+        #expect(path == "/Users/u/.local/bin/claude")
+    }
+    @Test func locatorReturnsNilWhenMissing() {
+        #expect(ExecutableLocator.find("claude", env: [:], home: "/Users/u", isExecutable: { _ in false }) == nil)
+    }
+}
+
+@Suite struct SpokenTextTests {
+    @Test func spokenShortAnswerWhole() {
+        #expect(SpokenText.make(from: "점화식이에요. 앞 두 항을 더해요.") == "점화식이에요. 앞 두 항을 더해요.")
+    }
+    @Test func spokenLongAnswerFirstSentence() {
+        #expect(SpokenText.make(from: "첫째예요. 둘째예요! 셋째예요?") == "첫째예요.")
+    }
+    @Test func spokenStripsMarkdown() {
+        #expect(SpokenText.make(from: "**중요**: `x`를 봐요.") == "중요: x를 봐요.")
+    }
+    @Test func spokenHandlesNewlinesAsBreaks() {
+        #expect(SpokenText.make(from: "첫 줄\n둘째 줄\n셋째 줄") == "첫 줄")
+    }
+    @Test func decimalNotSplit() {
+        #expect(SpokenText.make(from: "값은 3.14예요. 끝.") == "값은 3.14예요. 끝.")
+    }
+}
+
+@Suite struct PromptBuilderTests {
+    @Test func userTurnIncludesContext() {
+        let s = PromptBuilder.userTurn(transcript: "이거 뭐야", frontApp: "Safari", windowTitle: "BST - 위키백과")
+        #expect(s.contains("이거 뭐야") && s.contains("Safari") && s.contains("BST - 위키백과"))
+    }
+    @Test func userTurnOmitsMissing() {
+        let s = PromptBuilder.userTurn(transcript: "이거 뭐야", frontApp: nil, windowTitle: nil)
+        #expect(!s.contains("앱:") && !s.contains("창:"))
+    }
+    @Test func systemPromptExact() {
+        #expect(PromptBuilder.systemPrompt == "사용자는 말로 묻는다. 먼저 cua-driver 도구로 지금 화면(맨 앞 앱/창)을 확인하고, 짧고 쉬운 한국어로 답하라. 직접 해 달라고 하면 cua-driver로 조작하라. 결제·전송·삭제·제출처럼 되돌릴 수 없는 일은 하기 전에 한 번 물어보라. 답에 마크다운 기호를 쓰지 마라.")
+    }
+}
+
+@Suite struct ToolKindTests {
+    @Test func toolKindClassify() {
+        for n in ["mcp__cua__get_window_state", "get_browser_state", "list_windows", "get_accessibility_tree", "zoom"] {
+            #expect(ToolKind.classify(n) == .look)
+        }
+        for n in ["click", "type_text", "press_key", "mcp__cua__browser_click", "scroll", "hotkey", "whatever"] {
+            #expect(ToolKind.classify(n) == .act)
+        }
+    }
+}
