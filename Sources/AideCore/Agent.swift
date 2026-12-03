@@ -1,6 +1,7 @@
 import Foundation
 
 public enum AgentEvent: Equatable {
+    case messageStarted          // 새 답 메시지 시작: 앞서 나온 중간 말을 다음 글로 갈아끼운다
     case textDelta(String)
     case toolUse(name: String)
     case turnFinished

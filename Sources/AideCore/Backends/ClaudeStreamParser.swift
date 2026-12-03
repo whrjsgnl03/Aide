@@ -7,13 +7,13 @@ public enum ClaudeStreamParser {
               let type = obj["type"] as? String else { return [] }
         switch type {
         case "stream_event":
+            if let parent = obj["parent_tool_use_id"], !(parent is NSNull) { return [] }
+            if let ev = obj["event"] as? [String: Any], ev["type"] as? String == "message_start" { return [.messageStarted] }
             guard let ev = obj["event"] as? [String: Any],
                   ev["type"] as? String == "content_block_delta",
                   let delta = ev["delta"] as? [String: Any],
                   delta["type"] as? String == "text_delta",
                   let text = delta["text"] as? String else { return [] }
-            // 서브에이전트(parent_tool_use_id 있음)의 글은 답에 섞지 않는다
-            if let parent = obj["parent_tool_use_id"], !(parent is NSNull) { return [] }
             return [.textDelta(text)]
         case "assistant":
             guard let msg = obj["message"] as? [String: Any],

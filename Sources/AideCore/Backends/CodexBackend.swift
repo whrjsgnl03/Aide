@@ -1,0 +1,131 @@
+import Foundation
+
+public final class CodexBackend: AgentBackend {
+    public var onEvent: ((AgentEvent) -> Void)?
+
+    private let codexPath: String, cuaDriverPath: String, model: String?
+    private let env: [String: String], workspace: URL
+    private var proc: LineProcess?
+    private var nextId = 10
+    private var threadId: String?
+    private var turnId: String?
+    private var turnRequestId: Int?
+    private var pending: [String] = []
+    private var inTurn = false
+    private var interruptTimer: DispatchWorkItem?
+
+    static let developerInstructions = PromptBuilder.systemPrompt + " 스킬 문서나 파일을 읽지 말고 cua 도구를 바로 써라. 중간 설명 없이 최종 답만 말하라."
+
+    public init(codexPath: String, cuaDriverPath: String, model: String?, env: [String: String], workspace: URL) {
+        self.codexPath = codexPath; self.cuaDriverPath = cuaDriverPath; self.model = model
+        self.env = env; self.workspace = workspace
+    }
+
+    /// 사용자 config.toml 의 다른 MCP 서버 이름 (꺼서 빠르게)
+    static func otherMcpServers(configText: String) -> [String] {
+        let re = try! NSRegularExpression(pattern: #"^\[mcp_servers\.([^.\]]+)\]"#, options: .anchorsMatchLines)
+        let ns = configText as NSString
+        return re.matches(in: configText, range: NSRange(location: 0, length: ns.length))
+            .map { ns.substring(with: $0.range(at: 1)) }
+            .filter { $0 != "cua" }
+    }
+
+    func arguments() -> [String] {
+        var a = ["app-server",
+                 "-c", "mcp_servers.cua.command=\"\(cuaDriverPath)\"",
+                 "-c", "mcp_servers.cua.args=[\"mcp\"]",
+                 "-c", "model_reasoning_effort=\"low\""]
+        let cfg = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".codex/config.toml")
+        if let text = try? String(contentsOf: cfg, encoding: .utf8) {
+            for n in Self.otherMcpServers(configText: text) { a += ["-c", "mcp_servers.\(n).enabled=false"] }
+        }
+        if let m = model { a += ["-c", "model=\"\(m)\""] }
+        return a
+    }
+
+    public func start() throws {
+        let p = LineProcess(executable: codexPath, arguments: arguments(), environment: env, cwd: workspace)
+        p.onLine = { [weak self] in self?.handle(line: $0) }
+        p.onExit = { [weak self, weak p] code in
+            guard let self else { return }
+            self.interruptTimer?.cancel()
+            self.inTurn = false
+            if code != 0 && code != 15, let tail = p?.stderrTail, !tail.isEmpty { self.onEvent?(.error(tail)) }
+            self.onEvent?(.exited)
+        }
+        try p.start()
+        proc = p
+        try p.write(line: CodexRPC.request(id: 1, method: "initialize",
+                                           params: ["clientInfo": ["name": "aide", "version": "1.0"]]))
+    }
+
+    public func send(_ userTurn: String) throws {
+        guard proc != nil else { throw LineProcessError.notRunning }
+        inTurn = true
+        if threadId == nil { pending.append(userTurn); return }
+        try startTurn(userTurn)
+    }
+
+    private func startTurn(_ text: String) throws {
+        guard let p = proc, let tid = threadId else { return }
+        nextId += 1
+        turnRequestId = nextId
+        turnId = nil
+        try p.write(line: CodexRPC.request(id: nextId, method: "turn/start",
+                                           params: ["threadId": tid, "input": [["type": "text", "text": text]]]))
+    }
+
+    public func interrupt() {
+        guard let p = proc, inTurn else { return }
+        if let tid = threadId, let turn = turnId {
+            nextId += 1
+            try? p.write(line: CodexRPC.request(id: nextId, method: "turn/interrupt",
+                                                params: ["threadId": tid, "turnId": turn]))
+        }
+        pending.removeAll()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self, self.inTurn else { return }
+            self.proc?.terminate()
+        }
+        interruptTimer = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2, execute: work)
+    }
+
+    public func stop() {
+        interruptTimer?.cancel()
+        proc?.onExit = nil
+        proc?.onLine = nil
+        proc?.terminate()
+        proc = nil
+    }
+
+    private func handle(line: String) {
+        switch CodexRPC.parse(line: line) {
+        case .response(let id, let result, let error):
+            if let error, id <= 2 || id == turnRequestId {
+                inTurn = false
+                onEvent?(.error(error)); return
+            }
+            if id == 1 {
+                try? proc?.write(line: CodexRPC.notification(method: "initialized"))
+                try? proc?.write(line: CodexRPC.request(id: 2, method: "thread/start", params: [
+                    "cwd": workspace.path, "approvalPolicy": "never", "sandbox": "danger-full-access",
+                    "developerInstructions": Self.developerInstructions]))
+            } else if id == 2 {
+                threadId = CodexRPC.threadId(fromThreadStart: result)
+                let queued = pending; pending.removeAll()
+                for t in queued { try? startTurn(t) }
+            } else if id == turnRequestId {
+                turnId = CodexRPC.turnId(fromTurnStart: result)
+            }
+        case .event(let e):
+            if e == .turnFinished || { if case .error = e { return true }; return false }() {
+                inTurn = false
+                interruptTimer?.cancel()
+            }
+            onEvent?(e)
+        case .ignored:
+            break
+        }
+    }
+}

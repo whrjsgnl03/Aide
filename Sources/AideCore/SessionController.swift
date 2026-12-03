@@ -17,6 +17,7 @@ public final class SessionController: ObservableObject {
     private var turnInFlight = false
     private var ignoreUntilFinish = 0       // 중단한 턴의 늦은 이벤트를 버리기 위한 카운터
     private var lastActivity: Date?
+    private var replaceOnNextDelta = false
 
     public var isBusy: Bool { turnInFlight }
 
@@ -55,6 +56,7 @@ public final class SessionController: ObservableObject {
 
         guard let b = ensureBackend() else { return }
         answerText = ""
+        replaceOnNextDelta = false
         do {
             try b.send(PromptBuilder.userTurn(transcript: t, frontApp: frontApp, windowTitle: windowTitle))
             turnInFlight = true
@@ -75,6 +77,12 @@ public final class SessionController: ObservableObject {
         interruptIfBusy()
         resetBackend()
         _ = ensureBackend()
+    }
+
+    /// 앱 종료 시 CLI 프로세스를 남기지 않는다
+    public func shutdown() {
+        speaker.stop()
+        resetBackend()
     }
 
     public func replaceBackendFactory(_ make: @escaping () -> AgentBackend) {
@@ -136,8 +144,10 @@ public final class SessionController: ObservableObject {
         guard turnInFlight else { return }
         lastActivity = now()
         switch e {
+        case .messageStarted:
+            replaceOnNextDelta = true
         case .textDelta(let s):
-            answerText += s
+            if replaceOnNextDelta { answerText = s; replaceOnNextDelta = false } else { answerText += s }
         case .toolUse(let name):
             phase = ToolKind.classify(name) == .look ? .looking : .working
         case .turnFinished:

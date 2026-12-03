@@ -15,7 +15,8 @@ public enum BackendFactory {
         let ws = AideSettings.workspace
         switch provider {
         case .claude: return ClaudeBackend(claudePath: exe, cuaDriverPath: cua, model: model, env: env, workspace: ws)
-        case .codex, .agy: return UnavailableBackend(message: "\(provider.title)는 아직 연결 전이에요.")
+        case .codex: return CodexBackend(codexPath: exe, cuaDriverPath: cua, model: model, env: env, workspace: ws)
+        case .agy: return UnavailableBackend(message: "\(provider.title)는 아직 연결 전이에요.")
         }
     }
 }

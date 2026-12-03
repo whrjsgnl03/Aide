@@ -12,8 +12,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var bubble: BubblePanel!
     private var menu: MenuBarController!
     private var bag = Set<AnyCancellable>()
+    private var sigterm: DispatchSourceSignal?
+
+    func applicationWillTerminate(_ note: Notification) { session?.shutdown() }
+
+    /// pkill 등 SIGTERM 으로 끝날 때도 자식 CLI 를 정리한다
+    private func handleSigterm() {
+        signal(SIGTERM, SIG_IGN)
+        let src = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
+        src.setEventHandler { NSApp.terminate(nil) }
+        src.resume()
+        sigterm = src
+    }
 
     func applicationDidFinishLaunching(_ note: Notification) {
+        handleSigterm()
         Permissions.requestAll()
 
         session = SessionController(makeBackend: { BackendFactory.make(AideSettings.provider) },

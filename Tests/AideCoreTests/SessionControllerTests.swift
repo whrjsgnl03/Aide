@@ -135,3 +135,11 @@ final class Harness {
         #expect(h.c.answerText == "셋")
     }
 }
+
+@MainActor @Suite struct ShutdownTests {
+    @Test func shutdownStopsBackend() {
+        let h = Harness(); h.c.warmUp()
+        h.c.shutdown()
+        #expect(h.b.stopCount == 1)
+    }
+}
