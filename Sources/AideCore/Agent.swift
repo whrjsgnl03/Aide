@@ -1,0 +1,30 @@
+import Foundation
+
+public enum AgentEvent: Equatable {
+    case textDelta(String)
+    case toolUse(name: String)
+    case turnFinished
+    case error(String)
+    case exited
+}
+
+/// 상주 CLI 하나. 계약:
+/// - onEvent는 메인 스레드에서 호출한다.
+/// - interrupt() 뒤에는 반드시 그 턴의 .turnFinished 또는 .error 또는 .exited 를 한 번 보낸다.
+public protocol AgentBackend: AnyObject {
+    var onEvent: ((AgentEvent) -> Void)? { get set }
+    func start() throws
+    func send(_ userTurn: String) throws
+    func interrupt()
+    func stop()
+}
+
+public protocol Speaker: AnyObject {
+    func speak(_ text: String)
+    func stop()
+}
+
+public enum BubblePhase: Equatable {
+    case hidden, listening, thinking, looking, working, answered
+    case error(String)
+}

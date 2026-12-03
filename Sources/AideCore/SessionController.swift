@@ -1,0 +1,155 @@
+import Foundation
+
+@MainActor
+public final class SessionController: ObservableObject {
+    @Published public private(set) var phase: BubblePhase = .hidden
+    @Published public private(set) var userText = ""
+    @Published public private(set) var answerText = ""
+
+    private var makeBackend: () -> AgentBackend
+    private let speaker: Speaker
+    private let speakAnswers: () -> Bool
+    private let now: () -> Date
+    private let idleLimit: TimeInterval
+
+    private var backend: AgentBackend?
+    private var backendDead = false
+    private var turnInFlight = false
+    private var ignoreUntilFinish = 0       // 중단한 턴의 늦은 이벤트를 버리기 위한 카운터
+    private var lastActivity: Date?
+
+    public var isBusy: Bool { turnInFlight }
+
+    public init(makeBackend: @escaping () -> AgentBackend, speaker: Speaker,
+                speakAnswers: @escaping () -> Bool, now: @escaping () -> Date = Date.init,
+                idleLimit: TimeInterval = 600) {
+        self.makeBackend = makeBackend
+        self.speaker = speaker
+        self.speakAnswers = speakAnswers
+        self.now = now
+        self.idleLimit = idleLimit
+    }
+
+    public func warmUp() { _ = ensureBackend() }
+
+    public func listeningStarted() {
+        speaker.stop()
+        interruptIfBusy()
+        userText = ""
+        answerText = ""
+        phase = .listening
+    }
+
+    public func partialTranscript(_ text: String) {
+        guard phase == .listening else { return }
+        userText = text
+    }
+
+    public func finalTranscript(_ text: String, frontApp: String?, windowTitle: String?) {
+        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        userText = t
+        guard !t.isEmpty else { phase = .hidden; return }
+
+        if let last = lastActivity, now().timeIntervalSince(last) > idleLimit { resetBackend() }
+        lastActivity = now()
+
+        guard let b = ensureBackend() else { return }
+        answerText = ""
+        do {
+            try b.send(PromptBuilder.userTurn(transcript: t, frontApp: frontApp, windowTitle: windowTitle))
+            turnInFlight = true
+            phase = .thinking
+        } catch {
+            fail(error.localizedDescription)
+        }
+    }
+
+    public func escapePressed() {
+        guard turnInFlight else { return }
+        speaker.stop()
+        interruptIfBusy()
+        phase = answerText.isEmpty ? .hidden : .answered
+    }
+
+    public func newConversation() {
+        interruptIfBusy()
+        resetBackend()
+        _ = ensureBackend()
+    }
+
+    public func replaceBackendFactory(_ make: @escaping () -> AgentBackend) {
+        makeBackend = make
+        newConversation()
+    }
+
+    // MARK: - 내부
+
+    private func interruptIfBusy() {
+        guard turnInFlight, let b = backend else { return }
+        turnInFlight = false
+        ignoreUntilFinish += 1
+        b.interrupt()
+    }
+
+    private func ensureBackend() -> AgentBackend? {
+        if let b = backend, !backendDead { return b }
+        backend?.stop()
+        let b = makeBackend()
+        b.onEvent = { [weak self, weak b] e in
+            guard let self, let b, b === self.backend else { return }
+            self.handle(e)
+        }
+        backend = b
+        backendDead = false
+        ignoreUntilFinish = 0
+        do { try b.start() } catch { backendDead = true; fail(error.localizedDescription); return nil }
+        return b
+    }
+
+    private func resetBackend() {
+        backend?.stop()
+        backend = nil
+        backendDead = false
+        turnInFlight = false
+        ignoreUntilFinish = 0
+    }
+
+    private func fail(_ message: String) {
+        turnInFlight = false
+        phase = .error(message)
+    }
+
+    private func handle(_ e: AgentEvent) {
+        if case .exited = e {
+            backendDead = true
+            ignoreUntilFinish = 0
+            if turnInFlight { fail("AI 연결이 끊겼어요. 다시 말하면 새로 연결해요.") }
+            return
+        }
+        if ignoreUntilFinish > 0 {
+            switch e {
+            case .turnFinished, .error: ignoreUntilFinish -= 1
+            default: break
+            }
+            return
+        }
+        guard turnInFlight else { return }
+        lastActivity = now()
+        switch e {
+        case .textDelta(let s):
+            answerText += s
+        case .toolUse(let name):
+            phase = ToolKind.classify(name) == .look ? .looking : .working
+        case .turnFinished:
+            turnInFlight = false
+            phase = .answered
+            let spoken = SpokenText.make(from: answerText)
+            if speakAnswers(), !spoken.isEmpty { speaker.speak(spoken) }
+        case .error(let m):
+            backendDead = true
+            fail(m)
+        case .exited:
+            break
+        }
+    }
+}
