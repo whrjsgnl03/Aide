@@ -66,6 +66,16 @@ public final class SessionController: ObservableObject {
         }
     }
 
+    /// 권한·마이크 문제 등을 창에 한 줄로
+    public func showError(_ message: String) { fail(message) }
+
+    /// 듣던 중 타이핑으로 판정되어 취소
+    public func cancelListening() {
+        guard phase == .listening else { return }
+        userText = ""
+        phase = .hidden
+    }
+
     public func escapePressed() {
         guard turnInFlight else { return }
         speaker.stop()

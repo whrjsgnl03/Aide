@@ -11,7 +11,8 @@ public final class CodexBackend: AgentBackend {
     private var turnId: String?
     private var turnRequestId: Int?
     private var pending: [String] = []
-    private var inTurn = false
+    private var turns = TurnTracker()
+    private var interruptOnTurnId = false
     private var interruptTimer: DispatchWorkItem?
 
     static let developerInstructions = PromptBuilder.systemPrompt + " 스킬 문서나 파일을 읽지 말고 cua 도구를 바로 써라. 중간 설명 없이 최종 답만 말하라."
@@ -49,7 +50,7 @@ public final class CodexBackend: AgentBackend {
         p.onExit = { [weak self, weak p] code in
             guard let self else { return }
             self.interruptTimer?.cancel()
-            self.inTurn = false
+            self.turns.reset()
             if code != 0 && code != 15, let tail = p?.stderrTail, !tail.isEmpty { self.onEvent?(.error(tail)) }
             self.onEvent?(.exited)
         }
@@ -61,7 +62,8 @@ public final class CodexBackend: AgentBackend {
 
     public func send(_ userTurn: String) throws {
         guard proc != nil else { throw LineProcessError.notRunning }
-        inTurn = true
+        _ = turns.begin()
+        interruptOnTurnId = false
         if threadId == nil { pending.append(userTurn); return }
         try startTurn(userTurn)
     }
@@ -76,19 +78,28 @@ public final class CodexBackend: AgentBackend {
     }
 
     public func interrupt() {
-        guard let p = proc, inTurn else { return }
-        if let tid = threadId, let turn = turnId {
-            nextId += 1
-            try? p.write(line: CodexRPC.request(id: nextId, method: "turn/interrupt",
-                                                params: ["threadId": tid, "turnId": turn]))
+        guard proc != nil, let interrupted = turns.interrupt() else { return }
+        if !pending.isEmpty {
+            // 아직 보내지도 않은 턴: 보내지 않고 끝난 것으로 처리
+            pending.removeAll()
+            _ = turns.finishReceived()
+            onEvent?(.turnFinished)
+            return
         }
-        pending.removeAll()
+        if turnId != nil { sendTurnInterrupt() } else { interruptOnTurnId = true }
         let work = DispatchWorkItem { [weak self] in
-            guard let self, self.inTurn else { return }
+            guard let self, self.turns.shouldKill(interrupted) else { return }
             self.proc?.terminate()
         }
         interruptTimer = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 2, execute: work)
+    }
+
+    private func sendTurnInterrupt() {
+        guard let p = proc, let tid = threadId, let turn = turnId else { return }
+        nextId += 1
+        try? p.write(line: CodexRPC.request(id: nextId, method: "turn/interrupt",
+                                            params: ["threadId": tid, "turnId": turn]))
     }
 
     public func stop() {
@@ -103,7 +114,7 @@ public final class CodexBackend: AgentBackend {
         switch CodexRPC.parse(line: line) {
         case .response(let id, let result, let error):
             if let error, id <= 2 || id == turnRequestId {
-                inTurn = false
+                _ = turns.finishReceived()
                 onEvent?(.error(error)); return
             }
             if id == 1 {
@@ -117,11 +128,11 @@ public final class CodexBackend: AgentBackend {
                 for t in queued { try? startTurn(t) }
             } else if id == turnRequestId {
                 turnId = CodexRPC.turnId(fromTurnStart: result)
+                if interruptOnTurnId { interruptOnTurnId = false; sendTurnInterrupt() }
             }
         case .event(let e):
             if e == .turnFinished || { if case .error = e { return true }; return false }() {
-                inTurn = false
-                interruptTimer?.cancel()
+                _ = turns.finishReceived()
             }
             onEvent?(e)
         case .ignored:

@@ -6,7 +6,7 @@ public final class ClaudeBackend: AgentBackend {
     private let claudePath: String, cuaDriverPath: String, model: String?
     private let env: [String: String], workspace: URL
     private var proc: LineProcess?
-    private var inTurn = false
+    private var turns = TurnTracker()
     private var interruptTimer: DispatchWorkItem?
 
     public init(claudePath: String, cuaDriverPath: String, model: String?, env: [String: String], workspace: URL) {
@@ -40,8 +40,7 @@ public final class ClaudeBackend: AgentBackend {
             guard let self else { return }
             for e in ClaudeStreamParser.events(fromLine: line) {
                 if e == .turnFinished || { if case .error = e { return true }; return false }() {
-                    self.inTurn = false
-                    self.interruptTimer?.cancel()
+                    _ = self.turns.finishReceived()
                 }
                 self.onEvent?(e)
             }
@@ -49,7 +48,7 @@ public final class ClaudeBackend: AgentBackend {
         p.onExit = { [weak self, weak p] code in
             guard let self else { return }
             self.interruptTimer?.cancel()
-            self.inTurn = false
+            self.turns.reset()
             if code != 0 && code != 15, let tail = p?.stderrTail, !tail.isEmpty {
                 self.onEvent?(.error(tail))
             }
@@ -65,19 +64,19 @@ public final class ClaudeBackend: AgentBackend {
                                   "message": ["role": "user", "content": [["type": "text", "text": userTurn]]]]
         let data = try JSONSerialization.data(withJSONObject: msg)
         try p.write(line: String(data: data, encoding: .utf8)!)
-        inTurn = true
+        _ = turns.begin()
     }
 
     public func interrupt() {
-        guard let p = proc, inTurn else { return }
+        guard let p = proc, let interrupted = turns.interrupt() else { return }
         let msg: [String: Any] = ["type": "control_request", "request_id": UUID().uuidString,
                                   "request": ["subtype": "interrupt"]]
         if let data = try? JSONSerialization.data(withJSONObject: msg) {
             try? p.write(line: String(data: data, encoding: .utf8)!)
         }
-        // 2초 안에 턴이 안 끝나면 프로세스를 끊는다 (→ .exited, 다음 질문 때 새로 띄움)
+        // 중단한 턴이 2초 안에 안 끝나면 프로세스를 끊는다 (→ .exited, 다음 질문 때 새로 띄움)
         let work = DispatchWorkItem { [weak self] in
-            guard let self, self.inTurn else { return }
+            guard let self, self.turns.shouldKill(interrupted) else { return }
             self.proc?.terminate()
         }
         interruptTimer = work

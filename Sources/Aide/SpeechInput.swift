@@ -2,6 +2,11 @@ import AVFoundation
 import Speech
 
 /// 누르는 동안 한국어 받아쓰기 (가능하면 기기 내 인식)
+enum SpeechError: LocalizedError {
+    case noMicrophone
+    var errorDescription: String? { "마이크를 찾을 수 없어요." }
+}
+
 final class SpeechInput {
     var onPartial: ((String) -> Void)?
 
@@ -24,6 +29,8 @@ final class SpeechInput {
 
         let input = engine.inputNode
         let format = input.outputFormat(forBus: 0)
+        // 마이크가 없으면 installTap 이 예외로 앱을 죽인다
+        guard format.sampleRate > 0, format.channelCount > 0 else { request = nil; throw SpeechError.noMicrophone }
         input.installTap(onBus: 0, bufferSize: 1024, format: format) { buf, _ in req.append(buf) }
         engine.prepare()
         try engine.start()

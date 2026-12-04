@@ -5,6 +5,7 @@ import AideCore
 final class HotkeyMonitor {
     var onHoldBegan: (() -> Void)?
     var onHoldEnded: (() -> Void)?
+    var onHoldCancelled: (() -> Void)?
     var onEscape: (() -> Void)?
 
     private var detector = OptionHoldDetector()
@@ -12,7 +13,7 @@ final class HotkeyMonitor {
     private static let otherMods: NSEvent.ModifierFlags = [.command, .control, .shift, .function]
 
     func start() {
-        let mask: NSEvent.EventTypeMask = [.flagsChanged, .keyDown, .leftMouseDown, .rightMouseDown]
+        let mask: NSEvent.EventTypeMask = [.flagsChanged, .keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown]
         if let g = NSEvent.addGlobalMonitorForEvents(matching: mask, handler: { [weak self] e in self?.handle(e) }) {
             monitors.append(g)
         }
@@ -48,6 +49,7 @@ final class HotkeyMonitor {
             }
         case .began: onHoldBegan?()
         case .ended: onHoldEnded?()
+        case .cancelled: onHoldCancelled?()
         case .none: break
         }
     }

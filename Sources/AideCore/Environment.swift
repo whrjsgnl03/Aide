@@ -5,9 +5,10 @@ public enum CleanEnvironment {
     static let removedKeys: Set<String> = [
         "ANTHROPIC_BASE_URL", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_API_KEY",
         "GEMINI_API_KEY", "GOOGLE_API_KEY", "GOOGLE_GEMINI_BASE_URL",
-        "CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT",
+        "CLAUDECODE", "CLAUDE_PID", "CLAUDE_EFFORT",
     ]
-    static let removedPrefixes = ["OPENAI_", "LITELLM_", "MONOROUTER_"]
+    static let keptKeys: Set<String> = ["CLAUDE_CODE_OAUTH_TOKEN"]
+    static let removedPrefixes = ["OPENAI_", "LITELLM_", "MONOROUTER_", "CLAUDE_CODE_"]   // CLAUDE_CODE_*: 부모 세션에 붙지 않게
 
     public static func extraPaths(home: String) -> [String] {
         ["\(home)/.local/bin", "/opt/homebrew/bin", "/usr/local/bin", "\(home)/.bun/bin", "\(home)/.npm-global/bin"]
@@ -15,7 +16,8 @@ public enum CleanEnvironment {
 
     public static func make(from env: [String: String], home: String) -> [String: String] {
         var out = env.filter { key, _ in
-            !removedKeys.contains(key) && !removedPrefixes.contains(where: { key.hasPrefix($0) })
+            keptKeys.contains(key) ||
+            (!removedKeys.contains(key) && !removedPrefixes.contains(where: { key.hasPrefix($0) }))
         }
         var parts = (env["PATH"] ?? "").split(separator: ":").map(String.init)
         for p in extraPaths(home: home).reversed() where !parts.contains(p) { parts.insert(p, at: 0) }

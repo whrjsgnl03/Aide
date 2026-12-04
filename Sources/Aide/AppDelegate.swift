@@ -42,10 +42,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         speech.onPartial = { [weak self] text in self?.session.partialTranscript(text) }
         hotkey.onHoldBegan = { [weak self] in self?.holdBegan() }
         hotkey.onHoldEnded = { [weak self] in self?.holdEnded() }
+        hotkey.onHoldCancelled = { [weak self] in self?.speech.cancel(); self?.session.cancelListening() }
         hotkey.onEscape = { [weak self] in self?.session.escapePressed() }
         hotkey.start()
 
         session.warmUp()
+        if Permissions.missingNotice != nil {
+            // 권한 요청 창에 답할 시간을 준 뒤에도 빠져 있으면 알린다
+            DispatchQueue.main.asyncAfter(deadline: .now() + 8) { [weak self] in
+                guard let self, let n = Permissions.missingNotice else { return }
+                self.session.showError(n); self.bubble.show()
+            }
+        }
         debugAskIfRequested()
     }
 
@@ -76,13 +84,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func holdBegan() {
         NSSound(named: "Tink")?.play()
+        if !Permissions.microphone || !Permissions.speech, let notice = Permissions.missingNotice {
+            session.showError(notice); bubble.show(); return
+        }
         session.listeningStarted()
-        do { try speech.start() } catch { NSLog("Aide speech start failed: \(error)") }
-        if let notice = Permissions.missingNotice { NSLog("Aide: \(notice)") }
+        do { try speech.start() } catch {
+            session.showError(error.localizedDescription)
+        }
         bubble.show()
     }
 
     private func holdEnded() {
+        guard session.phase == .listening else { return }   // 권한 오류 등으로 안 듣고 있었으면 그대로 둔다
         let (app, title) = Self.frontWindow()
         speech.finish { [weak self] text in
             self?.session.finalTranscript(text, frontApp: app, windowTitle: title)

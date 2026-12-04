@@ -5,6 +5,7 @@ public enum HoldSignal: Equatable {
     case scheduleCheck(at: TimeInterval)
     case began
     case ended
+    case cancelled     // 듣던 중 다른 키/클릭 → 타이핑으로 보고 취소
 }
 
 /// Option 단독 길게 누름 판정. 시간은 호출자가 넘겨준다(테스트 가능).
@@ -41,18 +42,21 @@ public struct OptionHoldDetector {
             return .none
         case .holding:
             if !optionDown { state = .idle; return .ended }
+            if otherModifiersDown { state = .invalidated; return .cancelled }
             return .none
         }
     }
 
-    public mutating func keyDown(at t: TimeInterval) -> HoldSignal {
-        if case .pending = state { state = .invalidated }
-        return .none
-    }
+    public mutating func keyDown(at t: TimeInterval) -> HoldSignal { interruptByInput() }
 
-    public mutating func mouseDown(at t: TimeInterval) -> HoldSignal {
-        if case .pending = state { state = .invalidated }
-        return .none
+    public mutating func mouseDown(at t: TimeInterval) -> HoldSignal { interruptByInput() }
+
+    private mutating func interruptByInput() -> HoldSignal {
+        switch state {
+        case .pending: state = .invalidated; return .none
+        case .holding: state = .invalidated; return .cancelled
+        default: return .none
+        }
     }
 
     public mutating func deadline(at t: TimeInterval) -> HoldSignal {

@@ -9,7 +9,7 @@ public final class AgyBackend: AgentBackend {
     private var proc: LineProcess?
     private var parser = AgyStreamParser()
     private var sentInstructions = false
-    private var inTurn = false
+    private var turns = TurnTracker()
 
     static let instructions = PromptBuilder.systemPrompt + " 스킬 문서나 파일을 읽지 말고, 명령도 실행하지 말고, call_mcp_tool 로 cua-computer-use 도구를 바로 써라. 중간 설명 없이 최종 답만 말하라."
 
@@ -30,14 +30,14 @@ public final class AgyBackend: AgentBackend {
         p.onLine = { [weak self] line in
             guard let self else { return }
             for e in self.parser.events(fromLine: line) {
-                if e == .turnFinished || { if case .error = e { return true }; return false }() { self.inTurn = false }
+                if e == .turnFinished || { if case .error = e { return true }; return false }() { _ = self.turns.finishReceived() }
                 self.onEvent?(e)
             }
         }
         p.onExit = { [weak self, weak p] code in
             guard let self else { return }
-            let wasInTurn = self.inTurn
-            self.inTurn = false
+            let wasInTurn = self.turns.inTurn
+            self.turns.reset()
             if wasInTurn, code != 0, code != 15, let tail = p?.stderrTail, !tail.isEmpty { self.onEvent?(.error(tail)) }
             self.onEvent?(.exited)
         }
@@ -50,11 +50,11 @@ public final class AgyBackend: AgentBackend {
         let text = sentInstructions ? userTurn : Self.instructions + "\n\n" + userTurn
         try p.write(line: AgyStreamParser.userLine(text))
         sentInstructions = true
-        inTurn = true
+        _ = turns.begin()
     }
 
     public func interrupt() {
-        guard inTurn else { return }
+        guard turns.interrupt() != nil else { return }
         proc?.terminate()
     }
 
