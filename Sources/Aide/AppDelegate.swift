@@ -69,8 +69,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// 로고를 누르면 대화 창
     private func openChat() {
-        let (app, title) = Self.frontWindow()
-        typingContext = (app, title, NSWorkspace.shared.frontmostApplication)
+        typingContext = (Self.frontTarget(), NSWorkspace.shared.frontmostApplication)
         session.openTextMode()
         bubble.beginTyping()
     }
@@ -130,6 +129,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                     })
         session.onUserTurn = { [weak self] t in self?.conversations.update { $0.append(role: .user, text: t) } }
         session.onAnswer = { [weak self] t in self?.conversations.update { $0.append(role: .assistant, text: t) } }
+        // 답이 끝나면 AI 의 cua 세션을 닫아 화면에 cua 커서가 남지 않게
+        session.onTurnEnded = { CuaSession.end() }
         session.onNewConversation = { [weak self] in
             self?.conversations.update { $0.newRoom(provider: AideSettings.provider) }
         }
@@ -213,8 +214,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
             guard let self else { return }
             self.session.listeningStarted(); self.bubble.show(); self.speaker.prepare()
-            let (app, title) = Self.frontWindow()
-            self.session.finalTranscript(q, frontApp: app, windowTitle: title)
+            let tg = Self.frontTarget()
+            let (app, title) = (tg.app, tg.title)
+            NSLog("AIDE target pid=\(tg.pid ?? -1) window=\(tg.windowId ?? -1)")
+            self.session.finalTranscript(q, frontApp: app, windowTitle: title, pid: tg.pid, windowId: tg.windowId)
             if let esc = env["AIDE_ESC"].flatMap(Double.init) {
                 DispatchQueue.main.asyncAfter(deadline: .now() + esc) {
                     NSLog("AIDE esc"); self.session.escapePressed()
@@ -230,13 +233,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     // MARK: 텍스트 모드 (⌥⌘)
-    private var typingContext: (app: String?, title: String?, previous: NSRunningApplication?) = (nil, nil, nil)
+    private var typingContext: (target: FrontTarget, previous: NSRunningApplication?) = (FrontTarget(), nil)
 
     private func startTyping() {
         holdToken += 1
         speech.cancel()
-        let (app, title) = Self.frontWindow()
-        typingContext = (app, title, NSWorkspace.shared.frontmostApplication)
+        typingContext = (Self.frontTarget(), NSWorkspace.shared.frontmostApplication)
         NSSound(named: "Tink")?.play()
         speaker.prepare()
         session.startTyping()
@@ -245,7 +247,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func submitTyped(_ text: String) {
         // 텍스트 모드 창은 열어 둔 채로 이어서 입력할 수 있게 포커스를 유지한다
-        session.submitTyped(text, frontApp: typingContext.app, windowTitle: typingContext.title)
+        let t = typingContext.target
+        session.submitTyped(text, frontApp: t.app, windowTitle: t.title, pid: t.pid, windowId: t.windowId)
     }
 
     private func finishTypingFocus() {
@@ -290,12 +293,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func holdEnded() {
         guard session.phase == .listening else { return }   // 권한 오류 등으로 안 듣고 있었으면 그대로 둔다
-        let (app, title) = Self.frontWindow()
+        let target = Self.frontTarget()
         let token = holdToken
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.releaseTail) { [weak self] in
             guard let self, token == self.holdToken, self.session.phase == .listening else { return }
             self.speech.finish { [weak self] text in
-                self?.session.finalTranscript(text, frontApp: app, windowTitle: title)
+                self?.session.finalTranscript(text, frontApp: target.app, windowTitle: target.title,
+                                              pid: target.pid, windowId: target.windowId)
             }
         }
     }
@@ -312,6 +316,47 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// 맨 앞 앱 이름과 창 제목 (AX, 실패하면 nil)
+    /// 질문할 때의 맨 앞 앱·창 (AI 가 작업 내내 이 창만 쓰게 넘긴다)
+    struct FrontTarget {
+        var app: String?, title: String?, pid: Int32?, windowId: Int?
+    }
+
+    static func frontTarget() -> FrontTarget {
+        let (app, title) = frontWindow()
+        guard let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier else { return FrontTarget(app: app, title: title) }
+        let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+        let mine = list.filter {
+            ($0[kCGWindowOwnerPID as String] as? Int32) == pid && ($0[kCGWindowLayer as String] as? Int) == 0
+        }
+        func bounds(_ w: [String: Any]) -> CGRect {
+            CGRect(dictionaryRepresentation: (w[kCGWindowBounds as String] as! CFDictionary)) ?? .zero
+        }
+        // 1) 키보드 초점이 있는 창(AX)과 위치·크기가 같은 창  2) 없으면 가장 큰 창 (숨은 작은 창 제외)
+        var chosen: [String: Any]?
+        if let f = focusedWindowFrame(pid) {
+            chosen = mine.first { let b = bounds($0); return abs(b.minX - f.minX) < 3 && abs(b.minY - f.minY) < 3 && abs(b.width - f.width) < 3 && abs(b.height - f.height) < 3 }
+        }
+        if chosen == nil {
+            chosen = mine.filter { bounds($0).height > 100 && bounds($0).width > 100 }
+                .max { bounds($0).width * bounds($0).height < bounds($1).width * bounds($1).height }
+        }
+        return FrontTarget(app: app, title: title, pid: pid, windowId: chosen?[kCGWindowNumber as String] as? Int)
+    }
+
+    /// 앱의 키보드 초점 창 위치·크기 (화면 왼쪽 위 기준, CGWindow 와 같은 좌표)
+    static func focusedWindowFrame(_ pid: Int32) -> CGRect? {
+        let ax = AXUIElementCreateApplication(pid)
+        var win: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(ax, kAXFocusedWindowAttribute as CFString, &win) == .success, let win else { return nil }
+        var posV: CFTypeRef?, sizeV: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(win as! AXUIElement, kAXPositionAttribute as CFString, &posV) == .success,
+              AXUIElementCopyAttributeValue(win as! AXUIElement, kAXSizeAttribute as CFString, &sizeV) == .success else { return nil }
+        var pos = CGPoint.zero, size = CGSize.zero
+        AXValueGetValue(posV as! AXValue, .cgPoint, &pos)
+        AXValueGetValue(sizeV as! AXValue, .cgSize, &size)
+        return CGRect(origin: pos, size: size)
+    }
+
     static func frontWindow() -> (String?, String?) {
         guard let app = NSWorkspace.shared.frontmostApplication else { return (nil, nil) }
         let ax = AXUIElementCreateApplication(app.processIdentifier)

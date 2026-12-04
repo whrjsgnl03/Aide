@@ -69,3 +69,16 @@ final class Connections {
         NSWorkspace.shared.open(file)
     }
 }
+
+/// Aide 의 AI 가 쓰는 cua-driver 세션("aide") 정리
+@MainActor
+enum CuaSession {
+    static func end() {
+        guard let cua = Connections.cuaDriverPath else { return }
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: cua)
+        p.arguments = ["call", "end_session", #"{"session":"aide"}"#]
+        p.standardOutput = Pipe(); p.standardError = Pipe()
+        try? p.run()
+    }
+}

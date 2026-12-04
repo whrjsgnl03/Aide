@@ -54,6 +54,14 @@ import Testing
         let s = PromptBuilder.userTurn(transcript: "이거 뭐야", frontApp: nil, windowTitle: nil)
         #expect(!s.contains("앱:") && !s.contains("창:"))
     }
+    @Test func userTurnPinsTargetWindow() {
+        let s = PromptBuilder.userTurn(transcript: "눌러줘", frontApp: "Safari", windowTitle: "위키", pid: 123, windowId: 456)
+        #expect(s.contains("pid 123") && s.contains("window_id 456"))
+    }
+    @Test func promptForbidsForegroundAndFixesSession() {
+        #expect(PromptBuilder.systemPrompt.contains("foreground"))
+        #expect(PromptBuilder.systemPrompt.contains("\"aide\""))
+    }
     @Test func systemPromptExact() {
         #expect(PromptBuilder.systemPrompt.hasPrefix("사용자는 말로 묻는다. 먼저 cua-driver 도구로 지금 화면(맨 앞 앱/창)을 확인하고, 짧고 쉬운 한국어로 답하라."))
         #expect(PromptBuilder.systemPrompt.contains("자기소개"))

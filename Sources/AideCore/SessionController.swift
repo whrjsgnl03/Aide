@@ -32,6 +32,8 @@ public final class SessionController: ObservableObject {
     /// 대화 기록용: 사용자가 보낸 말 / 끝난(또는 멈춘) 답
     public var onUserTurn: ((String) -> Void)?
     public var onAnswer: ((String) -> Void)?
+    /// 한 턴이 끝났을 때 (완료·오류·멈춤) — cua 세션 정리 등
+    public var onTurnEnded: (() -> Void)?
     /// 새 질문·멈춤·닫기 때 그림 지우기
     public var onClearDrawings: (() -> Void)?
     private var spokenCount = 0          // 현재 메시지에서 이미 읽은 문장 수
@@ -88,8 +90,8 @@ public final class SessionController: ObservableObject {
 
     public func cancelTyping() { closeTextMode() }
 
-    public func submitTyped(_ text: String, frontApp: String?, windowTitle: String?) {
-        send(text, typed: true, frontApp: frontApp, windowTitle: windowTitle)
+    public func submitTyped(_ text: String, frontApp: String?, windowTitle: String?, pid: Int32? = nil, windowId: Int? = nil) {
+        send(text, typed: true, frontApp: frontApp, windowTitle: windowTitle, pid: pid, windowId: windowId)
     }
 
     public func partialTranscript(_ text: String) {
@@ -97,11 +99,11 @@ public final class SessionController: ObservableObject {
         userText = text
     }
 
-    public func finalTranscript(_ text: String, frontApp: String?, windowTitle: String?) {
-        send(text, typed: false, frontApp: frontApp, windowTitle: windowTitle)
+    public func finalTranscript(_ text: String, frontApp: String?, windowTitle: String?, pid: Int32? = nil, windowId: Int? = nil) {
+        send(text, typed: false, frontApp: frontApp, windowTitle: windowTitle, pid: pid, windowId: windowId)
     }
 
-    private func send(_ text: String, typed: Bool, frontApp: String?, windowTitle: String?) {
+    private func send(_ text: String, typed: Bool, frontApp: String?, windowTitle: String?, pid: Int32?, windowId: Int?) {
         interruptIfBusy()   // 답하는 중에 새로 물으면 앞 답은 멈춘다
         currentTurnTyped = typed
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -133,7 +135,7 @@ public final class SessionController: ObservableObject {
         replaceOnNextDelta = false
         spokenCount = 0
         do {
-            try b.send(PromptBuilder.userTurn(transcript: t, frontApp: frontApp, windowTitle: windowTitle))
+            try b.send(PromptBuilder.userTurn(transcript: t, frontApp: frontApp, windowTitle: windowTitle, pid: pid, windowId: windowId))
             turnInFlight = true
             phase = .thinking
         } catch {
@@ -193,6 +195,7 @@ public final class SessionController: ObservableObject {
     private func interruptIfBusy() {
         guard turnInFlight, let b = backend else { return }
         if !answerText.isEmpty { onAnswer?(answerText + " (중단됨)") }
+        onTurnEnded?()
         turnInFlight = false
         ignoreUntilFinish += 1
         b.interrupt()
@@ -247,7 +250,7 @@ public final class SessionController: ObservableObject {
             if !gotSession { saveSession(nil) }
             backendDead = true
             ignoreUntilFinish = 0
-            if turnInFlight { fail("AI 연결이 끊겼어요. 다시 말하면 새로 연결해요.") }
+            if turnInFlight { fail("AI 연결이 끊겼어요. 다시 말하면 새로 연결해요."); onTurnEnded?() }
             return
         }
         if ignoreUntilFinish > 0 {
@@ -274,10 +277,12 @@ public final class SessionController: ObservableObject {
             turnInFlight = false
             phase = .answered
             if !answerText.isEmpty { onAnswer?(answerText) }
+            onTurnEnded?()
             speakNew(SpokenText.allSentences(answerText))
         case .error(let m):
             backendDead = true
             fail(m)
+            onTurnEnded?()
         case .exited, .session:
             break
         }
