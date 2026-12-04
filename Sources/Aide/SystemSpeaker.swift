@@ -18,8 +18,18 @@ final class SystemSpeaker: NSObject, Speaker, AVAudioPlayerDelegate, AVSpeechSyn
     private var queue: [Item] = []
     private var playing = false
     private var token = 0
+    private lazy var gemini: GeminiStreamPlayer = {
+        let g = GeminiStreamPlayer(session: Self.session)
+        g.onFallback = { [weak self] text in
+            guard let self else { return }
+            self.geminiFallback = true
+            self.synth.speak(self.utterance(text))
+        }
+        return g
+    }()
+    private var geminiFallback = false
 
-    private static let session: URLSession = {
+    static let session: URLSession = {
         let c = URLSessionConfiguration.default
         c.httpMaximumConnectionsPerHost = 4      // 연결을 재사용해 TLS 시간을 아낀다
         return URLSession(configuration: c)
@@ -48,22 +58,35 @@ final class SystemSpeaker: NSObject, Speaker, AVAudioPlayerDelegate, AVSpeechSyn
         return AVSpeechSynthesisVoice(identifier: v.identifier)
     }
 
-    /// 질문을 시작할 때 미리 연결해 둔다 (DNS·TLS 시간 절약). OpenAI 목소리일 때만.
+    /// 질문을 시작할 때 미리 연결해 둔다 (DNS·TLS 시간 절약). 인터넷 목소리일 때만.
     func prepare() {
-        guard case .openAI? = Self.savedChoice, let env = MonoRouterEnv.load(),
-              let url = URL(string: env.base + "/v1/models") else { return }
-        var r = URLRequest(url: url)
+        var r: URLRequest
+        switch Self.savedChoice {
+        case .openAI?:
+            guard let env = MonoRouterEnv.load(), let url = URL(string: env.base + "/v1/models") else { return }
+            r = URLRequest(url: url)
+            r.setValue("Bearer \(env.key)", forHTTPHeaderField: "Authorization")
+        case .gemini?:
+            guard let key = Keychain.geminiKey else { return }
+            r = URLRequest(url: URL(string: "https://generativelanguage.googleapis.com/v1beta/models/\(GeminiTTS.model)")!)
+            r.setValue(key, forHTTPHeaderField: "x-goog-api-key")
+        default:
+            return
+        }
         r.httpMethod = "HEAD"
-        r.setValue("Bearer \(env.key)", forHTTPHeaderField: "Authorization")
         Self.session.dataTask(with: r).resume()
     }
 
     func speak(_ text: String) {
-        if case .openAI(let voice)? = Self.savedChoice, let env = MonoRouterEnv.load() {
-            enqueueRemote(text, voice: voice, env: env)
-        } else {
-            synth.speak(utterance(text))   // 맥 목소리는 알아서 차례로 읽는다
+        switch Self.savedChoice {
+        case .gemini(let voice)?:
+            if let key = Keychain.geminiKey { gemini.enqueue(text, voice: voice, key: key); return }
+        case .openAI(let voice)?:
+            if let env = MonoRouterEnv.load() { enqueueRemote(text, voice: voice, env: env); return }
+        default:
+            break
         }
+        synth.speak(utterance(text))   // 맥 목소리는 알아서 차례로 읽는다
     }
 
     func stop() {
@@ -72,6 +95,8 @@ final class SystemSpeaker: NSObject, Speaker, AVAudioPlayerDelegate, AVSpeechSyn
         queue.removeAll()
         playing = false
         player?.stop(); player = nil
+        gemini.stop()
+        geminiFallback = false
         synth.stopSpeaking(at: .immediate)
     }
 
@@ -131,7 +156,9 @@ final class SystemSpeaker: NSObject, Speaker, AVAudioPlayerDelegate, AVSpeechSyn
 
     func speechSynthesizer(_ s: AVSpeechSynthesizer, didFinish u: AVSpeechUtterance) {
         DispatchQueue.main.async { [weak self] in
-            guard let self, self.playing, self.player == nil else { return }
+            guard let self else { return }
+            if self.geminiFallback { self.geminiFallback = false; self.gemini.fallbackFinished(); return }
+            guard self.playing, self.player == nil else { return }
             self.playing = false
             self.playNext()
         }

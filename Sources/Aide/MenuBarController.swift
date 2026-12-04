@@ -50,7 +50,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         voices.autoenablesItems = false   // 키 없을 때 OpenAI 항목을 끄기 위해
         let installed = SystemSpeaker.installed
         let saved = SystemSpeaker.savedChoice
-        let usingRemote: Bool = { if case .openAI? = saved { return true }; return false }()
+        let usingRemote: Bool = { if case .apple? = saved { return false }; return saved != nil }()
         voices.addItem(header("맥 목소리 (무료·즉시)"))
         let currentApple = SystemSpeaker.appleVoice?.identifier
         for v in VoicePicker.choices(installed) {
@@ -69,6 +69,17 @@ final class MenuBarController: NSObject, NSMenuDelegate {
             i.isEnabled = hasKey
         }
         if !hasKey { voices.addItem(header("~/.monorouter.env 키가 없어요")) }
+        voices.addItem(.separator())
+        let hasGemini = Keychain.geminiKey != nil
+        voices.addItem(header("Gemini 음성 · 내 키 (API 요금·약 0.6초)"))
+        for name in GeminiTTS.voices {
+            let choice = VoiceChoice.gemini(voice: name)
+            let i = add(voices, "Gemini · \(name)", #selector(pickVoice(_:)))
+            i.representedObject = choice.id
+            i.state = saved == choice ? .on : .off
+            i.isEnabled = hasGemini
+        }
+        if !hasGemini { voices.addItem(header("키체인에 aide-gemini-key 가 없어요")) }
         voices.addItem(.separator())
         add(voices, (VoicePicker.needsDownload(installed) ? "⚠︎ " : "") + "더 좋은 목소리 받기…", #selector(downloadVoices))
         voiceItem.submenu = voices

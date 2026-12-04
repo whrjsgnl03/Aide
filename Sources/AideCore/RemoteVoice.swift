@@ -31,14 +31,18 @@ public struct MonoRouterEnv: Equatable {
 public enum VoiceChoice: Equatable {
     case apple(identifier: String)
     case openAI(voice: String)
+    case gemini(voice: String)
 
     public init(id: String) {
-        if id.hasPrefix("openai:") { self = .openAI(voice: String(id.dropFirst(7))) } else { self = .apple(identifier: id) }
+        if id.hasPrefix("openai:") { self = .openAI(voice: String(id.dropFirst(7))) }
+        else if id.hasPrefix("gemini:") { self = .gemini(voice: String(id.dropFirst(7))) }
+        else { self = .apple(identifier: id) }
     }
     public var id: String {
         switch self {
         case .apple(let i): return i
         case .openAI(let v): return "openai:" + v
+        case .gemini(let v): return "gemini:" + v
         }
     }
 }

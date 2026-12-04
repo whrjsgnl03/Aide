@@ -1,0 +1,121 @@
+import AVFoundation
+import AideCore
+
+/// Gemini TTS 스트리밍 재생. 문장마다 바로 요청을 보내고(동시에), 들어온 순서대로 이어서 재생한다.
+/// 앞 문장은 조각이 오는 대로 바로 소리를 낸다.
+final class GeminiStreamPlayer {
+    /// 맨 앞 문장이 소리 하나 없이 실패하면 호출 → 맥 목소리로 읽고 끝나면 fallbackFinished()
+    var onFallback: ((String) -> Void)?
+
+    private final class Item {
+        let text: String
+        var chunks: [Data] = []
+        var scheduled = 0
+        var finished = false
+        var failed = false
+        var carry = Data()
+        var task: Task<Void, Never>?
+        init(text: String) { self.text = text }
+    }
+
+    private let engine = AVAudioEngine()
+    private let node = AVAudioPlayerNode()
+    private let format = AVAudioFormat(standardFormatWithSampleRate: GeminiTTS.sampleRate, channels: 1)!
+    private var items: [Item] = []
+    private var pending = 0
+    private var gen = 0
+    private var waitingFallback = false
+    private let session: URLSession
+
+    init(session: URLSession) {
+        self.session = session
+        engine.attach(node)
+        engine.connect(node, to: engine.mainMixerNode, format: format)
+    }
+
+    func enqueue(_ text: String, voice: String, key: String) {
+        let item = Item(text: text)
+        items.append(item)
+        let g = gen
+        let req = GeminiTTS.request(text: text, voice: voice, key: key)
+        let started = Date()
+        item.task = Task { [weak self, session] in
+            do {
+                let (bytes, resp) = try await session.bytes(for: req)
+                guard (resp as? HTTPURLResponse)?.statusCode == 200 else {
+                    throw NSError(domain: "Gemini", code: (resp as? HTTPURLResponse)?.statusCode ?? -1)
+                }
+                var first = true
+                for try await line in bytes.lines {
+                    if let msg = GeminiTTS.error(fromSSELine: line) { throw NSError(domain: "Gemini", code: 0, userInfo: [NSLocalizedDescriptionKey: msg]) }
+                    guard let audio = GeminiTTS.audio(fromSSELine: line) else { continue }
+                    if first { first = false; NSLog("Aide: Gemini 첫 소리 조각 (%.2fs)", Date().timeIntervalSince(started)) }
+                    await MainActor.run { self?.append(audio, to: item, gen: g) }
+                }
+                await MainActor.run { item.finished = true; self?.pump(g) }
+            } catch {
+                if Task.isCancelled { return }
+                NSLog("Aide: Gemini 음성 실패 (\(error.localizedDescription)) → 맥 목소리")
+                await MainActor.run { item.failed = true; self?.pump(g) }
+            }
+        }
+    }
+
+    func fallbackFinished() {
+        waitingFallback = false
+        pump(gen)
+    }
+
+    func stop() {
+        gen += 1
+        items.forEach { $0.task?.cancel() }
+        items.removeAll()
+        pending = 0
+        waitingFallback = false
+        node.stop()
+    }
+
+    // MARK: - 내부
+
+    private func append(_ data: Data, to item: Item, gen g: Int) {
+        guard g == gen else { return }
+        let whole = GeminiTTS.takeWholeSamples(data, carry: &item.carry)
+        if !whole.isEmpty { item.chunks.append(whole) }
+        pump(g)
+    }
+
+    private func pump(_ g: Int) {
+        guard g == gen, !waitingFallback, let head = items.first else { return }
+
+        if head.failed && head.scheduled == 0 && pending == 0 {
+            items.removeFirst()
+            waitingFallback = true
+            onFallback?(head.text)
+            return
+        }
+
+        while head.scheduled < head.chunks.count {
+            let samples = GeminiTTS.floatSamples(head.chunks[head.scheduled])
+            head.scheduled += 1
+            guard !samples.isEmpty,
+                  let buf = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(samples.count)) else { continue }
+            buf.frameLength = AVAudioFrameCount(samples.count)
+            samples.withUnsafeBufferPointer { src in buf.floatChannelData![0].update(from: src.baseAddress!, count: samples.count) }
+            pending += 1
+            node.scheduleBuffer(buf) { [weak self] in
+                DispatchQueue.main.async {
+                    guard let self, g == self.gen else { return }
+                    self.pending -= 1
+                    self.pump(g)
+                }
+            }
+            if !engine.isRunning { engine.prepare(); try? engine.start() }
+            if !node.isPlaying { node.play() }
+        }
+
+        if (head.finished || head.failed) && head.scheduled == head.chunks.count && pending == 0 {
+            items.removeFirst()
+            pump(g)
+        }
+    }
+}
