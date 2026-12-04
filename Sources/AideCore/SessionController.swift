@@ -77,6 +77,14 @@ public final class SessionController: ObservableObject {
         userText = t
         guard !t.isEmpty else { phase = .hidden; return }
 
+        if NewConversationCommand.matches(t) {
+            newConversation()
+            answerText = "새 대화를 시작했어요."
+            phase = .answered
+            if speakAnswers(), !typed { speaker.speak(answerText) }
+            return
+        }
+
         lastActivity = now()
 
         guard let b = ensureBackend() else { return }
