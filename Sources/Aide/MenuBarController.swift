@@ -48,11 +48,11 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         let voiceItem = NSMenuItem(title: "목소리", action: nil, keyEquivalent: "")
         let voices = NSMenu()
         let installed = SystemSpeaker.installed
-        let current = VoicePicker.best(installed, saved: UserDefaults.standard.string(forKey: "voice"))
+        let currentVoice = VoicePicker.best(installed, saved: UserDefaults.standard.string(forKey: "voice"))
         for v in VoicePicker.choices(installed) {
             let i = add(voices, v.label, #selector(pickVoice(_:)))
             i.representedObject = v.identifier
-            i.state = v.identifier == current?.identifier ? .on : .off
+            i.state = v.identifier == currentVoice?.identifier ? .on : .off
         }
         voices.addItem(.separator())
         add(voices, (VoicePicker.needsDownload(installed) ? "⚠︎ " : "") + "더 좋은 목소리 받기…", #selector(downloadVoices))
