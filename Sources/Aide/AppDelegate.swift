@@ -184,7 +184,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         hotkey.onHoldEnded = { [weak self] in self?.holdEnded() }
         hotkey.onHoldCancelled = { [weak self] in self?.speech.cancel(); self?.session.cancelListening() }
         hotkey.onEscape = { [weak self] in self?.escape() }
-        hotkey.onComboTap = { [weak self] in self?.startTyping() }
+        // ⌥⌘: 누르는 순간 창을 띄우고, 떼면 키보드를 주고, 다른 키와 섞이면(다른 앱 단축키) 바로 닫는다
+        hotkey.onComboPressed = { [weak self] in self?.comboPressed() }
+        hotkey.onComboReleased = { [weak self] in self?.bubble.beginTyping() }
+        hotkey.onComboCancelled = { [weak self] in self?.comboCancelled() }
         hotkey.start()
 
         session.warmUp()
@@ -242,14 +245,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: 텍스트 모드 (⌥⌘)
     private var typingContext: (target: FrontTarget, previous: NSRunningApplication?) = (FrontTarget(), nil)
 
-    private func startTyping() {
+    /// 이번 ⌥⌘ 로 창을 새로 열었는지 (섞였을 때 되돌릴지)
+    private var comboOpenedWindow = false
+
+    private func comboPressed() {
+        comboOpenedWindow = !session.textMode
+        startTyping(takeFocus: false)   // 키보드는 손을 뗄 때 준다 — 그 전에 다른 단축키 키가 Aide 로 오지 않게
+    }
+
+    private func comboCancelled() {
+        guard comboOpenedWindow else { return }
+        comboOpenedWindow = false
+        AideLog.write("window: ⌥⌘ 에 다른 키가 섞여 창 닫음 (다른 앱 단축키)")
+        session.closeTextMode()
+        finishTypingFocus()
+        bubble.resetPosition()
+    }
+
+    private func startTyping(takeFocus: Bool = true) {
         holdToken += 1
         speech.cancel()
         typingContext = (Self.frontTarget(), NSWorkspace.shared.frontmostApplication)
         NSSound(named: "Tink")?.play()
         speaker.prepare()
         session.startTyping()
-        bubble.beginTyping()
+        if takeFocus { bubble.beginTyping() } else { bubble.show() }
     }
 
     private func submitTyped(_ text: String) {

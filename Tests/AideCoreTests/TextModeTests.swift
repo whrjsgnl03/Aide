@@ -2,42 +2,43 @@ import Testing
 @testable import AideCore
 
 @Suite struct ComboTapDetectorTests {
-    @Test func tapOptionCommandFires() {
+    @Test func opensImmediatelyOnPress() {
         var d = ComboTapDetector()
-        #expect(d.flagsChanged(option: true, command: false, others: false) == false)
-        #expect(d.flagsChanged(option: true, command: true, others: false) == false)
-        #expect(d.flagsChanged(option: false, command: true, others: false) == false)
-        #expect(d.flagsChanged(option: false, command: false, others: false) == true)
+        #expect(d.flagsChanged(option: true, command: false, others: false) == .none)
+        #expect(d.flagsChanged(option: true, command: true, others: false) == .pressed)   // 누르는 순간
+        #expect(d.flagsChanged(option: false, command: true, others: false) == .none)
+        #expect(d.flagsChanged(option: false, command: false, others: false) == .released) // 다 떼면 입력 시작
     }
-    @Test func shortcutWithKeyDoesNotFire() {
-        var d = ComboTapDetector()
-        _ = d.flagsChanged(option: true, command: true, others: false)
-        d.keyDown()
-        #expect(d.flagsChanged(option: false, command: false, others: false) == false)
-    }
-    @Test func withShiftDoesNotFire() {
+    @Test func shortcutKeyCancels() {
         var d = ComboTapDetector()
         _ = d.flagsChanged(option: true, command: true, others: false)
-        _ = d.flagsChanged(option: true, command: true, others: true)
-        #expect(d.flagsChanged(option: false, command: false, others: false) == false)
+        #expect(d.keyDown() == .cancelled)          // ⌥⌘+문자 = 다른 앱 단축키
+        #expect(d.flagsChanged(option: false, command: false, others: false) == .none)
     }
-    @Test func clickDoesNotFire() {
+    @Test func shiftCancels() {
         var d = ComboTapDetector()
         _ = d.flagsChanged(option: true, command: true, others: false)
-        d.mouseDown()
-        #expect(d.flagsChanged(option: false, command: false, others: false) == false)
+        #expect(d.flagsChanged(option: true, command: true, others: true) == .cancelled)
+        #expect(d.flagsChanged(option: false, command: false, others: false) == .none)
     }
-    @Test func optionAloneDoesNotFire() {
+    @Test func clickCancels() {
+        var d = ComboTapDetector()
+        _ = d.flagsChanged(option: true, command: true, others: false)
+        #expect(d.mouseDown() == .cancelled)
+    }
+    @Test func optionAloneDoesNothing() {
         var d = ComboTapDetector()
         _ = d.flagsChanged(option: true, command: false, others: false)
-        #expect(d.flagsChanged(option: false, command: false, others: false) == false)
+        #expect(d.flagsChanged(option: false, command: false, others: false) == .none)
     }
-    @Test func resetsAfterFiring() {
+    @Test func keyWithoutComboDoesNothing() {
         var d = ComboTapDetector()
-        _ = d.flagsChanged(option: true, command: true, others: false)
-        _ = d.flagsChanged(option: false, command: false, others: false)
-        _ = d.flagsChanged(option: true, command: false, others: false)
-        #expect(d.flagsChanged(option: false, command: false, others: false) == false)
+        #expect(d.keyDown() == .none)
+    }
+    @Test func shiftFirstThenComboDoesNotOpen() {
+        var d = ComboTapDetector()
+        _ = d.flagsChanged(option: false, command: false, others: true)
+        #expect(d.flagsChanged(option: true, command: true, others: true) == .none)
     }
 }
 

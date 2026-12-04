@@ -7,7 +7,10 @@ final class HotkeyMonitor {
     var onHoldEnded: (() -> Void)?
     var onHoldCancelled: (() -> Void)?
     var onEscape: (() -> Void)?
-    var onComboTap: (() -> Void)?     // ⌥⌘ 눌렀다 떼기
+    /// ⌥⌘: 누르는 순간 / 섞이지 않고 뗌 / 다른 키와 섞임(다른 앱 단축키)
+    var onComboPressed: (() -> Void)?
+    var onComboReleased: (() -> Void)?
+    var onComboCancelled: (() -> Void)?
 
     private var detector = OptionHoldDetector()
     private var combo = ComboTapDetector()
@@ -30,21 +33,28 @@ final class HotkeyMonitor {
         switch e.type {
         case .flagsChanged:
             let f = e.modifierFlags.intersection(.deviceIndependentFlagsMask)
-            if combo.flagsChanged(option: f.contains(.option), command: f.contains(.command),
-                                  others: !f.intersection([.control, .shift, .function]).isEmpty) {
-                onComboTap?()
-            }
+            emit(combo.flagsChanged(option: f.contains(.option), command: f.contains(.command),
+                                    others: !f.intersection([.control, .shift, .function]).isEmpty))
             signal = detector.flagsChanged(optionDown: f.contains(.option),
                                            otherModifiersDown: !f.intersection(Self.otherMods).isEmpty, at: t)
         case .keyDown:
             if e.keyCode == 53 { onEscape?() }
-            combo.keyDown()
+            emit(combo.keyDown())
             signal = detector.keyDown(at: t)
         default:
-            combo.mouseDown()
+            emit(combo.mouseDown())
             signal = detector.mouseDown(at: t)
         }
         apply(signal)
+    }
+
+    private func emit(_ e: ComboEvent) {
+        switch e {
+        case .pressed: onComboPressed?()
+        case .released: onComboReleased?()
+        case .cancelled: onComboCancelled?()
+        case .none: break
+        }
     }
 
     private func apply(_ s: HoldSignal) {
