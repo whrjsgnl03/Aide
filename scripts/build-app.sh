@@ -19,6 +19,7 @@ mkdir -p build.noindex
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp .build/release/Aide "$APP/Contents/MacOS/Aide"
+cp Resources/aide_supertonic.py "$APP/Contents/Resources/"   # 로컬 음성 도우미
 
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>

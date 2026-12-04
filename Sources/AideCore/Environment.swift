@@ -28,8 +28,10 @@ public enum CleanEnvironment {
 }
 
 public enum ExecutableLocator {
-    public static func find(_ name: String, env: [String: String], home: String,
+    /// custom: 사용자가 메뉴에서 직접 지정한 경로 (있고 실행 가능하면 우선)
+    public static func find(_ name: String, env: [String: String], home: String, custom: String? = nil,
                             isExecutable: (String) -> Bool = { FileManager.default.isExecutableFile(atPath: $0) }) -> String? {
+        if let custom, isExecutable(custom) { return custom }
         let path = CleanEnvironment.make(from: env, home: home)["PATH"] ?? ""
         for dir in path.split(separator: ":") {
             let candidate = "\(dir)/\(name)"

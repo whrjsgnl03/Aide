@@ -88,6 +88,12 @@ public enum AideSettings {
         if let s = saved, p.efforts(for: model).contains(s) { return s }
         return p.defaultEffort
     }
+    /// 사용자가 지정한 CLI 경로 (없으면 자동으로 찾는다)
+    public static func customPath(for p: Provider) -> String? { d.string(forKey: "path.\(p.rawValue)") }
+    public static func setCustomPath(_ path: String?, for p: Provider) {
+        if let path { d.set(path, forKey: "path.\(p.rawValue)") } else { d.removeObject(forKey: "path.\(p.rawValue)") }
+    }
+
     /// 이어 붙일 대화 ID (AI 별)
     public static func session(for p: Provider) -> String? { d.string(forKey: "session.\(p.rawValue)") }
     public static func setSession(_ id: String?, for p: Provider) {

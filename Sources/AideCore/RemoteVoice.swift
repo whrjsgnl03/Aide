@@ -32,10 +32,12 @@ public enum VoiceChoice: Equatable {
     case apple(identifier: String)
     case openAI(voice: String)
     case gemini(voice: String)
+    case local(voice: String)
 
     public init(id: String) {
         if id.hasPrefix("openai:") { self = .openAI(voice: String(id.dropFirst(7))) }
         else if id.hasPrefix("gemini:") { self = .gemini(voice: String(id.dropFirst(7))) }
+        else if id.hasPrefix("local:") { self = .local(voice: String(id.dropFirst(6))) }
         else { self = .apple(identifier: id) }
     }
     public var id: String {
@@ -43,6 +45,7 @@ public enum VoiceChoice: Equatable {
         case .apple(let i): return i
         case .openAI(let v): return "openai:" + v
         case .gemini(let v): return "gemini:" + v
+        case .local(let v): return "local:" + v
         }
     }
 }

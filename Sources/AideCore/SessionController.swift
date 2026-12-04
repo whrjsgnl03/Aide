@@ -100,6 +100,12 @@ public final class SessionController: ObservableObject {
         }
     }
 
+    /// 안내 문구를 답처럼 보여 준다 (설치 완료 등)
+    public func showMessage(_ text: String) {
+        answerText = text
+        phase = .answered
+    }
+
     /// 권한·마이크 문제 등을 창에 한 줄로
     public func showError(_ message: String) { fail(message) }
 

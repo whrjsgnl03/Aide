@@ -13,6 +13,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var menu: MenuBarController!
     private var bag = Set<AnyCancellable>()
     private var sigterm: DispatchSourceSignal?
+    private let connections = Connections()
+
+    /// 창에 안내 한 줄 (답 읽기 중이 아닐 때만)
+    private func notify(_ text: String) {
+        guard !session.isBusy, session.phase != .listening, session.phase != .typing else { return }
+        session.showMessage(text)
+        bubble.show()
+    }
+
+    /// 처음 켤 때: cua-driver 확인, 지금 AI 를 자동 연결 테스트 (한 번만)
+    private func firstRunChecks() {
+        if Connections.cuaDriverPath == nil {
+            notify("cua-driver가 필요해요. 메뉴 › AI 연결 › 설치하기를 눌러 주세요.")
+            return
+        }
+        let p = AideSettings.provider
+        if Connections.path(p) == nil {
+            // 지금 AI 가 없으면 설치된 다른 AI 로 바꾼다
+            if let other = Provider.allCases.first(where: { Connections.path($0) != nil }) {
+                AideSettings.provider = other
+                session.replaceBackendFactory { BackendFactory.make(other) }
+                notify("\(p.title)를 찾을 수 없어서 \(other.title)로 연결했어요.")
+            } else {
+                notify("Claude, Codex, AGY 중 하나가 필요해요. 메뉴 › AI 연결을 확인해 주세요.")
+            }
+            return
+        }
+        if !UserDefaults.standard.bool(forKey: "connectionTested") {
+            UserDefaults.standard.set(true, forKey: "connectionTested")
+            connections.test(p)
+        }
+    }
 
     func applicationWillTerminate(_ note: Notification) { session?.shutdown() }
 
@@ -34,7 +66,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                     saveSession: { AideSettings.setSession($0, for: AideSettings.provider) })
         bubble = BubblePanel(rootView: BubbleView(session: session, onSubmit: { [weak self] t in self?.submitTyped(t) }))
         bubble.shouldStay = { [weak self] in self?.speaker.isSpeaking ?? false }
-        menu = MenuBarController(session: session)
+        connections.onFinished = { [weak self] p, s in
+            switch s {
+            case .ok(let sec): self?.notify(String(format: "%@ 연결됨 (%.1f초)", p.title, sec))
+            case .failed(let m): self?.notify("\(p.title) 연결 실패: \(m)")
+            default: break
+            }
+        }
+        menu = MenuBarController(session: session, connections: connections, notify: { [weak self] in self?.notify($0) })
+        menu.notifyVoiceChanged = { [weak self] in self?.speaker.warmUpIfLocal() }
 
         session.objectWillChange
             .receive(on: DispatchQueue.main)
@@ -50,6 +90,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         hotkey.start()
 
         session.warmUp()
+        speaker.warmUpIfLocal()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in self?.firstRunChecks() }
         if Permissions.missingNotice != nil {
             // 권한 요청 창에 답할 시간을 준 뒤에도 빠져 있으면 알린다
             DispatchQueue.main.asyncAfter(deadline: .now() + 8) { [weak self] in

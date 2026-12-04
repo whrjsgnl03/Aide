@@ -7,11 +7,17 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     private let session: SessionController
 
     private let preview = SystemSpeaker()
+    private let connections: Connections
+    private let notify: (String) -> Void
+    var notifyVoiceChanged: (() -> Void)?
 
-    init(session: SessionController) {
+    init(session: SessionController, connections: Connections, notify: @escaping (String) -> Void) {
         self.session = session
+        self.connections = connections
+        self.notify = notify
         super.init()
         let menu = NSMenu()
+        menu.autoenablesItems = false   // 연결 안 된 AI 를 회색으로
         menu.delegate = self
         item.menu = menu
         refresh()
@@ -29,9 +35,11 @@ final class MenuBarController: NSObject, NSMenuDelegate {
 
         menu.addItem(header("AI"))
         for p in Provider.allCases {
-            let i = add(menu, p.title, #selector(pickProvider(_:)))
+            let found = Connections.path(p) != nil
+            let i = add(menu, p.title + (found ? statusSuffix(p) : "  (설치 안 됨)"), #selector(pickProvider(_:)))
             i.representedObject = p.rawValue
             i.state = p == current ? .on : .off
+            i.isEnabled = found
         }
         menu.addItem(.separator())
         let currentModel = AideSettings.model(for: current)
@@ -100,12 +108,30 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         gm.isEnabled = hasGemini
         voices.addItem(gm)
         voices.addItem(.separator())
+        voices.addItem(header("로컬 음성 · Supertonic 3 (무료·오프라인·약 0.5초)"))
+        if LocalTTS.isInstalled {
+            for name in LocalTTS.voices {
+                let choice = VoiceChoice.local(voice: name)
+                let label = "로컬 · " + (name.hasPrefix("F") ? "여성 " : "남성 ") + name.dropFirst()
+                let i = add(voices, label, #selector(pickVoice(_:)))
+                i.representedObject = choice.id
+                i.state = saved == choice ? .on : .off
+            }
+        } else if LocalTTSInstaller.running {
+            voices.addItem(header("설치 중… (몇 분 걸려요)"))
+        } else {
+            add(voices, "로컬 음성 설치하기… (한 번만, 몇 분)", #selector(installLocalTTS))
+        }
+        voices.addItem(.separator())
         add(voices, (VoicePicker.needsDownload(installed) ? "⚠︎ " : "") + "더 좋은 목소리 받기…", #selector(downloadVoices))
         voiceItem.submenu = voices
         menu.addItem(voiceItem)
         add(menu, "새 대화", #selector(newConversation))
 
         menu.addItem(.separator())
+        let conn = NSMenuItem(title: "AI 연결" + (Connections.cuaDriverPath == nil ? "  ⚠︎ cua-driver 필요" : ""), action: nil, keyEquivalent: "")
+        conn.submenu = connectionMenu()
+        menu.addItem(conn)
         menu.addItem(header("권한"))
         permission(menu, "손쉬운 사용", Permissions.accessibility, "Privacy_Accessibility")
         permission(menu, "마이크", Permissions.microphone, "Privacy_Microphone")
@@ -115,6 +141,88 @@ final class MenuBarController: NSObject, NSMenuDelegate {
 
         menu.addItem(.separator())
         add(menu, "Aide 종료", #selector(quit))
+    }
+
+    // MARK: AI 연결
+
+    private func statusSuffix(_ p: Provider) -> String {
+        switch connections.status[p] ?? .unknown {
+        case .ok: return "  ✓"
+        case .failed: return "  ✗"
+        case .testing: return "  …"
+        case .unknown: return ""
+        }
+    }
+
+    private func connectionMenu() -> NSMenu {
+        let m = NSMenu()
+        m.autoenablesItems = false
+        m.addItem(header("cua-driver (필수: 화면 보기·조작)"))
+        if let cua = Connections.cuaDriverPath {
+            m.addItem(header("✓ 설치됨  " + cua))
+        } else {
+            add(m, "✗ 설치 안 됨 — 설치하기…", #selector(installCua))
+        }
+        for p in Provider.allCases {
+            m.addItem(.separator())
+            m.addItem(header(p.title))
+            let path = Connections.path(p)
+            let custom = AideSettings.customPath(for: p) != nil
+            m.addItem(header(path.map { (custom ? "경로(직접 지정): " : "경로(자동): ") + $0 } ?? "✗ \(p.executable) 를 찾을 수 없어요"))
+            let s: String
+            switch connections.status[p] ?? .unknown {
+            case .unknown: s = "상태: 확인 안 함"
+            case .testing: s = "상태: 확인 중…"
+            case .ok(let sec): s = String(format: "상태: ✓ 연결됨 (%.1f초)", sec)
+            case .failed(let msg): s = "상태: ✗ " + String(msg.prefix(60))
+            }
+            m.addItem(header(s))
+            let t = add(m, "연결 테스트", #selector(testConnection(_:)))
+            t.representedObject = p.rawValue
+            t.isEnabled = path != nil && connections.status[p] != .testing
+            let pick = add(m, "경로 직접 지정…", #selector(pickPath(_:)))
+            pick.representedObject = p.rawValue
+            if custom {
+                let auto = add(m, "자동으로 찾기로 되돌리기", #selector(resetPath(_:)))
+                auto.representedObject = p.rawValue
+            }
+        }
+        m.addItem(.separator())
+        add(m, "모두 연결 테스트", #selector(testAll))
+        return m
+    }
+
+    @objc private func installCua() { Connections.installCuaDriver() }
+    @objc private func testConnection(_ s: NSMenuItem) {
+        guard let raw = s.representedObject as? String, let p = Provider(rawValue: raw) else { return }
+        notify("\(p.title) 연결을 확인하는 중…")
+        connections.test(p)
+    }
+    @objc private func testAll() {
+        for p in Provider.allCases where Connections.path(p) != nil { connections.test(p) }
+        notify("세 AI 연결을 확인하는 중…")
+    }
+    @objc private func pickPath(_ s: NSMenuItem) {
+        guard let raw = s.representedObject as? String, let p = Provider(rawValue: raw) else { return }
+        let panel = NSOpenPanel()
+        panel.title = "\(p.title) 실행 파일 고르기 (\(p.executable))"
+        panel.canChooseDirectories = false
+        panel.showsHiddenFiles = true
+        panel.directoryURL = URL(fileURLWithPath: FileManager.default.homeDirectoryForCurrentUser.path + "/.local/bin")
+        NSApp.activate(ignoringOtherApps: true)
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        AideSettings.setCustomPath(url.path, for: p)
+        if p == AideSettings.provider { session.replaceBackendFactory { BackendFactory.make(p) } }
+        connections.test(p)
+    }
+    @objc private func resetPath(_ s: NSMenuItem) {
+        guard let raw = s.representedObject as? String, let p = Provider(rawValue: raw) else { return }
+        AideSettings.setCustomPath(nil, for: p)
+        if p == AideSettings.provider { session.replaceBackendFactory { BackendFactory.make(p) } }
+    }
+    @objc private func installLocalTTS() {
+        notify("로컬 음성을 설치하는 중… (몇 분 걸려요, 다른 일 하셔도 돼요)")
+        LocalTTSInstaller.install { [weak self] _, message in self?.notify(message) }
     }
 
     // MARK: actions
@@ -141,6 +249,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     @objc private func toggleSpeak() { AideSettings.speakAnswers.toggle() }
     @objc private func pickVoice(_ s: NSMenuItem) {
         UserDefaults.standard.set(s.representedObject as? String, forKey: "voice")
+        notifyVoiceChanged?()
         preview.stop(); preview.speak("이 목소리로 읽어 드릴게요.")
     }
     /// 시스템 설정 › 손쉬운 사용 › 읽기 및 말하기 (여기서 한국어 프리미엄 목소리를 받을 수 있다)

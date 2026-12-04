@@ -1,19 +1,21 @@
 import Foundation
 
 public enum BackendFactory {
-    public static func make(_ provider: Provider) -> AgentBackend {
+    /// resume: 저장된 대화를 이어 붙일지 (연결 테스트는 false — 내 대화에 테스트 문장을 섞지 않는다)
+    public static func make(_ provider: Provider, resume: Bool = true) -> AgentBackend {
         let home = FileManager.default.homeDirectoryForCurrentUser.path
         let raw = ProcessInfo.processInfo.environment
         let env = CleanEnvironment.make(from: raw, home: home)
         guard let cua = ExecutableLocator.find("cua-driver", env: raw, home: home) else {
-            return UnavailableBackend(message: "cua-driver를 찾을 수 없어요.")
+            return UnavailableBackend(message: "cua-driver가 필요해요. 메뉴 › AI 연결 › cua-driver 설치하기를 눌러 주세요.")
         }
-        guard let exe = ExecutableLocator.find(provider.executable, env: raw, home: home) else {
-            return UnavailableBackend(message: "\(provider.executable)를 찾을 수 없어요.")
+        guard let exe = ExecutableLocator.find(provider.executable, env: raw, home: home,
+                                               custom: AideSettings.customPath(for: provider)) else {
+            return UnavailableBackend(message: "\(provider.title)를 찾을 수 없어요. 메뉴 › AI 연결에서 경로를 지정해 주세요.")
         }
         let model = AideSettings.model(for: provider)
         let effort = AideSettings.effort(for: provider)
-        let resume = AideSettings.session(for: provider)
+        let resume = resume ? AideSettings.session(for: provider) : nil
         let ws = AideSettings.workspace
         switch provider {
         case .claude: return ClaudeBackend(claudePath: exe, cuaDriverPath: cua, model: model, effort: effort, resumeId: resume, env: env, workspace: ws)

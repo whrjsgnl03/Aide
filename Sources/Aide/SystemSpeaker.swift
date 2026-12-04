@@ -28,6 +28,7 @@ final class SystemSpeaker: NSObject, Speaker, AVAudioPlayerDelegate, AVSpeechSyn
         return g
     }()
     private var geminiFallback = false
+    let local = SupertonicService()
 
     static let session: URLSession = {
         let c = URLSessionConfiguration.default
@@ -38,6 +39,11 @@ final class SystemSpeaker: NSObject, Speaker, AVAudioPlayerDelegate, AVSpeechSyn
     override init() {
         super.init()
         synth.delegate = self
+    }
+
+    /// 앱 시작 때: 로컬 음성이면 모델을 미리 불러 둔다
+    func warmUpIfLocal() {
+        if case .local? = Self.savedChoice { local.warm() }
     }
 
     static var installed: [VoiceInfo] {
@@ -62,6 +68,9 @@ final class SystemSpeaker: NSObject, Speaker, AVAudioPlayerDelegate, AVSpeechSyn
     func prepare() {
         var r: URLRequest
         switch Self.savedChoice {
+        case .local?:
+            local.warm()
+            return
         case .openAI?:
             guard let env = MonoRouterEnv.load(), let url = URL(string: env.base + "/v1/models") else { return }
             r = URLRequest(url: url)
@@ -88,6 +97,12 @@ final class SystemSpeaker: NSObject, Speaker, AVAudioPlayerDelegate, AVSpeechSyn
             if let key = Keychain.geminiKey { gemini.enqueue(text, voice: voice, key: key); return }
         case .openAI(let voice)?:
             if let env = MonoRouterEnv.load() { enqueueRemote(text, voice: voice, env: env); return }
+        case .local(let voice)?:
+            if LocalTTS.isInstalled {
+                // 긴 문장은 쉼표에서 나눠 앞부분부터 바로 읽는다
+                for part in SpokenText.clauses(text, maxLength: 25) { enqueueLocal(part, voice: voice) }
+                return
+            }
         default:
             break
         }
@@ -101,6 +116,7 @@ final class SystemSpeaker: NSObject, Speaker, AVAudioPlayerDelegate, AVSpeechSyn
         playing = false
         player?.stop(); player = nil
         gemini.stop()
+        local.cancelAll()
         geminiFallback = false
         synth.stopSpeaking(at: .immediate)
     }
@@ -111,6 +127,25 @@ final class SystemSpeaker: NSObject, Speaker, AVAudioPlayerDelegate, AVSpeechSyn
         let u = AVSpeechUtterance(string: text)
         u.voice = Self.appleVoice
         return u
+    }
+
+    /// 로컬(Supertonic) — 문장마다 바로 맡기고, 들어온 순서대로 재생
+    private func enqueueLocal(_ text: String, voice: String) {
+        let item = Item(text: text)
+        queue.append(item)
+        let my = token
+        let started = Date()
+        local.synthesize(text, voice: voice) { [weak self] url in
+            guard let self, my == self.token else { return }
+            if let url, let data = try? Data(contentsOf: url) {
+                item.data = data
+                try? FileManager.default.removeItem(at: url)
+                NSLog("Aide: 로컬 음성 받음 (%.2fs)", Date().timeIntervalSince(started))
+            } else {
+                item.failed = true
+            }
+            self.playNext()
+        }
     }
 
     private func enqueueRemote(_ text: String, voice: String, env: MonoRouterEnv) {
