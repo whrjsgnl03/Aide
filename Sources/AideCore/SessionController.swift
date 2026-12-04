@@ -18,6 +18,7 @@ public final class SessionController: ObservableObject {
     private var ignoreUntilFinish = 0       // 중단한 턴의 늦은 이벤트를 버리기 위한 카운터
     private var lastActivity: Date?
     private var replaceOnNextDelta = false
+    private var currentTurnTyped = false   // 텍스트로 물은 턴은 소리 내어 읽지 않는다
 
     public var isBusy: Bool { turnInFlight }
 
@@ -41,12 +42,35 @@ public final class SessionController: ObservableObject {
         phase = .listening
     }
 
+    /// ⌥⌘ 텍스트 모드 시작
+    public func startTyping() {
+        speaker.stop()
+        interruptIfBusy()
+        userText = ""
+        answerText = ""
+        phase = .typing
+    }
+
+    public func cancelTyping() {
+        guard phase == .typing else { return }
+        phase = .hidden
+    }
+
+    public func submitTyped(_ text: String, frontApp: String?, windowTitle: String?) {
+        send(text, typed: true, frontApp: frontApp, windowTitle: windowTitle)
+    }
+
     public func partialTranscript(_ text: String) {
         guard phase == .listening else { return }
         userText = text
     }
 
     public func finalTranscript(_ text: String, frontApp: String?, windowTitle: String?) {
+        send(text, typed: false, frontApp: frontApp, windowTitle: windowTitle)
+    }
+
+    private func send(_ text: String, typed: Bool, frontApp: String?, windowTitle: String?) {
+        currentTurnTyped = typed
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
         userText = t
         guard !t.isEmpty else { phase = .hidden; return }
@@ -164,7 +188,7 @@ public final class SessionController: ObservableObject {
             turnInFlight = false
             phase = .answered
             let spoken = SpokenText.make(from: answerText)
-            if speakAnswers(), !spoken.isEmpty { speaker.speak(spoken) }
+            if speakAnswers(), !currentTurnTyped, !spoken.isEmpty { speaker.speak(spoken) }
         case .error(let m):
             backendDead = true
             fail(m)

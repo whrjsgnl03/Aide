@@ -9,7 +9,7 @@ final class BubblePanel {
 
     init<V: View>(rootView: V) {
         host = NSHostingView(rootView: AnyView(rootView))
-        panel = NonKeyPanel(contentRect: NSRect(x: 0, y: 0, width: 420, height: 60),
+        panel = BubbleNSPanel(contentRect: NSRect(x: 0, y: 0, width: 420, height: 60),
                             styleMask: [.nonactivatingPanel, .borderless], backing: .buffered, defer: false)
         panel.isOpaque = false
         panel.backgroundColor = .clear
@@ -21,6 +21,19 @@ final class BubblePanel {
     }
 
     var isVisible: Bool { panel.isVisible }
+    var isTyping: Bool { (panel as? BubbleNSPanel)?.allowKey == true }
+
+    /// 텍스트 모드: 입력을 받도록 키 창이 된다 (앱은 활성화하지 않음)
+    func beginTyping() {
+        (panel as? BubbleNSPanel)?.allowKey = true
+        show()
+        panel.makeKeyAndOrderFront(nil)
+    }
+
+    func endTyping() {
+        (panel as? BubbleNSPanel)?.allowKey = false
+        panel.resignKey()
+    }
 
     func show() {
         hideWork?.cancel()
@@ -58,7 +71,8 @@ final class BubblePanel {
     }
 }
 
-private final class NonKeyPanel: NSPanel {
-    override var canBecomeKey: Bool { false }
+private final class BubbleNSPanel: NSPanel {
+    var allowKey = false
+    override var canBecomeKey: Bool { allowKey }
     override var canBecomeMain: Bool { false }
 }

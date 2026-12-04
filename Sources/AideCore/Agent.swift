@@ -26,6 +26,6 @@ public protocol Speaker: AnyObject {
 }
 
 public enum BubblePhase: Equatable {
-    case hidden, listening, thinking, looking, working, answered
+    case hidden, listening, typing, thinking, looking, working, answered
     case error(String)
 }

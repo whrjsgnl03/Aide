@@ -7,8 +7,10 @@ final class HotkeyMonitor {
     var onHoldEnded: (() -> Void)?
     var onHoldCancelled: (() -> Void)?
     var onEscape: (() -> Void)?
+    var onComboTap: (() -> Void)?     // ⌥⌘ 눌렀다 떼기
 
     private var detector = OptionHoldDetector()
+    private var combo = ComboTapDetector()
     private var monitors: [Any] = []
     private static let otherMods: NSEvent.ModifierFlags = [.command, .control, .shift, .function]
 
@@ -28,12 +30,18 @@ final class HotkeyMonitor {
         switch e.type {
         case .flagsChanged:
             let f = e.modifierFlags.intersection(.deviceIndependentFlagsMask)
+            if combo.flagsChanged(option: f.contains(.option), command: f.contains(.command),
+                                  others: !f.intersection([.control, .shift, .function]).isEmpty) {
+                onComboTap?()
+            }
             signal = detector.flagsChanged(optionDown: f.contains(.option),
                                            otherModifiersDown: !f.intersection(Self.otherMods).isEmpty, at: t)
         case .keyDown:
             if e.keyCode == 53 { onEscape?() }
+            combo.keyDown()
             signal = detector.keyDown(at: t)
         default:
+            combo.mouseDown()
             signal = detector.mouseDown(at: t)
         }
         apply(signal)

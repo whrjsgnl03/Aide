@@ -31,7 +31,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         session = SessionController(makeBackend: { BackendFactory.make(AideSettings.provider) },
                                     speaker: speaker, speakAnswers: { AideSettings.speakAnswers })
-        bubble = BubblePanel(rootView: BubbleView(session: session))
+        bubble = BubblePanel(rootView: BubbleView(session: session, onSubmit: { [weak self] t in self?.submitTyped(t) }))
         menu = MenuBarController(session: session)
 
         session.objectWillChange
@@ -43,7 +43,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         hotkey.onHoldBegan = { [weak self] in self?.holdBegan() }
         hotkey.onHoldEnded = { [weak self] in self?.holdEnded() }
         hotkey.onHoldCancelled = { [weak self] in self?.speech.cancel(); self?.session.cancelListening() }
-        hotkey.onEscape = { [weak self] in self?.session.escapePressed() }
+        hotkey.onEscape = { [weak self] in self?.escape() }
+        hotkey.onComboTap = { [weak self] in self?.startTyping() }
         hotkey.start()
 
         session.warmUp()
@@ -59,6 +60,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// 개발용: AIDE_ASK="질문" 으로 실행하면 말한 것처럼 흘려보내고, 상태를 로그로 남긴다
     private func debugAskIfRequested() {
+        if ProcessInfo.processInfo.environment["AIDE_TYPE"] != nil {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.startTyping() }
+        }
         guard let q = ProcessInfo.processInfo.environment["AIDE_ASK"] else { return }
         session.$phase.sink { [weak self] p in NSLog("AIDE phase=\(p) answer=\(self?.session.answerText ?? "")") }.store(in: &bag)
         let env = ProcessInfo.processInfo.environment
@@ -82,7 +86,43 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    // MARK: 텍스트 모드 (⌥⌘)
+    private var typingContext: (app: String?, title: String?, previous: NSRunningApplication?) = (nil, nil, nil)
+
+    private func startTyping() {
+        holdToken += 1
+        speech.cancel()
+        let (app, title) = Self.frontWindow()
+        typingContext = (app, title, NSWorkspace.shared.frontmostApplication)
+        NSSound(named: "Tink")?.play()
+        session.startTyping()
+        bubble.beginTyping()
+    }
+
+    private func submitTyped(_ text: String) {
+        finishTypingFocus()
+        session.submitTyped(text, frontApp: typingContext.app, windowTitle: typingContext.title)
+    }
+
+    private func finishTypingFocus() {
+        guard bubble.isTyping else { return }
+        bubble.endTyping()
+        typingContext.previous?.activate()   // 원래 쓰던 앱으로 키보드를 돌려준다
+    }
+
+    private func escape() {
+        if session.phase == .typing { session.cancelTyping(); finishTypingFocus(); return }
+        session.escapePressed()
+    }
+
+    // MARK: 음성 (⌥ 길게)
+    /// 떼고 나서 말끝이 잘리지 않게 조금 더 듣는다
+    private static let releaseTail: TimeInterval = 0.6
+    private var holdToken = 0
+
     private func holdBegan() {
+        holdToken += 1
+        finishTypingFocus()
         NSSound(named: "Tink")?.play()
         if !Permissions.microphone || !Permissions.speech, let notice = Permissions.missingNotice {
             session.showError(notice); bubble.show(); return
@@ -97,16 +137,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func holdEnded() {
         guard session.phase == .listening else { return }   // 권한 오류 등으로 안 듣고 있었으면 그대로 둔다
         let (app, title) = Self.frontWindow()
-        speech.finish { [weak self] text in
-            self?.session.finalTranscript(text, frontApp: app, windowTitle: title)
+        let token = holdToken
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.releaseTail) { [weak self] in
+            guard let self, token == self.holdToken, self.session.phase == .listening else { return }
+            self.speech.finish { [weak self] text in
+                self?.session.finalTranscript(text, frontApp: app, windowTitle: title)
+            }
         }
     }
 
     private func refreshBubble() {
         menu.refresh()
+        if session.phase != .typing { finishTypingFocus() }
         switch session.phase {
         case .hidden: bubble.hide(after: nil)
-        case .listening, .thinking, .looking, .working: bubble.show()
+        case .listening, .typing, .thinking, .looking, .working: bubble.show()
         case .answered: bubble.show(); bubble.hide(after: 6)
         case .error: bubble.show(); bubble.hide(after: 5)
         }
