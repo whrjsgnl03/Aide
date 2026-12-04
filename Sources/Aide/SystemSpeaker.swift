@@ -77,6 +77,11 @@ final class SystemSpeaker: NSObject, Speaker, AVAudioPlayerDelegate, AVSpeechSyn
         Self.session.dataTask(with: r).resume()
     }
 
+    /// 읽는 중이거나 읽을 문장이 남아 있음
+    var isSpeaking: Bool {
+        synth.isSpeaking || playing || !queue.isEmpty || player?.isPlaying == true || gemini.isActive || geminiFallback
+    }
+
     func speak(_ text: String) {
         switch Self.savedChoice {
         case .gemini(let voice)?:

@@ -32,6 +32,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         session = SessionController(makeBackend: { BackendFactory.make(AideSettings.provider) },
                                     speaker: speaker, speakAnswers: { AideSettings.speakAnswers })
         bubble = BubblePanel(rootView: BubbleView(session: session, onSubmit: { [weak self] t in self?.submitTyped(t) }))
+        bubble.shouldStay = { [weak self] in self?.speaker.isSpeaking ?? false }
         menu = MenuBarController(session: session)
 
         session.objectWillChange

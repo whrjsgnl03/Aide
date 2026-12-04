@@ -6,6 +6,10 @@ final class BubblePanel {
     private let panel: NSPanel
     private let host: NSHostingView<AnyView>
     private var hideWork: DispatchWorkItem?
+    /// true 인 동안은 숨기지 않는다 (예: 답을 소리로 읽는 중). 끝난 뒤에도 stayGrace 초는 더 보여 준다.
+    var shouldStay: () -> Bool = { false }
+    private let stayGrace: TimeInterval = 3
+    private var lastStay: Date?
 
     init<V: View>(rootView: V) {
         host = NSHostingView(rootView: AnyView(rootView))
@@ -60,9 +64,15 @@ final class BubblePanel {
         guard let seconds else { panel.orderOut(nil); return }
         let work = DispatchWorkItem { [weak self] in
             guard let self else { return }
-            if NSMouseInRect(NSEvent.mouseLocation, self.panel.frame, false) {
+            if self.shouldStay() {
+                self.lastStay = Date()
+                self.hide(after: 0.5)  // 읽는 동안은 계속 미룬다
+            } else if let t = self.lastStay, Date().timeIntervalSince(t) < self.stayGrace {
+                self.hide(after: 0.5)
+            } else if NSMouseInRect(NSEvent.mouseLocation, self.panel.frame, false) {
                 self.hide(after: 2)   // 마우스가 올라가 있으면 미룬다
             } else {
+                self.lastStay = nil
                 self.panel.orderOut(nil)
             }
         }

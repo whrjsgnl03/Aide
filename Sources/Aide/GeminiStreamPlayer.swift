@@ -61,6 +61,9 @@ final class GeminiStreamPlayer {
         }
     }
 
+    /// 받는 중이거나 재생 중인 문장이 남아 있음
+    var isActive: Bool { !items.isEmpty || pending > 0 || waitingFallback }
+
     func fallbackFinished() {
         waitingFallback = false
         pump(gen)
