@@ -6,6 +6,8 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let session: SessionController
 
+    private let preview = SystemSpeaker()
+
     init(session: SessionController) {
         self.session = session
         super.init()
@@ -43,6 +45,19 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         menu.addItem(.separator())
         let speak = add(menu, "답 읽어 주기", #selector(toggleSpeak))
         speak.state = AideSettings.speakAnswers ? .on : .off
+        let voiceItem = NSMenuItem(title: "목소리", action: nil, keyEquivalent: "")
+        let voices = NSMenu()
+        let installed = SystemSpeaker.installed
+        let current = VoicePicker.best(installed, saved: UserDefaults.standard.string(forKey: "voice"))
+        for v in VoicePicker.choices(installed) {
+            let i = add(voices, v.label, #selector(pickVoice(_:)))
+            i.representedObject = v.identifier
+            i.state = v.identifier == current?.identifier ? .on : .off
+        }
+        voices.addItem(.separator())
+        add(voices, (VoicePicker.needsDownload(installed) ? "⚠︎ " : "") + "더 좋은 목소리 받기…", #selector(downloadVoices))
+        voiceItem.submenu = voices
+        menu.addItem(voiceItem)
         add(menu, "새 대화", #selector(newConversation))
 
         menu.addItem(.separator())
@@ -69,6 +84,16 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         session.replaceBackendFactory { BackendFactory.make(p) }
     }
     @objc private func toggleSpeak() { AideSettings.speakAnswers.toggle() }
+    @objc private func pickVoice(_ s: NSMenuItem) {
+        UserDefaults.standard.set(s.representedObject as? String, forKey: "voice")
+        preview.stop(); preview.speak("이 목소리로 읽어 드릴게요.")
+    }
+    /// 시스템 설정 › 손쉬운 사용 › 읽기 및 말하기 (여기서 한국어 프리미엄 목소리를 받을 수 있다)
+    @objc private func downloadVoices() {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.Accessibility-Settings.extension?SpokenContent") {
+            NSWorkspace.shared.open(url)
+        }
+    }
     @objc private func newConversation() { session.newConversation() }
     @objc private func openPane(_ s: NSMenuItem) {
         guard let pane = s.representedObject as? String,
