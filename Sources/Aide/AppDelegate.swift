@@ -69,7 +69,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let delay = Double(env["AIDE_DELAY"] ?? "1") ?? 1
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
             guard let self else { return }
-            self.session.listeningStarted(); self.bubble.show()
+            self.session.listeningStarted(); self.bubble.show(); self.speaker.prepare()
             let (app, title) = Self.frontWindow()
             self.session.finalTranscript(q, frontApp: app, windowTitle: title)
             if let esc = env["AIDE_ESC"].flatMap(Double.init) {
@@ -95,6 +95,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let (app, title) = Self.frontWindow()
         typingContext = (app, title, NSWorkspace.shared.frontmostApplication)
         NSSound(named: "Tink")?.play()
+        speaker.prepare()
         session.startTyping()
         bubble.beginTyping()
     }
@@ -128,6 +129,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             session.showError(notice); bubble.show(); return
         }
         session.listeningStarted()
+        speaker.prepare()
         do { try speech.start() } catch {
             session.showError(error.localizedDescription)
         }

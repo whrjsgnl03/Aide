@@ -47,13 +47,28 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         speak.state = AideSettings.speakAnswers ? .on : .off
         let voiceItem = NSMenuItem(title: "목소리", action: nil, keyEquivalent: "")
         let voices = NSMenu()
+        voices.autoenablesItems = false   // 키 없을 때 OpenAI 항목을 끄기 위해
         let installed = SystemSpeaker.installed
-        let currentVoice = VoicePicker.best(installed, saved: UserDefaults.standard.string(forKey: "voice"))
+        let saved = SystemSpeaker.savedChoice
+        let usingRemote: Bool = { if case .openAI? = saved { return true }; return false }()
+        voices.addItem(header("맥 목소리 (무료·즉시)"))
+        let currentApple = SystemSpeaker.appleVoice?.identifier
         for v in VoicePicker.choices(installed) {
             let i = add(voices, v.label, #selector(pickVoice(_:)))
             i.representedObject = v.identifier
-            i.state = v.identifier == currentVoice?.identifier ? .on : .off
+            i.state = !usingRemote && v.identifier == currentApple ? .on : .off
         }
+        voices.addItem(.separator())
+        let hasKey = MonoRouterEnv.load() != nil
+        voices.addItem(header("OpenAI 음성 · MonoRouter (API 요금·약 2~3초)"))
+        for name in OpenAITTS.voices {
+            let choice = VoiceChoice.openAI(voice: name)
+            let i = add(voices, "OpenAI · \(name)", #selector(pickVoice(_:)))
+            i.representedObject = choice.id
+            i.state = saved == choice ? .on : .off
+            i.isEnabled = hasKey
+        }
+        if !hasKey { voices.addItem(header("~/.monorouter.env 키가 없어요")) }
         voices.addItem(.separator())
         add(voices, (VoicePicker.needsDownload(installed) ? "⚠︎ " : "") + "더 좋은 목소리 받기…", #selector(downloadVoices))
         voiceItem.submenu = voices
@@ -86,7 +101,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     @objc private func toggleSpeak() { AideSettings.speakAnswers.toggle() }
     @objc private func pickVoice(_ s: NSMenuItem) {
         UserDefaults.standard.set(s.representedObject as? String, forKey: "voice")
-        preview.stop(); preview.speak("이 목소리로 읽어 드릴게요.")
+        preview.speak("이 목소리로 읽어 드릴게요.")
     }
     /// 시스템 설정 › 손쉬운 사용 › 읽기 및 말하기 (여기서 한국어 프리미엄 목소리를 받을 수 있다)
     @objc private func downloadVoices() {
