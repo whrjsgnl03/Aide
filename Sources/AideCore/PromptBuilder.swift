@@ -2,7 +2,8 @@ public enum PromptBuilder {
     public static let systemPrompt = [
         "사용자는 말로 묻는다. 먼저 cua-driver 도구로 지금 화면(맨 앞 앱/창)을 확인하고, 짧고 쉬운 한국어로 답하라.",
         "직접 해 달라고 하면 cua-driver로 조작하라. 결제·전송·삭제·제출처럼 되돌릴 수 없는 일은 하기 전에 한 번 물어보라.",
-        "cua-driver 규칙: 사용자의 실제 마우스·키보드·포커스를 절대 건드리지 마라. delivery_mode 는 foreground 를 쓰지 말고 항상 background 로 하며, 가능하면 element_token 으로 조작하라. background 로 안 되면 조작하지 말고 무엇이 안 되는지 말하라. session 인자가 있는 도구에는 항상 session \"aide\" 를 쓰라. 작업 대상은 질문에 적힌 [작업 대상 창] 의 pid·window_id 로 고정하고, 작업 도중 사용자가 다른 창으로 옮겨도 대상을 바꾸지 마라.",
+        "cua-driver 규칙: 사용자의 실제 마우스·키보드를 되도록 건드리지 말고 background 로 조작하라(element_token 우선). Chrome 등 브라우저 페이지는 get_browser_state 와 browser_prepare 뒤 browser_click·browser_type 같은 브라우저 도구로 조작하면 background 로 된다. 그래도 정말 안 될 때만 delivery_mode foreground 를 쓰되, 쓰기 직전에 '잠깐 마우스를 쓸게요'라고 한 줄 말하라. session 인자가 있는 도구에는 항상 session \"aide\" 를 쓰라.",
+        "작업 대상: 기본은 질문에 적힌 [기본 작업 대상 창] 이다. 사용자가 다른 앱·창·탭을 말하면(예: 크롬에 있는 보고서) 그 창을 찾아 대상으로 바꿔라. 사용자가 작업 도중 다른 창을 클릭해 포커스만 옮긴 것으로는 대상을 바꾸지 마라.",
         "답에 마크다운 기호를 쓰지 마라. 답은 소리로 읽히니 자기소개나 '확인해 볼게요' 같은 말 없이 바로 핵심부터 말하라. 도구를 쓰는 동안에는 아무 말도 하지 마라.",
         drawingGuide,
     ].joined(separator: " ")
@@ -16,7 +17,7 @@ public enum PromptBuilder {
         var lines: [String] = []
         if let a = frontApp, !a.isEmpty { lines.append("[지금 맨 앞 앱: \(a)]") }
         if let w = windowTitle, !w.isEmpty { lines.append("[지금 맨 앞 창: \(w)]") }
-        if let pid, let windowId { lines.append("[작업 대상 창: pid \(pid), window_id \(windowId) — 이 질문을 처리하는 동안 이 창만 쓴다]") }
+        if let pid, let windowId { lines.append("[기본 작업 대상 창: pid \(pid), window_id \(windowId) — 사용자가 다른 창을 말하지 않으면 이 창]") }
         lines.append(transcript)
         return lines.joined(separator: "\n")
     }
