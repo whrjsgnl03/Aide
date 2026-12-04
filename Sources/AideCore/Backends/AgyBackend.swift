@@ -9,6 +9,10 @@ public final class AgyBackend: AgentBackend {
     private var proc: LineProcess?
     private var parser = AgyStreamParser()
     private var sentInstructions = false
+    /// 켜진 뒤 첫 질문인지 (이어 붙인 대화여도 최신 지시를 다시 붙인다 — 지시는 버전마다 바뀐다)
+    var needsInstructions: Bool { !sentInstructions }
+
+    static func firstTurn(_ userTurn: String) -> String { instructions + "\n\n" + userTurn }
     private var turns = TurnTracker()
 
     static let instructions = PromptBuilder.systemPrompt + " 스킬 문서나 파일을 읽지 말고, 명령도 실행하지 말고, call_mcp_tool 로 cua-computer-use 도구를 바로 써라. 중간 설명 없이 최종 답만 말하라."
@@ -16,7 +20,6 @@ public final class AgyBackend: AgentBackend {
     /// cua-driver 는 agy 전역 설정(cua-computer-use)에 이미 있어 따로 붙이지 않는다
     public init(agyPath: String, model: String?, resumeId: String? = nil, env: [String: String], workspace: URL) {
         self.agyPath = agyPath; self.model = model; self.resumeId = resumeId; self.env = env; self.workspace = workspace
-        sentInstructions = resumeId != nil   // 이어 붙이는 대화엔 이미 지시가 들어 있다
     }
 
     func arguments() -> [String] {
@@ -49,7 +52,7 @@ public final class AgyBackend: AgentBackend {
 
     public func send(_ userTurn: String) throws {
         guard let p = proc else { throw LineProcessError.notRunning }
-        let text = sentInstructions ? userTurn : Self.instructions + "\n\n" + userTurn
+        let text = sentInstructions ? userTurn : Self.firstTurn(userTurn)
         try p.write(line: AgyStreamParser.userLine(text))
         sentInstructions = true
         _ = turns.begin()

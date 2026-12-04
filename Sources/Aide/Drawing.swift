@@ -194,8 +194,7 @@ struct ShapeView: View {
                 .background(Color.black.opacity(0.7), in: RoundedRectangle(cornerRadius: 6))
                 .fixedSize()
                 .opacity(progress)
-                .alignmentGuide(.leading) { _ in -pt.x }
-                .alignmentGuide(.top) { _ in -pt.y }
+                .position(pt)   // at = 글의 가운데 (AI 가 대개 칸의 가운데 좌표를 준다)
         case .number(let at, let n, let c):
             Text("\(n)").font(.system(size: 15, weight: .bold)).foregroundStyle(.black)
                 .frame(width: 28, height: 28)
