@@ -17,6 +17,9 @@ public struct AgyStreamParser {
               let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let event = obj["event"] as? String else { return [] }
         switch event {
+        case "init":
+            if let cid = obj["conversation_id"] as? String, !cid.isEmpty { return [.session(cid)] }
+            return []
         case "step_update":
             let su = obj["step_update"] as? [String: Any] ?? [:]
             let step = su["step_index"] as? Int ?? -1

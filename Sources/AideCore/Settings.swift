@@ -88,6 +88,12 @@ public enum AideSettings {
         if let s = saved, p.efforts(for: model).contains(s) { return s }
         return p.defaultEffort
     }
+    /// 이어 붙일 대화 ID (AI 별)
+    public static func session(for p: Provider) -> String? { d.string(forKey: "session.\(p.rawValue)") }
+    public static func setSession(_ id: String?, for p: Provider) {
+        if let id { d.set(id, forKey: "session.\(p.rawValue)") } else { d.removeObject(forKey: "session.\(p.rawValue)") }
+    }
+
     public static func setEffort(_ e: String, for p: Provider) {
         d.set(e, forKey: "effort.\(p.rawValue)")
     }

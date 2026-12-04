@@ -1,6 +1,7 @@
 import Foundation
 
 public enum AgentEvent: Equatable {
+    case session(String)         // 대화 ID (다시 켤 때 이어 붙이기용)
     case messageStarted          // 새 답 메시지 시작: 앞서 나온 중간 말을 다음 글로 갈아끼운다
     case textDelta(String)
     case toolUse(name: String)

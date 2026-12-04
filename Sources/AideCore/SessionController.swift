@@ -10,7 +10,8 @@ public final class SessionController: ObservableObject {
     private let speaker: Speaker
     private let speakAnswers: () -> Bool
     private let now: () -> Date
-    private let idleLimit: TimeInterval
+    private let saveSession: (String?) -> Void
+    private var gotSession = false        // 이 백엔드가 대화 ID 를 알려 줬는지
 
     private var backend: AgentBackend?
     private var backendDead = false
@@ -25,12 +26,12 @@ public final class SessionController: ObservableObject {
 
     public init(makeBackend: @escaping () -> AgentBackend, speaker: Speaker,
                 speakAnswers: @escaping () -> Bool, now: @escaping () -> Date = Date.init,
-                idleLimit: TimeInterval = 600) {
+                saveSession: @escaping (String?) -> Void = { _ in }) {
         self.makeBackend = makeBackend
         self.speaker = speaker
         self.speakAnswers = speakAnswers
         self.now = now
-        self.idleLimit = idleLimit
+        self.saveSession = saveSession
     }
 
     public func warmUp() { _ = ensureBackend() }
@@ -76,7 +77,6 @@ public final class SessionController: ObservableObject {
         userText = t
         guard !t.isEmpty else { phase = .hidden; return }
 
-        if let last = lastActivity, now().timeIntervalSince(last) > idleLimit { resetBackend() }
         lastActivity = now()
 
         guard let b = ensureBackend() else { return }
@@ -109,8 +109,10 @@ public final class SessionController: ObservableObject {
         phase = answerText.isEmpty ? .hidden : .answered
     }
 
+    /// 메뉴 "새 대화": 저장된 대화 ID 를 지우고 새로 시작
     public func newConversation() {
         interruptIfBusy()
+        saveSession(nil)
         resetBackend()
         _ = ensureBackend()
     }
@@ -123,7 +125,10 @@ public final class SessionController: ObservableObject {
 
     public func replaceBackendFactory(_ make: @escaping () -> AgentBackend) {
         makeBackend = make
-        newConversation()
+        // 모델·AI 를 바꿔도 대화는 이어 간다 (새 백엔드가 저장된 ID 로 이어 붙인다)
+        interruptIfBusy()
+        resetBackend()
+        _ = ensureBackend()
     }
 
     // MARK: - 내부
@@ -145,6 +150,7 @@ public final class SessionController: ObservableObject {
         }
         backend = b
         backendDead = false
+        gotSession = false
         ignoreUntilFinish = 0
         do { try b.start() } catch { backendDead = true; fail(error.localizedDescription); return nil }
         return b
@@ -173,7 +179,14 @@ public final class SessionController: ObservableObject {
     }
 
     private func handle(_ e: AgentEvent) {
+        if case .session(let id) = e {
+            gotSession = true
+            saveSession(id)
+            return
+        }
         if case .exited = e {
+            // 대화 ID 를 받기도 전에 꺼졌으면 이어 붙이기가 잘못된 것 → 다음엔 새로 시작
+            if !gotSession { saveSession(nil) }
             backendDead = true
             ignoreUntilFinish = 0
             if turnInFlight { fail("AI 연결이 끊겼어요. 다시 말하면 새로 연결해요.") }
@@ -203,7 +216,7 @@ public final class SessionController: ObservableObject {
         case .error(let m):
             backendDead = true
             fail(m)
-        case .exited:
+        case .exited, .session:
             break
         }
     }

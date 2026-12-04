@@ -4,7 +4,7 @@ import Foundation
 public final class AgyBackend: AgentBackend {
     public var onEvent: ((AgentEvent) -> Void)?
 
-    private let agyPath: String, model: String?
+    private let agyPath: String, model: String?, resumeId: String?
     private let env: [String: String], workspace: URL
     private var proc: LineProcess?
     private var parser = AgyStreamParser()
@@ -14,14 +14,16 @@ public final class AgyBackend: AgentBackend {
     static let instructions = PromptBuilder.systemPrompt + " 스킬 문서나 파일을 읽지 말고, 명령도 실행하지 말고, call_mcp_tool 로 cua-computer-use 도구를 바로 써라. 중간 설명 없이 최종 답만 말하라."
 
     /// cua-driver 는 agy 전역 설정(cua-computer-use)에 이미 있어 따로 붙이지 않는다
-    public init(agyPath: String, model: String?, env: [String: String], workspace: URL) {
-        self.agyPath = agyPath; self.model = model; self.env = env; self.workspace = workspace
+    public init(agyPath: String, model: String?, resumeId: String? = nil, env: [String: String], workspace: URL) {
+        self.agyPath = agyPath; self.model = model; self.resumeId = resumeId; self.env = env; self.workspace = workspace
+        sentInstructions = resumeId != nil   // 이어 붙이는 대화엔 이미 지시가 들어 있다
     }
 
     func arguments() -> [String] {
         var a = ["--print=", "--input-format", "stream-json", "--output-format", "stream-json",
                  "--dangerously-skip-permissions"]
         if let m = model { a += ["--model", m] }
+        if let r = resumeId { a += ["--conversation", r] }
         return a
     }
 

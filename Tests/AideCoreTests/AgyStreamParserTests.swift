@@ -3,7 +3,10 @@ import Testing
 
 @Suite struct AgyStreamParserTests {
     let lines = fixtureLines("agy-stream.jsonl")
-    @Test func initIgnored() { var p = AgyStreamParser(); #expect(p.events(fromLine: lines[0]).isEmpty) }
+    @Test func initGivesSession() {
+        var p = AgyStreamParser()
+        #expect(p.events(fromLine: lines[0]) == [.session("24e18335-1d83-4857-bcc8-ef15d90114de")])
+    }
     @Test func mcpToolUsesInnerName() {
         var p = AgyStreamParser()
         #expect(p.events(fromLine: lines[1]) == [.toolUse(name: "list_windows")])

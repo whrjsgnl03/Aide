@@ -9,7 +9,13 @@ func fixtureLines(_ name: String) -> [String] {
 
 @Suite struct ClaudeStreamParserTests {
     let lines = fixtureLines("claude-stream.jsonl")
-    @Test func initIgnored() { #expect(ClaudeStreamParser.events(fromLine: lines[0]).isEmpty) }
+    @Test func initGivesSession() {
+        #expect(ClaudeStreamParser.events(fromLine: lines[0]) == [.session("131062fe-da10-448e-9887-9e46c55e18d6")])
+    }
+    @Test func badResumeResultDoesNotGiveSession() {
+        let l = #"{"type":"result","subtype":"error_during_execution","is_error":true,"session_id":"0000"}"#
+        #expect(!ClaudeStreamParser.events(fromLine: l).contains(.session("0000")))
+    }
     @Test func textDeltaLine() { #expect(ClaudeStreamParser.events(fromLine: lines[1]) == [.textDelta("현")]) }
     @Test func assistantToolUseLine() {
         #expect(ClaudeStreamParser.events(fromLine: lines[2]) == [.toolUse(name: "mcp__cua__list_apps")])

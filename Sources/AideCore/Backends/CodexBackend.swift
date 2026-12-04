@@ -4,6 +4,8 @@ public final class CodexBackend: AgentBackend {
     public var onEvent: ((AgentEvent) -> Void)?
 
     private let codexPath: String, cuaDriverPath: String, model: String?, effort: String
+    private var resumeId: String?
+    private var threadRequestId = 2
     private let env: [String: String], workspace: URL
     private var proc: LineProcess?
     private var nextId = 10
@@ -17,8 +19,10 @@ public final class CodexBackend: AgentBackend {
 
     static let developerInstructions = PromptBuilder.systemPrompt + " 스킬 문서나 파일을 읽지 말고 cua 도구를 바로 써라. 중간 설명 없이 최종 답만 말하라."
 
-    public init(codexPath: String, cuaDriverPath: String, model: String?, effort: String = "low", env: [String: String], workspace: URL) {
+    public init(codexPath: String, cuaDriverPath: String, model: String?, effort: String = "low", resumeId: String? = nil,
+                env: [String: String], workspace: URL) {
         self.codexPath = codexPath; self.cuaDriverPath = cuaDriverPath; self.model = model; self.effort = effort
+        self.resumeId = resumeId
         self.env = env; self.workspace = workspace
     }
 
@@ -29,6 +33,19 @@ public final class CodexBackend: AgentBackend {
         return re.matches(in: configText, range: NSRange(location: 0, length: ns.length))
             .map { ns.substring(with: $0.range(at: 1)) }
             .filter { $0 != "cua" }
+    }
+
+    /// 저장된 스레드가 있으면 이어 붙이고, 없으면 새로 시작
+    static func threadRequest(resumeId: String?, cwd: String) -> (method: String, params: [String: Any]) {
+        var p: [String: Any] = ["cwd": cwd, "approvalPolicy": "never", "sandbox": "danger-full-access",
+                                "developerInstructions": developerInstructions]
+        if let r = resumeId { p["threadId"] = r; return ("thread/resume", p) }
+        return ("thread/start", p)
+    }
+
+    private func sendThreadRequest() {
+        let (method, params) = Self.threadRequest(resumeId: resumeId, cwd: workspace.path)
+        try? proc?.write(line: CodexRPC.request(id: threadRequestId, method: method, params: params))
     }
 
     func arguments() -> [String] {
@@ -113,17 +130,23 @@ public final class CodexBackend: AgentBackend {
     private func handle(line: String) {
         switch CodexRPC.parse(line: line) {
         case .response(let id, let result, let error):
-            if let error, id <= 2 || id == turnRequestId {
+            if error != nil, id == threadRequestId, resumeId != nil {
+                // 이어 붙이기 실패 → 새 스레드로
+                resumeId = nil
+                threadRequestId = 3
+                sendThreadRequest()
+                return
+            }
+            if let error, id <= 3 || id == turnRequestId {
                 _ = turns.finishReceived()
                 onEvent?(.error(error)); return
             }
             if id == 1 {
                 try? proc?.write(line: CodexRPC.notification(method: "initialized"))
-                try? proc?.write(line: CodexRPC.request(id: 2, method: "thread/start", params: [
-                    "cwd": workspace.path, "approvalPolicy": "never", "sandbox": "danger-full-access",
-                    "developerInstructions": Self.developerInstructions]))
-            } else if id == 2 {
-                threadId = CodexRPC.threadId(fromThreadStart: result)
+                sendThreadRequest()
+            } else if id == threadRequestId {
+                threadId = CodexRPC.threadId(fromThreadStart: result) ?? resumeId
+                if let t = threadId { onEvent?(.session(t)) }
                 let queued = pending; pending.removeAll()
                 for t in queued { try? startTurn(t) }
             } else if id == turnRequestId {

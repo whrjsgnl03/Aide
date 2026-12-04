@@ -26,8 +26,10 @@ final class Harness {
     let speaker = FakeSpeaker()
     var speak = true
     var clock = Date(timeIntervalSince1970: 0)
+    var saved: [String?] = []
     lazy var c = SessionController(makeBackend: { [unowned self] in let b = FakeBackend(); self.backends.append(b); return b },
-                                   speaker: speaker, speakAnswers: { [unowned self] in self.speak }, now: { [unowned self] in self.clock })
+                                   speaker: speaker, speakAnswers: { [unowned self] in self.speak }, now: { [unowned self] in self.clock },
+                                   saveSession: { [unowned self] in self.saved.append($0) })
     var b: FakeBackend { backends.last! }
     func ask(_ s: String = "이거 뭐야") { c.listeningStarted(); c.finalTranscript(s, frontApp: "Safari", windowTitle: nil) }
 }
@@ -116,15 +118,12 @@ final class Harness {
         h.ask()
         #expect(h.c.phase == .error("터졌어요"))
     }
-    @Test func idleOver10MinStartsNewConversation() {
+    @Test func longIdleKeepsConversation() {
+        // 사용자 요청: 대화를 기억해야 한다 → 시간이 지나도 새 대화로 바꾸지 않는다
         let h = Harness(); h.ask(); h.b.emit(.turnFinished)
-        h.clock = h.clock.addingTimeInterval(599); h.ask()
+        h.clock = h.clock.addingTimeInterval(3 * 3600); h.ask()
         #expect(h.backends.count == 1)
-        h.b.emit(.turnFinished)
-        h.clock = h.clock.addingTimeInterval(601); h.ask()
-        #expect(h.backends.count == 2)
-        #expect(h.backends[0].stopCount == 1)
-        #expect(h.b.sent.count == 1)
+        #expect(h.b.sent.count == 2)
     }
     @Test func deltasAccumulateAndResetPerTurn() {
         let h = Harness(); h.ask()

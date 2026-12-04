@@ -6,6 +6,9 @@ public enum ClaudeStreamParser {
               let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let type = obj["type"] as? String else { return [] }
         switch type {
+        case "system":
+            if obj["subtype"] as? String == "init", let sid = obj["session_id"] as? String { return [.session(sid)] }
+            return []
         case "stream_event":
             if let parent = obj["parent_tool_use_id"], !(parent is NSNull) { return [] }
             if let ev = obj["event"] as? [String: Any], ev["type"] as? String == "message_start" { return [.messageStarted] }

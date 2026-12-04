@@ -4,13 +4,16 @@ public final class ClaudeBackend: AgentBackend {
     public var onEvent: ((AgentEvent) -> Void)?
 
     private let claudePath: String, cuaDriverPath: String, model: String?, effort: String
+    private let resumeId: String?
     private let env: [String: String], workspace: URL
     private var proc: LineProcess?
     private var turns = TurnTracker()
     private var interruptTimer: DispatchWorkItem?
 
-    public init(claudePath: String, cuaDriverPath: String, model: String?, effort: String = "low", env: [String: String], workspace: URL) {
+    public init(claudePath: String, cuaDriverPath: String, model: String?, effort: String = "low", resumeId: String? = nil,
+                env: [String: String], workspace: URL) {
         self.claudePath = claudePath; self.cuaDriverPath = cuaDriverPath; self.model = model; self.effort = effort
+        self.resumeId = resumeId
         self.env = env; self.workspace = workspace
     }
 
@@ -29,6 +32,7 @@ public final class ClaudeBackend: AgentBackend {
                  "--setting-sources", "project", "--disable-slash-commands",
                  "--append-system-prompt", PromptBuilder.systemPrompt]
         if let m = model { a += ["--model", m] }
+        if let r = resumeId { a += ["--resume", r] }
         return a
     }
 

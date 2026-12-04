@@ -30,7 +30,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Permissions.requestAll()
 
         session = SessionController(makeBackend: { BackendFactory.make(AideSettings.provider) },
-                                    speaker: speaker, speakAnswers: { AideSettings.speakAnswers })
+                                    speaker: speaker, speakAnswers: { AideSettings.speakAnswers },
+                                    saveSession: { AideSettings.setSession($0, for: AideSettings.provider) })
         bubble = BubblePanel(rootView: BubbleView(session: session, onSubmit: { [weak self] t in self?.submitTyped(t) }))
         bubble.shouldStay = { [weak self] in self?.speaker.isSpeaking ?? false }
         menu = MenuBarController(session: session)
