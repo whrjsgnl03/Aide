@@ -33,14 +33,23 @@ final class MenuBarController: NSObject, NSMenuDelegate {
             i.representedObject = p.rawValue
             i.state = p == current ? .on : .off
         }
-        if current.modelChoices.count > 1 {
-            menu.addItem(.separator())
+        menu.addItem(.separator())
+        let currentModel = AideSettings.model(for: current)
+        if !current.models.isEmpty {
             menu.addItem(header("모델"))
-            for m in current.modelChoices {
-                let i = add(menu, m.map(Provider.modelLabel) ?? "기본", #selector(pickModel(_:)))
+            for m in current.models {
+                let i = add(menu, Provider.modelLabel(m), #selector(pickModel(_:)))
                 i.representedObject = m
-                i.state = AideSettings.model(for: current) == m ? .on : .off
+                i.state = currentModel == m ? .on : .off
             }
+        }
+        menu.addItem(header("생각 수준 (effort)"))
+        let currentEffort = AideSettings.effort(for: current)
+        for e in current.efforts(for: currentModel) {
+            let label = e == "low" ? "low (빠름)" : e
+            let i = add(menu, label, #selector(pickEffort(_:)))
+            i.representedObject = e
+            i.state = currentEffort == e ? .on : .off
         }
         menu.addItem(.separator())
         let speak = add(menu, "답 읽어 주기", #selector(toggleSpeak))
@@ -117,6 +126,12 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     @objc private func pickModel(_ s: NSMenuItem) {
         let p = AideSettings.provider
         AideSettings.setModel(s.representedObject as? String, for: p)
+        session.replaceBackendFactory { BackendFactory.make(p) }
+    }
+    @objc private func pickEffort(_ s: NSMenuItem) {
+        guard let e = s.representedObject as? String else { return }
+        let p = AideSettings.provider
+        AideSettings.setEffort(e, for: p)
         session.replaceBackendFactory { BackendFactory.make(p) }
     }
     @objc private func pickGeminiTTSModel(_ s: NSMenuItem) {

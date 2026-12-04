@@ -3,14 +3,14 @@ import Foundation
 public final class ClaudeBackend: AgentBackend {
     public var onEvent: ((AgentEvent) -> Void)?
 
-    private let claudePath: String, cuaDriverPath: String, model: String?
+    private let claudePath: String, cuaDriverPath: String, model: String?, effort: String
     private let env: [String: String], workspace: URL
     private var proc: LineProcess?
     private var turns = TurnTracker()
     private var interruptTimer: DispatchWorkItem?
 
-    public init(claudePath: String, cuaDriverPath: String, model: String?, env: [String: String], workspace: URL) {
-        self.claudePath = claudePath; self.cuaDriverPath = cuaDriverPath; self.model = model
+    public init(claudePath: String, cuaDriverPath: String, model: String?, effort: String = "low", env: [String: String], workspace: URL) {
+        self.claudePath = claudePath; self.cuaDriverPath = cuaDriverPath; self.model = model; self.effort = effort
         self.env = env; self.workspace = workspace
     }
 
@@ -24,7 +24,7 @@ public final class ClaudeBackend: AgentBackend {
         var a = ["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
                  "--include-partial-messages", "--strict-mcp-config",
                  "--mcp-config", Self.mcpConfig(cuaDriverPath: cuaDriverPath),
-                 "--dangerously-skip-permissions", "--effort", "low",
+                 "--dangerously-skip-permissions", "--effort", effort,
                  // 사용자 플러그인·훅·스킬을 안 불러와 빠르게
                  "--setting-sources", "project", "--disable-slash-commands",
                  "--append-system-prompt", PromptBuilder.systemPrompt]

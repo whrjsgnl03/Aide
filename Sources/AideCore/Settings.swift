@@ -4,34 +4,64 @@ public enum Provider: String, CaseIterable {
     case claude, codex, agy
     public var title: String { ["claude": "Claude", "codex": "Codex", "agy": "AGY"][rawValue]! }
     public var executable: String { rawValue }
-    public var modelChoices: [String?] {
+    /// 모델 이름 (effort 제외). Codex 는 기본 모델만 쓴다.
+    public var models: [String] {
         switch self {
         case .claude: return ["haiku", "sonnet", "opus"]
-        // agy models 로 확인한 목록. 실측: hydrogen-low 7.1s, carbon-low 10.3s, neon-low 21s (기본 Orchestrator 는 30s+)
-        case .agy: return ["gemini-4-hydrogen-low", "gemini-4-carbon-low", "gemini-4-neon-low",
-                           "gemini-4-hydrogen-medium", "gemini-4-neon-high"]
-        case .codex: return [nil]
+        // agy models 로 확인. 실측(low): hydrogen 7.1s, carbon 10.3s, neon 21s
+        case .agy: return ["gemini-4-hydrogen", "gemini-4-carbon", "gemini-4-neon"]
+        case .codex: return []
         }
     }
+
+    public func efforts(for model: String?) -> [String] {
+        switch self {
+        case .claude: return ["low", "medium", "high", "xhigh", "max"]
+        case .codex: return ["low", "medium", "high", "xhigh"]
+        case .agy: return model == "gemini-4-carbon" ? ["low", "medium", "high"] : ["low", "medium", "high", "xhigh"]
+        }
+    }
+
     public var defaultModel: String? {
         switch self {
         case .claude: return "sonnet"
-        case .agy: return "gemini-4-hydrogen-low"
+        case .agy: return "gemini-4-hydrogen"
         case .codex: return nil
         }
+    }
+    public var defaultEffort: String { "low" }
+
+    static let effortOrder = ["low", "medium", "high", "xhigh", "max"]
+
+    /// agy 는 모델 id 에 effort 가 붙는다. 없는 단계면 가장 가까운 단계로.
+    public static func agyModelId(_ base: String, effort: String) -> String {
+        let allowed = Provider.agy.efforts(for: base)
+        if allowed.contains(effort) { return "\(base)-\(effort)" }
+        let want = effortOrder.firstIndex(of: effort) ?? 0
+        let best = allowed.min { abs((effortOrder.firstIndex(of: $0) ?? 0) - want) < abs((effortOrder.firstIndex(of: $1) ?? 0) - want) } ?? "low"
+        return "\(base)-\(best)"
+    }
+
+    /// 이전 버전이 저장한 "gemini-4-hydrogen-low" → ("gemini-4-hydrogen", "low")
+    public static func splitLegacy(_ id: String) -> (String, String)? {
+        for e in effortOrder where id.hasSuffix("-" + e) {
+            let base = String(id.dropLast(e.count + 1))
+            if Provider.agy.models.contains(base) { return (base, e) }
+        }
+        return nil
     }
 
     public static func modelLabel(_ id: String) -> String {
         let names: [String: String] = [
-            "gemini-4-hydrogen-low": "Gemini 4 Hydrogen · Low (가장 빠름)",
-            "gemini-4-carbon-low": "Gemini 4 Carbon · Low",
-            "gemini-4-neon-low": "Gemini 4 Neon · Low",
-            "gemini-4-hydrogen-medium": "Gemini 4 Hydrogen · Medium",
-            "gemini-4-neon-high": "Gemini 4 Neon · High (느림)",
+            "haiku": "Haiku (가장 빠름)", "sonnet": "Sonnet", "opus": "Opus (가장 똑똑함·느림)",
+            "gemini-4-hydrogen": "Gemini 4 Hydrogen (가장 빠름)",
+            "gemini-4-carbon": "Gemini 4 Carbon",
+            "gemini-4-neon": "Gemini 4 Neon (느림)",
             "gemini-3.8-flash-tts": "Gemini 3.8 Flash (음질 좋음)",
             "gemini-3.8-flash-lite-tts": "Gemini 3.8 Flash Lite (더 저렴)",
         ]
-        return names[id] ?? id
+        if let n = names[id] { return n }
+        return id.prefix(1).uppercased() + id.dropFirst()
     }
 }
 
@@ -47,7 +77,19 @@ public enum AideSettings {
         set { d.set(newValue, forKey: "speakAnswers") }
     }
     public static func model(for p: Provider) -> String? {
-        d.string(forKey: "model.\(p.rawValue)") ?? p.defaultModel
+        guard let saved = d.string(forKey: "model.\(p.rawValue)") else { return p.defaultModel }
+        if let (base, _) = Provider.splitLegacy(saved) { return base }
+        return p.models.contains(saved) ? saved : p.defaultModel
+    }
+    public static func effort(for p: Provider) -> String {
+        let model = self.model(for: p)
+        var saved = d.string(forKey: "effort.\(p.rawValue)")
+        if saved == nil, let legacy = d.string(forKey: "model.\(p.rawValue)"), let (_, e) = Provider.splitLegacy(legacy) { saved = e }
+        if let s = saved, p.efforts(for: model).contains(s) { return s }
+        return p.defaultEffort
+    }
+    public static func setEffort(_ e: String, for p: Provider) {
+        d.set(e, forKey: "effort.\(p.rawValue)")
     }
     public static func setModel(_ m: String?, for p: Provider) {
         d.set(m, forKey: "model.\(p.rawValue)")

@@ -12,11 +12,12 @@ public enum BackendFactory {
             return UnavailableBackend(message: "\(provider.executable)를 찾을 수 없어요.")
         }
         let model = AideSettings.model(for: provider)
+        let effort = AideSettings.effort(for: provider)
         let ws = AideSettings.workspace
         switch provider {
-        case .claude: return ClaudeBackend(claudePath: exe, cuaDriverPath: cua, model: model, env: env, workspace: ws)
-        case .codex: return CodexBackend(codexPath: exe, cuaDriverPath: cua, model: model, env: env, workspace: ws)
-        case .agy: return AgyBackend(agyPath: exe, model: model, env: env, workspace: ws)
+        case .claude: return ClaudeBackend(claudePath: exe, cuaDriverPath: cua, model: model, effort: effort, env: env, workspace: ws)
+        case .codex: return CodexBackend(codexPath: exe, cuaDriverPath: cua, model: model, effort: effort, env: env, workspace: ws)
+        case .agy: return AgyBackend(agyPath: exe, model: model.map { Provider.agyModelId($0, effort: effort) }, env: env, workspace: ws)
         }
     }
 }

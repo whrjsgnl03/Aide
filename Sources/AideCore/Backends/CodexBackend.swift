@@ -3,7 +3,7 @@ import Foundation
 public final class CodexBackend: AgentBackend {
     public var onEvent: ((AgentEvent) -> Void)?
 
-    private let codexPath: String, cuaDriverPath: String, model: String?
+    private let codexPath: String, cuaDriverPath: String, model: String?, effort: String
     private let env: [String: String], workspace: URL
     private var proc: LineProcess?
     private var nextId = 10
@@ -17,8 +17,8 @@ public final class CodexBackend: AgentBackend {
 
     static let developerInstructions = PromptBuilder.systemPrompt + " 스킬 문서나 파일을 읽지 말고 cua 도구를 바로 써라. 중간 설명 없이 최종 답만 말하라."
 
-    public init(codexPath: String, cuaDriverPath: String, model: String?, env: [String: String], workspace: URL) {
-        self.codexPath = codexPath; self.cuaDriverPath = cuaDriverPath; self.model = model
+    public init(codexPath: String, cuaDriverPath: String, model: String?, effort: String = "low", env: [String: String], workspace: URL) {
+        self.codexPath = codexPath; self.cuaDriverPath = cuaDriverPath; self.model = model; self.effort = effort
         self.env = env; self.workspace = workspace
     }
 
@@ -35,7 +35,7 @@ public final class CodexBackend: AgentBackend {
         var a = ["app-server",
                  "-c", "mcp_servers.cua.command=\"\(cuaDriverPath)\"",
                  "-c", "mcp_servers.cua.args=[\"mcp\"]",
-                 "-c", "model_reasoning_effort=\"low\""]
+                 "-c", "model_reasoning_effort=\"\(effort)\""]
         let cfg = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".codex/config.toml")
         if let text = try? String(contentsOf: cfg, encoding: .utf8) {
             for n in Self.otherMcpServers(configText: text) { a += ["-c", "mcp_servers.\(n).enabled=false"] }
