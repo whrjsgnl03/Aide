@@ -1,8 +1,8 @@
 #!/bin/bash
 # Aide.app 을 만들고 ~/Applications 에 설치한다.
 #   --dev : 테스트용 "Aide Dev.app" 을 build.noindex/ 에만 만든다 (설치 안 함, 설정도 따로)
-# 주의: 서명 인증서가 없어 ad-hoc 서명을 쓴다. 다시 빌드할 때마다 서명이 바뀌어
-#       손쉬운 사용/마이크 권한을 다시 켜야 할 수 있다.
+# 서명: 키체인의 "Aide Self Sign" 인증서가 있으면 그걸로 서명한다 → 다시 빌드해도 권한 유지.
+#       없으면 ad-hoc 서명 (빌드마다 손쉬운 사용/마이크 권한을 다시 켜야 함).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -42,7 +42,13 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 
-codesign --force --deep -s - "$APP"
+IDENTITY=$(security find-identity -p codesigning 2>/dev/null | awk '/"Aide Self Sign"/ {print $2; exit}')
+if [ -n "$IDENTITY" ]; then
+  codesign --force --deep -s "$IDENTITY" "$APP"
+else
+  echo "경고: Aide Self Sign 인증서가 없어 ad-hoc 서명합니다 (권한을 다시 줘야 할 수 있음)"
+  codesign --force --deep -s - "$APP"
+fi
 
 if [ $DEV = 1 ]; then
   echo "테스트용 빌드 완료: $APP"
