@@ -18,8 +18,8 @@ public enum BackendFactory {
         let resume = resume ? AideSettings.session(for: provider) : nil
         let ws = AideSettings.workspace
         switch provider {
-        case .claude: return ClaudeBackend(claudePath: exe, cuaDriverPath: cua, model: model, effort: effort, resumeId: resume, env: env, workspace: ws)
-        case .codex: return CodexBackend(codexPath: exe, cuaDriverPath: cua, model: model, effort: effort, resumeId: resume, env: env, workspace: ws)
+        case .claude: return ClaudeBackend(claudePath: exe, cuaDriverPath: cua, model: model, effort: effort, resumeId: resume, fullTools: AideSettings.fullTools, env: env, workspace: ws)
+        case .codex: return CodexBackend(codexPath: exe, cuaDriverPath: cua, model: model, effort: effort, resumeId: resume, fullTools: AideSettings.fullTools, env: env, workspace: ws)
         case .agy: return AgyBackend(agyPath: exe, model: model.map { Provider.agyModelId($0, effort: effort) }, resumeId: resume, env: env, workspace: ws)
         }
     }

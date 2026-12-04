@@ -5,13 +5,15 @@ public final class ClaudeBackend: AgentBackend {
 
     private let claudePath: String, cuaDriverPath: String, model: String?, effort: String
     private let resumeId: String?
+    private let fullTools: Bool
     private let env: [String: String], workspace: URL
     private var proc: LineProcess?
     private var turns = TurnTracker()
     private var interruptTimer: DispatchWorkItem?
 
     public init(claudePath: String, cuaDriverPath: String, model: String?, effort: String = "low", resumeId: String? = nil,
-                env: [String: String], workspace: URL) {
+                fullTools: Bool = true, env: [String: String], workspace: URL) {
+        self.fullTools = fullTools
         self.claudePath = claudePath; self.cuaDriverPath = cuaDriverPath; self.model = model; self.effort = effort
         self.resumeId = resumeId
         self.env = env; self.workspace = workspace
@@ -25,12 +27,14 @@ public final class ClaudeBackend: AgentBackend {
 
     func arguments() -> [String] {
         var a = ["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
-                 "--include-partial-messages", "--strict-mcp-config",
+                 "--include-partial-messages",
                  "--mcp-config", Self.mcpConfig(cuaDriverPath: cuaDriverPath),
                  "--dangerously-skip-permissions", "--effort", effort,
-                 // 사용자 플러그인·훅·스킬을 안 불러와 빠르게
-                 "--setting-sources", "project", "--disable-slash-commands",
                  "--append-system-prompt", PromptBuilder.systemPrompt]
+        if !fullTools {
+            // 빠르게: 사용자 MCP·플러그인·훅·스킬을 안 불러온다 (cua 만)
+            a += ["--strict-mcp-config", "--setting-sources", "project", "--disable-slash-commands"]
+        }
         if let m = model { a += ["--model", m] }
         if let r = resumeId { a += ["--resume", r] }
         return a
@@ -38,7 +42,7 @@ public final class ClaudeBackend: AgentBackend {
 
     public func start() throws {
         var e = env
-        e["ENABLE_TOOL_SEARCH"] = "false"   // cua 도구를 처음부터 실어 왕복 한 번 줄임
+        if !fullTools { e["ENABLE_TOOL_SEARCH"] = "false" }   // 빠르게: cua 도구를 처음부터 실어 왕복 한 번 줄임
         let p = LineProcess(executable: claudePath, arguments: arguments(), environment: e, cwd: workspace)
         p.onLine = { [weak self] line in
             guard let self else { return }

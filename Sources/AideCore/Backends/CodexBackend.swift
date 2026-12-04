@@ -5,6 +5,7 @@ public final class CodexBackend: AgentBackend {
 
     private let codexPath: String, cuaDriverPath: String, model: String?, effort: String
     private var resumeId: String?
+    private let fullTools: Bool
     private var threadRequestId = 2
     private let env: [String: String], workspace: URL
     private var proc: LineProcess?
@@ -17,10 +18,29 @@ public final class CodexBackend: AgentBackend {
     private var interruptOnTurnId = false
     private var interruptTimer: DispatchWorkItem?
 
-    static let developerInstructions = PromptBuilder.systemPrompt + " 스킬 문서나 파일을 읽지 말고 cua 도구를 바로 써라. 중간 설명 없이 최종 답만 말하라."
+    static let developerInstructions = PromptBuilder.systemPrompt + " 중간 설명 없이 최종 답만 말하라."
+
+    /// 끌 MCP 서버: 전부 쓰기면 cua-driver 와 겹치는 것만, 빠르게면 전부
+    static func serversToDisable(configText: String, fullTools: Bool) -> [String] {
+        let names = otherMcpServers(configText: configText)
+        guard fullTools else { return names }
+        // 섹션별로 command 에 cua-driver 가 들어간 것만
+        var result: [String] = []
+        var current: String?
+        for line in configText.split(separator: "\n", omittingEmptySubsequences: false) {
+            let t = line.trimmingCharacters(in: .whitespaces)
+            if t.hasPrefix("[") {
+                current = names.first { t == "[mcp_servers.\($0)]" }
+                continue
+            }
+            if let c = current, t.hasPrefix("command"), t.contains("cua-driver"), !result.contains(c) { result.append(c) }
+        }
+        return result
+    }
 
     public init(codexPath: String, cuaDriverPath: String, model: String?, effort: String = "low", resumeId: String? = nil,
-                env: [String: String], workspace: URL) {
+                fullTools: Bool = true, env: [String: String], workspace: URL) {
+        self.fullTools = fullTools
         self.codexPath = codexPath; self.cuaDriverPath = cuaDriverPath; self.model = model; self.effort = effort
         self.resumeId = resumeId
         self.env = env; self.workspace = workspace
@@ -55,7 +75,7 @@ public final class CodexBackend: AgentBackend {
                  "-c", "model_reasoning_effort=\"\(effort)\""]
         let cfg = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".codex/config.toml")
         if let text = try? String(contentsOf: cfg, encoding: .utf8) {
-            for n in Self.otherMcpServers(configText: text) { a += ["-c", "mcp_servers.\(n).enabled=false"] }
+            for n in Self.serversToDisable(configText: text, fullTools: fullTools) { a += ["-c", "mcp_servers.\(n).enabled=false"] }
         }
         if let m = model { a += ["-c", "model=\"\(m)\""] }
         return a

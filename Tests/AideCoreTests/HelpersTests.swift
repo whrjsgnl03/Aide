@@ -63,7 +63,7 @@ import Testing
         #expect(PromptBuilder.systemPrompt.contains("\"aide\""))
     }
     @Test func systemPromptExact() {
-        #expect(PromptBuilder.systemPrompt.hasPrefix("사용자는 말로 묻는다. 먼저 cua-driver 도구로 지금 화면(맨 앞 앱/창)을 확인하고, 짧고 쉬운 한국어로 답하라."))
+        #expect(PromptBuilder.systemPrompt.hasPrefix("사용자는 말로 묻고, 답은 짧고 쉬운 한국어로 하라."))
         #expect(PromptBuilder.systemPrompt.contains("자기소개"))
         #expect(PromptBuilder.systemPrompt.contains("바로"))
     }

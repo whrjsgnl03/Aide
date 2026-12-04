@@ -76,6 +76,12 @@ public enum AideSettings {
         get { d.object(forKey: "speakAnswers") as? Bool ?? true }
         set { d.set(newValue, forKey: "speakAnswers") }
     }
+    /// 도구: true = 스킬·브라우저·웹·셸 등 전부, false = 빠르게(화면 조작만)
+    public static var fullTools: Bool {
+        get { d.object(forKey: "fullTools") as? Bool ?? true }
+        set { d.set(newValue, forKey: "fullTools") }
+    }
+
     public static func model(for p: Provider) -> String? {
         guard let saved = d.string(forKey: "model.\(p.rawValue)") else { return p.defaultModel }
         if let (base, _) = Provider.splitLegacy(saved) { return base }

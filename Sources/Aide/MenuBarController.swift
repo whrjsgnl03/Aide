@@ -59,6 +59,13 @@ final class MenuBarController: NSObject, NSMenuDelegate {
             i.representedObject = e
             i.state = currentEffort == e ? .on : .off
         }
+        menu.addItem(header("도구"))
+        let full = add(menu, "전부 쓰기 (스킬·브라우저·웹 검색·셸·화면)", #selector(pickToolMode(_:)))
+        full.representedObject = true
+        full.state = AideSettings.fullTools ? .on : .off
+        let fast = add(menu, "빠르게 (화면 조작만)", #selector(pickToolMode(_:)))
+        fast.representedObject = false
+        fast.state = AideSettings.fullTools ? .off : .on
         menu.addItem(.separator())
         let speak = add(menu, "답 읽어 주기", #selector(toggleSpeak))
         speak.state = AideSettings.speakAnswers ? .on : .off
@@ -247,6 +254,12 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         let p = AideSettings.provider
         AideSettings.setModel(s.representedObject as? String, for: p)
         session.replaceBackendFactory { BackendFactory.make(p) }
+    }
+    @objc private func pickToolMode(_ s: NSMenuItem) {
+        guard let full = s.representedObject as? Bool, full != AideSettings.fullTools else { return }
+        AideSettings.fullTools = full
+        let p = AideSettings.provider
+        session.replaceBackendFactory { BackendFactory.make(p) }   // 대화는 이어진다
     }
     @objc private func pickEffort(_ s: NSMenuItem) {
         guard let e = s.representedObject as? String else { return }
