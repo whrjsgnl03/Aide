@@ -17,7 +17,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// 창에 안내 한 줄 (답 읽기 중이 아닐 때만)
     private func notify(_ text: String) {
-        guard !session.isBusy, session.phase != .listening, session.phase != .typing else { return }
+        guard !session.isBusy, !session.textMode, session.phase != .listening else { return }
         session.showMessage(text)
         bubble.show()
     }
@@ -64,7 +64,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         session = SessionController(makeBackend: { BackendFactory.make(AideSettings.provider) },
                                     speaker: speaker, speakAnswers: { AideSettings.speakAnswers },
                                     saveSession: { AideSettings.setSession($0, for: AideSettings.provider) })
-        bubble = BubblePanel(rootView: BubbleView(session: session, onSubmit: { [weak self] t in self?.submitTyped(t) }))
+        bubble = BubblePanel(rootView: BubbleView(session: session, onSubmit: { [weak self] t in self?.submitTyped(t) },
+                                                  onClose: { [weak self] in self?.closeTextMode() }))
         bubble.shouldStay = { [weak self] in self?.speaker.isSpeaking ?? false }
         connections.onFinished = { [weak self] p, s in
             switch s {
@@ -104,6 +105,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// 개발용: AIDE_ASK="질문" 으로 실행하면 말한 것처럼 흘려보내고, 상태를 로그로 남긴다
     private func debugAskIfRequested() {
+        // 개발용: 키보드 포커스를 가져가지 않고 텍스트 모드 화면만 띄운다 (스크린샷 확인용)
+        if let q = ProcessInfo.processInfo.environment["AIDE_TEXTVIEW"] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in
+                guard let self else { return }
+                self.session.startTyping(); self.bubble.show()
+                self.session.submitTyped(q, frontApp: nil, windowTitle: nil)
+            }
+        }
         if ProcessInfo.processInfo.environment["AIDE_TYPE"] != nil {
             DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.startTyping() }
         }
@@ -146,7 +155,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func submitTyped(_ text: String) {
-        finishTypingFocus()
+        // 텍스트 모드 창은 열어 둔 채로 이어서 입력할 수 있게 포커스를 유지한다
         session.submitTyped(text, frontApp: typingContext.app, windowTitle: typingContext.title)
     }
 
@@ -156,8 +165,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         typingContext.previous?.activate()   // 원래 쓰던 앱으로 키보드를 돌려준다
     }
 
+    private func closeTextMode() {
+        session.closeTextMode()
+        finishTypingFocus()
+    }
+
     private func escape() {
-        if session.phase == .typing { session.cancelTyping(); finishTypingFocus(); return }
+        if session.isBusy { session.escapePressed(); return }
+        // 텍스트 모드 창은 그 창에 키보드가 있을 때만 Esc 로 닫는다 (다른 앱에서 누른 Esc 로 닫히지 않게)
+        if session.textMode, bubble.isKeyWindow { closeTextMode(); return }
         session.escapePressed()
     }
 
@@ -168,7 +184,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func holdBegan() {
         holdToken += 1
-        finishTypingFocus()
+        if !session.textMode { finishTypingFocus() }
         NSSound(named: "Tink")?.play()
         if !Permissions.microphone || !Permissions.speech, let notice = Permissions.missingNotice {
             session.showError(notice); bubble.show(); return
@@ -195,12 +211,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func refreshBubble() {
         menu.refresh()
-        if session.phase != .typing { finishTypingFocus() }
+        if !session.textMode { finishTypingFocus() }
         switch session.phase {
         case .hidden: bubble.hide(after: nil)
         case .listening, .typing, .thinking, .looking, .working: bubble.show()
-        case .answered: bubble.show(); bubble.hide(after: 6)
-        case .error: bubble.show(); bubble.hide(after: 5)
+        case .answered: bubble.show(); if !session.textMode { bubble.hide(after: 6) }   // 텍스트 모드는 ✕ 로만 닫힘
+        case .error: bubble.show(); if !session.textMode { bubble.hide(after: 5) }
         }
     }
 

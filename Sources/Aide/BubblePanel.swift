@@ -26,6 +26,7 @@ final class BubblePanel {
 
     var isVisible: Bool { panel.isVisible }
     var isTyping: Bool { (panel as? BubbleNSPanel)?.allowKey == true }
+    var isKeyWindow: Bool { panel.isKeyWindow }
 
     /// 텍스트 모드: 입력을 받도록 키 창이 된다 (앱은 활성화하지 않음)
     func beginTyping() {

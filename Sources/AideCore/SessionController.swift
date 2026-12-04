@@ -5,6 +5,8 @@ public final class SessionController: ObservableObject {
     @Published public private(set) var phase: BubblePhase = .hidden
     @Published public private(set) var userText = ""
     @Published public private(set) var answerText = ""
+    /// ⌥⌘ 텍스트 모드 창이 열려 있음 (자동으로 닫지 않고 ✕ 로만 닫는다)
+    @Published public private(set) var textMode = false
 
     private var makeBackend: () -> AgentBackend
     private let speaker: Speaker
@@ -50,13 +52,19 @@ public final class SessionController: ObservableObject {
         interruptIfBusy()
         userText = ""
         answerText = ""
+        textMode = true
         phase = .typing
     }
 
-    public func cancelTyping() {
-        guard phase == .typing else { return }
+    /// 텍스트 모드 창 닫기 (✕). 일하는 중이면 멈춘다.
+    public func closeTextMode() {
+        speaker.stop()
+        interruptIfBusy()
+        textMode = false
         phase = .hidden
     }
+
+    public func cancelTyping() { closeTextMode() }
 
     public func submitTyped(_ text: String, frontApp: String?, windowTitle: String?) {
         send(text, typed: true, frontApp: frontApp, windowTitle: windowTitle)
@@ -72,6 +80,7 @@ public final class SessionController: ObservableObject {
     }
 
     private func send(_ text: String, typed: Bool, frontApp: String?, windowTitle: String?) {
+        interruptIfBusy()   // 답하는 중에 새로 물으면 앞 답은 멈춘다
         currentTurnTyped = typed
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
         userText = t

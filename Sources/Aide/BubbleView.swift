@@ -5,35 +5,46 @@ struct BubbleView: View {
     @ObservedObject var session: SessionController
     var notice: String?
     var onSubmit: (String) -> Void = { _ in }
+    var onClose: () -> Void = {}
     @State private var draft = ""
     @FocusState private var focused: Bool
 
+    static let width: CGFloat = 600
+    static let answerMaxHeight: CGFloat = 360
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            if session.phase == .typing {
-                HStack(spacing: 6) {
-                    Image(systemName: "keyboard").font(.system(size: 11)).foregroundStyle(.secondary)
-                    TextField("물어보거나 시키기… (Enter 보내기 · Esc 닫기)", text: $draft)
-                        .textFieldStyle(.plain).font(.system(size: 14))
-                        .focused($focused)
-                        .onSubmit { let t = draft; draft = ""; onSubmit(t) }
+        VStack(alignment: .leading, spacing: 8) {
+            if session.textMode {
+                HStack {
+                    Text("Aide").font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
+                    Spacer()
+                    Button(action: onClose) {
+                        Image(systemName: "xmark").font(.system(size: 11, weight: .semibold))
+                            .frame(width: 22, height: 22)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.secondary)
+                    .help("닫기")
                 }
-                .onAppear { draft = ""; DispatchQueue.main.async { focused = true } }
-            } else if !session.userText.isEmpty || session.phase == .listening {
+            }
+            if !session.userText.isEmpty || session.phase == .listening {
                 HStack(alignment: .top, spacing: 6) {
-                    Image(systemName: "mic.fill").font(.system(size: 11)).foregroundStyle(.secondary)
-                        .padding(.top, 2)
+                    Image(systemName: session.textMode && session.phase != .listening ? "keyboard" : "mic.fill")
+                        .font(.system(size: 11)).foregroundStyle(.secondary).padding(.top, 2)
                     Text(session.userText.isEmpty ? "듣는 중…" : session.userText)
-                        .font(.system(size: 13)).foregroundStyle(.secondary).lineLimit(2)
+                        .font(.system(size: 13)).foregroundStyle(.secondary).lineLimit(3)
+                        .textSelection(.enabled)
                 }
             }
             if !session.answerText.isEmpty {
                 ScrollView {
                     Text(session.answerText)
-                        .font(.system(size: 14)).frame(maxWidth: .infinity, alignment: .leading)
+                        .font(.system(size: 14)).lineSpacing(3)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                         .textSelection(.enabled)
                 }
-                .frame(maxHeight: 96)
+                .frame(maxHeight: Self.answerMaxHeight)
                 .fixedSize(horizontal: false, vertical: true)
             }
             if let status = statusLine {
@@ -42,9 +53,27 @@ struct BubbleView: View {
                     Text(status).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(2)
                 }
             }
+            if session.textMode && session.phase != .listening {
+                HStack(spacing: 6) {
+                    Image(systemName: "keyboard").font(.system(size: 11)).foregroundStyle(.secondary)
+                    TextField(session.answerText.isEmpty ? "물어보거나 시키기… (Enter 보내기 · ✕ 닫기)" : "이어서 물어보기… (Enter)",
+                              text: $draft)
+                        .textFieldStyle(.plain).font(.system(size: 14))
+                        .focused($focused)
+                        .onSubmit {
+                            let t = draft
+                            guard !t.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+                            draft = ""
+                            onSubmit(t)
+                            DispatchQueue.main.async { focused = true }
+                        }
+                }
+                .padding(.top, 2)
+                .onAppear { DispatchQueue.main.async { focused = true } }
+            }
         }
-        .padding(.horizontal, 14).padding(.vertical, 10)
-        .frame(width: 420, alignment: .leading)
+        .padding(.horizontal, 16).padding(.vertical, 12)
+        .frame(width: Self.width, alignment: .leading)
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.white.opacity(0.08)))
     }
