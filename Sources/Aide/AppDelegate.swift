@@ -105,7 +105,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    func applicationWillTerminate(_ note: Notification) { session?.shutdown() }
+    func applicationWillTerminate(_ note: Notification) {
+        AideLog.write("app: 종료")
+        session?.shutdown()
+    }
 
     /// pkill 등 SIGTERM 으로 끝날 때도 자식 CLI 를 정리한다
     private func handleSigterm() {
@@ -117,6 +120,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ note: Notification) {
+        AideLog.write("app: 시작")
         handleSigterm()
         Permissions.requestAll()
 
@@ -148,7 +152,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             relayout: { [weak self] in DispatchQueue.main.async { self?.bubble.layout() } })
         bubble = BubblePanel(rootView: BubbleView(session: session, conversations: conversations, orb: orb, actions: actions))
         bubble.shouldStay = { [weak self] in self?.speaker.isSpeaking ?? false }
-        bubble.onHidden = { [weak self] in self?.drawing.clearScreen() }
+        bubble.onHidden = { [weak self] in
+            AideLog.write("window: 창 숨김 (상태 \(String(describing: self?.session.phase)), 텍스트 창 \(self?.session.textMode ?? false))")
+            self?.drawing.clearScreen()
+        }
         bubble.onLayout = { [weak self] in self?.drawing.repositionBoard() }
         drawing.bubbleFrame = { [weak self] in self?.bubble.isVisible == true ? self?.bubble.frame : nil }
         session.onDraw = { [weak self] cmd in
@@ -258,6 +265,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func closeTextMode() {
+        AideLog.write("window: 텍스트 창 닫기 (✕ 또는 Esc)")
         session.closeTextMode()
         finishTypingFocus()
         bubble.resetPosition()   // 다음엔 기본 자리(아래 가운데)로
@@ -308,7 +316,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.refresh()
         if !session.textMode { finishTypingFocus() }
         switch session.phase {
-        case .hidden: bubble.hide(after: nil)
+        case .hidden:
+            if session.textMode { bubble.show() } else { bubble.hide(after: nil) }   // 텍스트 창은 ✕ 로만 닫힌다
         case .listening, .typing, .thinking, .looking, .working: bubble.show()
         case .answered: bubble.show(); if !session.textMode { bubble.hide(after: 6) }   // 텍스트 모드는 ✕ 로만 닫힘
         case .error: bubble.show(); if !session.textMode { bubble.hide(after: 5) }

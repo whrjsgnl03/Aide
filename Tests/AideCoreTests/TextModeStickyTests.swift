@@ -35,3 +35,19 @@ import Testing
         #expect(!h.c.textMode)
     }
 }
+
+@MainActor @Suite struct TextModeNeverHidesTests {
+    @Test func escapeBeforeAnswerKeepsTextWindow() {
+        let h = Harness(); h.c.warmUp()
+        h.c.startTyping(); h.c.submitTyped("질문", frontApp: nil, windowTitle: nil)
+        h.c.escapePressed()
+        #expect(h.c.textMode)
+        #expect(h.c.phase != .hidden)
+    }
+    @Test func cancelledVoiceHoldKeepsTextWindow() {
+        let h = Harness(); h.c.warmUp()
+        h.c.openTextMode()
+        h.c.listeningStarted(); h.c.cancelListening()
+        #expect(h.c.phase != .hidden)
+    }
+}

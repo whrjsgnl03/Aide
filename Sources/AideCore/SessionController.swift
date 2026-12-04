@@ -73,6 +73,9 @@ public final class SessionController: ObservableObject {
         phase = .typing
     }
 
+    /// 할 일이 없을 때의 상태: 텍스트 창이 열려 있으면 입력 대기, 아니면 숨김 (텍스트 창은 ✕ 로만 닫힌다)
+    private var restingPhase: BubblePhase { textMode ? .typing : .hidden }
+
     /// 로고를 눌러 텍스트 창 열기 — 하던 답은 그대로 둔다
     public func openTextMode() {
         textMode = true
@@ -157,14 +160,14 @@ public final class SessionController: ObservableObject {
     public func cancelListening() {
         guard phase == .listening else { return }
         userText = ""
-        phase = .hidden
+        phase = restingPhase
     }
 
     public func escapePressed() {
         guard turnInFlight else { return }
         speaker.stop()
         interruptIfBusy()
-        phase = answerText.isEmpty ? .hidden : .answered
+        phase = answerText.isEmpty ? restingPhase : .answered
     }
 
     /// 메뉴 "새 대화": 저장된 대화 ID 를 지우고 새로 시작
