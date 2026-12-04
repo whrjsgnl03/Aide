@@ -76,8 +76,9 @@ final class MenuBarController: NSObject, NSMenuDelegate {
             i.state = !usingRemote && v.identifier == currentApple ? .on : .off
         }
         voices.addItem(.separator())
-        let hasKey = MonoRouterEnv.load() != nil
-        voices.addItem(header("OpenAI 음성 · MonoRouter (API 요금·약 2~3초)"))
+        let hasKey = SystemSpeaker.openAIConfig != nil
+        let viaOwnKey = Keychain.read(.openAI) != nil
+        voices.addItem(header("OpenAI 음성 · \(viaOwnKey ? "내 키" : "MonoRouter") (API 요금·약 2~3초)"))
         for name in OpenAITTS.voices {
             let choice = VoiceChoice.openAI(voice: name)
             let i = add(voices, "OpenAI · \(name)", #selector(pickVoice(_:)))
@@ -85,7 +86,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
             i.state = saved == choice ? .on : .off
             i.isEnabled = hasKey
         }
-        if !hasKey { voices.addItem(header("~/.monorouter.env 키가 없어요")) }
+        if !hasKey { voices.addItem(header("OpenAI 키가 없어요 — 아래 음성 API 키에서 넣어 주세요")) }
         voices.addItem(.separator())
         let hasGemini = Keychain.geminiKey != nil
         voices.addItem(header("Gemini 음성 · 내 키 (API 요금·약 0.6초)"))
@@ -96,7 +97,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
             i.state = saved == choice ? .on : .off
             i.isEnabled = hasGemini
         }
-        if !hasGemini { voices.addItem(header("키체인에 aide-gemini-key 가 없어요")) }
+        if !hasGemini { voices.addItem(header("Gemini 키가 없어요 — 아래 음성 API 키에서 넣어 주세요")) }
         let gm = NSMenuItem(title: "Gemini 음성 모델", action: nil, keyEquivalent: "")
         let gmMenu = NSMenu()
         for m in GeminiTTS.models {
@@ -123,6 +124,15 @@ final class MenuBarController: NSObject, NSMenuDelegate {
             add(voices, "로컬 음성 설치하기… (한 번만, 몇 분)", #selector(installLocalTTS))
         }
         voices.addItem(.separator())
+        let keys = NSMenuItem(title: "음성 API 키", action: nil, keyEquivalent: "")
+        let keysMenu = NSMenu()
+        for kind in VoiceKeys.Kind.allCases {
+            let has = Keychain.read(kind) != nil
+            let i = add(keysMenu, "\(kind.title) 키 \(has ? "바꾸기… ✓ 저장됨" : "넣기…")", #selector(enterKey(_:)))
+            i.representedObject = kind.rawValue
+        }
+        keys.submenu = keysMenu
+        voices.addItem(keys)
         add(voices, (VoicePicker.needsDownload(installed) ? "⚠︎ " : "") + "더 좋은 목소리 받기…", #selector(downloadVoices))
         voiceItem.submenu = voices
         menu.addItem(voiceItem)
@@ -243,6 +253,14 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         let p = AideSettings.provider
         AideSettings.setEffort(e, for: p)
         session.replaceBackendFactory { BackendFactory.make(p) }
+    }
+    @objc private func enterKey(_ s: NSMenuItem) {
+        guard let raw = s.representedObject as? String, let kind = VoiceKeys.Kind(rawValue: raw) else { return }
+        let r = KeyEntry.ask(kind)
+        if r.deleted { notify("\(kind.title) 키를 지웠어요.") }
+        guard r.saved, let key = Keychain.read(kind) else { return }
+        notify("\(kind.title) 키를 저장했어요. 확인하는 중…")
+        Keychain.check(kind, key: key) { [weak self] _, message in self?.notify(message) }
     }
     @objc private func pickGeminiTTSModel(_ s: NSMenuItem) {
         UserDefaults.standard.set(s.representedObject as? String, forKey: "geminiTTSModel")

@@ -1,26 +1,87 @@
-import Foundation
+import AppKit
+import AideCore
 
+/// 음성 API 키 보관 (로그인 키체인, account "aide").
+/// 앱이 키체인을 직접 읽으면 (자체 서명이라) 매번 암호 창이 뜨고, Dock 없는 앱이라 그 창에 입력도 안 된다.
+/// 그래서 /usr/bin/security 로 쓰고 읽는다 — 이 도구가 만든 항목은 이 도구가 묻지 않고 읽는다.
 enum Keychain {
-    private static var cached: String?
+    private static var cache: [VoiceKeys.Kind: String] = [:]
 
-    /// `security add-generic-password -a aide -s aide-gemini-key` 로 넣은 Gemini 키.
-    /// 앱이 키체인을 직접 읽으면 (자체 서명 앱이라) 매번 로그인 암호 창이 뜨고, Dock 없는 앱이라 그 창에 입력도 안 된다.
-    /// 그래서 항목을 만든 /usr/bin/security 로 읽는다 — 이 도구는 항목의 접근 목록에 있어 묻지 않는다.
-    static var geminiKey: String? {
-        if let cached { return cached }
+    static func read(_ kind: VoiceKeys.Kind) -> String? {
+        if let c = cache[kind] { return c }
+        let (ok, out) = run(["find-generic-password", "-a", "aide", "-s", kind.service, "-w"])
+        guard ok, let key = VoiceKeys.clean(out) else { return nil }
+        cache[kind] = key
+        return key
+    }
+
+    @discardableResult
+    static func save(_ kind: VoiceKeys.Kind, key: String) -> Bool {
+        cache[kind] = nil
+        return run(["add-generic-password", "-U", "-a", "aide", "-s", kind.service, "-w", key]).ok
+    }
+
+    static func delete(_ kind: VoiceKeys.Kind) {
+        cache[kind] = nil
+        _ = run(["delete-generic-password", "-a", "aide", "-s", kind.service])
+    }
+
+    /// 예전 이름 (Gemini 만 있던 시절)
+    static var geminiKey: String? { read(.gemini) }
+
+    private static func run(_ args: [String]) -> (ok: Bool, out: String) {
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/usr/bin/security")
-        p.arguments = ["find-generic-password", "-a", "aide", "-s", "aide-gemini-key", "-w"]
+        p.arguments = args
         let out = Pipe()
         p.standardOutput = out
         p.standardError = Pipe()
-        do { try p.run() } catch { return nil }
+        do { try p.run() } catch { return (false, "") }
         p.waitUntilExit()
-        guard p.terminationStatus == 0 else { return nil }
-        let s = String(data: out.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8)?
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let s, !s.isEmpty else { return nil }
-        cached = s
-        return s
+        let s = String(data: out.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
+        return (p.terminationStatus == 0, s)
+    }
+
+    /// 키가 실제로 동작하는지 (가벼운 요청 하나)
+    static func check(_ kind: VoiceKeys.Kind, key: String, done: @escaping (Bool, String) -> Void) {
+        URLSession.shared.dataTask(with: VoiceKeys.checkRequest(kind, key: key)) { _, resp, err in
+            let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
+            DispatchQueue.main.async {
+                if code == 200 { done(true, "\(kind.title) 키가 동작해요 ✓") }
+                else if let err { done(false, "\(kind.title) 키 확인 실패: \(err.localizedDescription)") }
+                else { done(false, "\(kind.title) 키가 거부됐어요 (HTTP \(code)). 키를 다시 확인해 주세요.") }
+            }
+        }.resume()
+    }
+}
+
+/// 키 입력 창
+@MainActor
+enum KeyEntry {
+    /// 저장하면 true
+    static func ask(_ kind: VoiceKeys.Kind) -> (saved: Bool, deleted: Bool) {
+        let existing = Keychain.read(kind)
+        let alert = NSAlert()
+        alert.messageText = "\(kind.title) API 키"
+        alert.informativeText = (existing == nil ? "아직 키가 없어요." : "저장된 키가 있어요. 새 키를 넣으면 바뀌어요.")
+            + "\n키는 이 맥의 키체인에만 저장돼요.\n키 만들기: \(kind.helpURL)"
+        let field = NSSecureTextField(frame: NSRect(x: 0, y: 0, width: 340, height: 24))
+        field.placeholderString = kind == .gemini ? "AIza… 또는 AQ.…" : "sk-…"
+        alert.accessoryView = field
+        alert.addButton(withTitle: "저장")
+        alert.addButton(withTitle: "취소")
+        if existing != nil { alert.addButton(withTitle: "키 지우기") }
+        NSApp.activate(ignoringOtherApps: true)   // Dock 없는 앱이라 앞으로 가져와야 입력이 된다
+        alert.window.initialFirstResponder = field
+        switch alert.runModal() {
+        case .alertFirstButtonReturn:
+            guard let key = VoiceKeys.clean(field.stringValue) else { return (false, false) }
+            return (Keychain.save(kind, key: key), false)
+        case .alertThirdButtonReturn:
+            Keychain.delete(kind)
+            return (false, true)
+        default:
+            return (false, false)
+        }
     }
 }

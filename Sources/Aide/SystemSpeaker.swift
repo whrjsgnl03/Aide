@@ -72,7 +72,7 @@ final class SystemSpeaker: NSObject, Speaker, AVAudioPlayerDelegate, AVSpeechSyn
             local.warm()
             return
         case .openAI?:
-            guard let env = MonoRouterEnv.load(), let url = URL(string: env.base + "/v1/models") else { return }
+            guard let env = Self.openAIConfig, let url = URL(string: env.base + "/v1/models") else { return }
             r = URLRequest(url: url)
             r.setValue("Bearer \(env.key)", forHTTPHeaderField: "Authorization")
         case .gemini?:
@@ -86,6 +86,11 @@ final class SystemSpeaker: NSObject, Speaker, AVAudioPlayerDelegate, AVSpeechSyn
         Self.session.dataTask(with: r).resume()
     }
 
+    /// OpenAI 음성 연결: 메뉴에서 넣은 OpenAI 키 → 없으면 MonoRouter
+    static var openAIConfig: MonoRouterEnv? {
+        VoiceKeys.openAIConfig(userKey: Keychain.read(.openAI), mono: MonoRouterEnv.load())
+    }
+
     /// 읽는 중이거나 읽을 문장이 남아 있음
     var isSpeaking: Bool {
         synth.isSpeaking || playing || !queue.isEmpty || player?.isPlaying == true || gemini.isActive || geminiFallback
@@ -96,7 +101,7 @@ final class SystemSpeaker: NSObject, Speaker, AVAudioPlayerDelegate, AVSpeechSyn
         case .gemini(let voice)?:
             if let key = Keychain.geminiKey { gemini.enqueue(text, voice: voice, key: key); return }
         case .openAI(let voice)?:
-            if let env = MonoRouterEnv.load() { enqueueRemote(text, voice: voice, env: env); return }
+            if let env = Self.openAIConfig { enqueueRemote(text, voice: voice, env: env); return }
         case .local(let voice)?:
             if LocalTTS.isInstalled {
                 // 긴 문장은 쉼표에서 나눠 앞부분부터 바로 읽는다
