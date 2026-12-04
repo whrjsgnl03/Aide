@@ -31,6 +31,8 @@ struct ChatView: View {
 
     @State private var draft = ""
     @State private var showRooms = false
+    /// 접힘: 마지막 질문·답 몇 줄 + 입력칸만 (마지막 선택을 기억)
+    @AppStorage("chatCompact") private var compact = false
     @FocusState private var focused: Bool
 
     static let chatWidth: CGFloat = 600
@@ -41,6 +43,49 @@ struct ChatView: View {
     private var provider: Provider { room?.provider ?? AideSettings.provider }
 
     var body: some View {
+        if compact { compactBody } else { fullBody }
+    }
+
+    // MARK: 접힌 창
+
+    private var lastUser: String? {
+        if session.isBusy || session.phase == .listening, !session.userText.isEmpty { return session.userText }
+        return room?.messages.last(where: { $0.role == .user })?.text
+    }
+    private var lastAnswer: String? {
+        if session.isBusy { return session.answerText.isEmpty ? nil : session.answerText }
+        return room?.messages.last(where: { $0.role == .assistant })?.text
+    }
+
+    private var compactBody: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            header
+            if let u = lastUser {
+                HStack(alignment: .top, spacing: 6) {
+                    Image(systemName: "person.fill").font(.system(size: 10)).foregroundStyle(.secondary).padding(.top, 2)
+                    Text(u).font(.system(size: 13)).foregroundStyle(.secondary).lineLimit(2).textSelection(.enabled)
+                }
+            }
+            if let a = lastAnswer {
+                ScrollView {
+                    Text(a).font(.system(size: 14)).lineSpacing(3).textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .frame(maxHeight: 130)
+                .fixedSize(horizontal: false, vertical: true)
+            }
+            status
+            input
+        }
+        .padding(.horizontal, 16).padding(.vertical, 12)
+        .frame(width: Self.chatWidth, alignment: .leading)
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.white.opacity(0.08)))
+    }
+
+    // MARK: 펼친 창
+
+    private var fullBody: some View {
         HStack(spacing: 0) {
             if showRooms {
                 roomList
@@ -63,10 +108,12 @@ struct ChatView: View {
 
     private var header: some View {
         HStack(spacing: 8) {
-            Button { showRooms.toggle(); onRelayout() } label: {
-                Image(systemName: "sidebar.left").font(.system(size: 12))
+            if !compact {
+                Button { showRooms.toggle(); onRelayout() } label: {
+                    Image(systemName: "sidebar.left").font(.system(size: 12))
+                }
+                .buttonStyle(.plain).foregroundStyle(showRooms ? .primary : .secondary).help("대화 목록")
             }
-            .buttonStyle(.plain).foregroundStyle(showRooms ? .primary : .secondary).help("대화 목록")
 
             HStack(spacing: 6) {
                 OrbView(provider: provider, state: .idle, model: orb, size: 22)
@@ -81,6 +128,17 @@ struct ChatView: View {
 
             Button(action: onNewRoom) { Image(systemName: "square.and.pencil").font(.system(size: 12)) }
                 .buttonStyle(.plain).foregroundStyle(.secondary).help("새 대화")
+            Button {
+                compact.toggle()
+                if compact { showRooms = false }
+                onRelayout()
+            } label: {
+                Image(systemName: compact ? "arrow.up.left.and.arrow.down.right" : "arrow.down.right.and.arrow.up.left")
+                    .font(.system(size: 11, weight: .semibold))
+            }
+            .buttonStyle(.plain).foregroundStyle(.secondary)
+            .help(compact ? "펼치기 (대화 전체·목록)" : "접기 (마지막 대화 + 입력칸)")
+            .accessibilityLabel(compact ? "펼치기" : "접기")
             Button(action: onClose) {
                 Image(systemName: "xmark").font(.system(size: 11, weight: .semibold)).frame(width: 22, height: 22).contentShape(Rectangle())
             }
