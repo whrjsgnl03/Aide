@@ -37,7 +37,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
             menu.addItem(.separator())
             menu.addItem(header("모델"))
             for m in current.modelChoices {
-                let i = add(menu, m ?? "기본", #selector(pickModel(_:)))
+                let i = add(menu, m.map(Provider.modelLabel) ?? "기본", #selector(pickModel(_:)))
                 i.representedObject = m
                 i.state = AideSettings.model(for: current) == m ? .on : .off
             }
@@ -80,6 +80,16 @@ final class MenuBarController: NSObject, NSMenuDelegate {
             i.isEnabled = hasGemini
         }
         if !hasGemini { voices.addItem(header("키체인에 aide-gemini-key 가 없어요")) }
+        let gm = NSMenuItem(title: "Gemini 음성 모델", action: nil, keyEquivalent: "")
+        let gmMenu = NSMenu()
+        for m in GeminiTTS.models {
+            let i = add(gmMenu, Provider.modelLabel(m), #selector(pickGeminiTTSModel(_:)))
+            i.representedObject = m
+            i.state = GeminiTTS.model == m ? .on : .off
+        }
+        gm.submenu = gmMenu
+        gm.isEnabled = hasGemini
+        voices.addItem(gm)
         voices.addItem(.separator())
         add(voices, (VoicePicker.needsDownload(installed) ? "⚠︎ " : "") + "더 좋은 목소리 받기…", #selector(downloadVoices))
         voiceItem.submenu = voices
@@ -108,6 +118,10 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         let p = AideSettings.provider
         AideSettings.setModel(s.representedObject as? String, for: p)
         session.replaceBackendFactory { BackendFactory.make(p) }
+    }
+    @objc private func pickGeminiTTSModel(_ s: NSMenuItem) {
+        UserDefaults.standard.set(s.representedObject as? String, forKey: "geminiTTSModel")
+        preview.stop(); preview.speak("이 모델로 읽어 드릴게요.")
     }
     @objc private func toggleSpeak() { AideSettings.speakAnswers.toggle() }
     @objc private func pickVoice(_ s: NSMenuItem) {

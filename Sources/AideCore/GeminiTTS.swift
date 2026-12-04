@@ -2,12 +2,16 @@ import Foundation
 
 /// Gemini TTS (Google, 사용자 키, 스트리밍 SSE). 오디오는 16-bit PCM, 24kHz, 모노.
 public enum GeminiTTS {
-    public static let model = "gemini-3.8-flash-tts"
+    public static let models = ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts"]
+    public static var model: String {
+        let saved = UserDefaults.standard.string(forKey: "geminiTTSModel")
+        return saved.flatMap { models.contains($0) ? $0 : nil } ?? models[0]
+    }
     public static let sampleRate: Double = 24000
     public static let voices = ["Kore", "Leda", "Aoede", "Zephyr", "Puck", "Charon", "Fenrir"]
 
     /// 글만 보낸다. 말투 지시를 앞에 붙이면 그 지시까지 소리 내어 읽는다 (실측).
-    public static func request(text: String, voice: String, key: String) -> URLRequest {
+    public static func request(text: String, voice: String, key: String, model: String = GeminiTTS.model) -> URLRequest {
         let url = URL(string: "https://generativelanguage.googleapis.com/v1beta/models/\(model):streamGenerateContent?alt=sse")!
         var r = URLRequest(url: url)
         r.httpMethod = "POST"
