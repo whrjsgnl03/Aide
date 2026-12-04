@@ -58,7 +58,7 @@ final class Harness {
         let h = Harness(); h.c.warmUp()
         h.c.listeningStarted(); h.c.finalTranscript("  ", frontApp: nil, windowTitle: nil)
         #expect(h.b.sent.isEmpty)
-        #expect(h.c.phase == .hidden)
+        if case .error = h.c.phase {} else { Issue.record("빈 받아쓰기는 안내해야 함") }
     }
     @Test func newHoldWhileBusyInterrupts() {
         let h = Harness(); h.ask()
@@ -140,5 +140,15 @@ final class Harness {
         let h = Harness(); h.c.warmUp()
         h.c.shutdown()
         #expect(h.b.stopCount == 1)
+    }
+}
+
+@MainActor @Suite struct HeardNothingTests {
+    @Test func emptyVoiceTranscriptTellsUser() {
+        let h = Harness(); h.c.warmUp()
+        h.c.listeningStarted()
+        h.c.finalTranscript("", frontApp: nil, windowTitle: nil)
+        #expect(h.c.phase == .error("못 알아들었어요. Option 을 누른 채 다시 말해 주세요."))
+        #expect(h.b.sent.isEmpty)
     }
 }

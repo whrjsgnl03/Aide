@@ -66,7 +66,7 @@ import Testing
     @Test func emptySubmitHides() {
         let h = Harness(); h.c.warmUp()
         h.c.startTyping(); h.c.submitTyped("   ", frontApp: nil, windowTitle: nil)
-        #expect(h.c.phase == .hidden)
+        #expect(h.c.phase == .typing)   // 텍스트 창은 ✕ 로만 닫히므로 입력 상태로 남는다
         #expect(h.b.sent.isEmpty)
     }
     @Test func typedAnswerIsNotSpoken() {

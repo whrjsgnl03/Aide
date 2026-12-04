@@ -106,7 +106,11 @@ public final class SessionController: ObservableObject {
         currentTurnTyped = typed
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
         userText = t
-        guard !t.isEmpty else { phase = .hidden; return }
+        guard !t.isEmpty else {
+            // 말로 했는데 아무것도 못 받아 적었으면 조용히 사라지지 말고 알려 준다
+            if typed { phase = textMode ? .typing : .hidden } else { fail("못 알아들었어요. Option 을 누른 채 다시 말해 주세요.") }
+            return
+        }
 
         if NewConversationCommand.matches(t) {
             newConversation()

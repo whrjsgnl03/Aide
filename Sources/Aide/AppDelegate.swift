@@ -273,6 +273,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var holdToken = 0
 
     private func holdBegan() {
+        AideLog.write("hotkey: Option 길게 누름 (마이크 권한 \(Permissions.microphone), 음성 인식 권한 \(Permissions.speech))")
         holdToken += 1
         if !session.textMode { finishTypingFocus() }
         NSSound(named: "Tink")?.play()
