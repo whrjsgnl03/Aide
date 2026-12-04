@@ -65,6 +65,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         guard let q = ProcessInfo.processInfo.environment["AIDE_ASK"] else { return }
         session.$phase.sink { [weak self] p in NSLog("AIDE phase=\(p) answer=\(self?.session.answerText ?? "")") }.store(in: &bag)
+        session.$answerText.map { !$0.isEmpty }.removeDuplicates().filter { $0 }.sink { _ in NSLog("AIDE first-text") }.store(in: &bag)
         let env = ProcessInfo.processInfo.environment
         let delay = Double(env["AIDE_DELAY"] ?? "1") ?? 1
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in

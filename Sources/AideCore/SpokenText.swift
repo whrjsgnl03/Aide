@@ -9,6 +9,26 @@ public enum SpokenText {
         return sentences[0]
     }
 
+    /// 스트리밍 중인 글에서 지금까지 완성된 문장들 (마지막 조각이 끝맺음으로 끝났을 때만 포함)
+    static func completeSentences(_ text: String) -> [String] {
+        let clean = stripMarkdown(text)
+        var parts = split(clean)
+        let trimmed = clean.trimmingCharacters(in: .whitespaces)
+        let chars = Array(trimmed)
+        let endsDone: Bool = {
+            if clean.hasSuffix("\n") { return true }
+            guard let last = chars.last, ".!?。".contains(last) else { return false }
+            // "3." 처럼 숫자 뒤 마침표는 소수점일 수 있다
+            if last == ".", chars.count >= 2, chars[chars.count - 2].isNumber { return false }
+            return true
+        }()
+        if !endsDone, !parts.isEmpty { parts.removeLast() }
+        return parts
+    }
+
+    /// 다 끝난 글의 모든 문장
+    static func allSentences(_ text: String) -> [String] { split(stripMarkdown(text)) }
+
     static func stripMarkdown(_ s: String) -> String {
         var t = s
         for token in ["**", "__", "`", "#"] { t = t.replacingOccurrences(of: token, with: "") }

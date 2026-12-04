@@ -18,6 +18,7 @@ public final class SessionController: ObservableObject {
     private var ignoreUntilFinish = 0       // 중단한 턴의 늦은 이벤트를 버리기 위한 카운터
     private var lastActivity: Date?
     private var replaceOnNextDelta = false
+    private var spokenCount = 0          // 현재 메시지에서 이미 읽은 문장 수
     private var currentTurnTyped = false   // 텍스트로 물은 턴은 소리 내어 읽지 않는다
 
     public var isBusy: Bool { turnInFlight }
@@ -81,6 +82,7 @@ public final class SessionController: ObservableObject {
         guard let b = ensureBackend() else { return }
         answerText = ""
         replaceOnNextDelta = false
+        spokenCount = 0
         do {
             try b.send(PromptBuilder.userTurn(transcript: t, frontApp: frontApp, windowTitle: windowTitle))
             turnInFlight = true
@@ -161,6 +163,15 @@ public final class SessionController: ObservableObject {
         phase = .error(message)
     }
 
+    /// 완성된 문장이 생기는 대로 이어서 읽는다 (답 전체)
+    private func speakNew(_ sentences: [String]) {
+        guard speakAnswers(), !currentTurnTyped else { return }
+        while spokenCount < sentences.count {
+            speaker.speak(sentences[spokenCount])
+            spokenCount += 1
+        }
+    }
+
     private func handle(_ e: AgentEvent) {
         if case .exited = e {
             backendDead = true
@@ -181,14 +192,14 @@ public final class SessionController: ObservableObject {
         case .messageStarted:
             replaceOnNextDelta = true
         case .textDelta(let s):
-            if replaceOnNextDelta { answerText = s; replaceOnNextDelta = false } else { answerText += s }
+            if replaceOnNextDelta { answerText = s; replaceOnNextDelta = false; spokenCount = 0 } else { answerText += s }
+            speakNew(SpokenText.completeSentences(answerText))
         case .toolUse(let name):
             phase = ToolKind.classify(name) == .look ? .looking : .working
         case .turnFinished:
             turnInFlight = false
             phase = .answered
-            let spoken = SpokenText.make(from: answerText)
-            if speakAnswers(), !currentTurnTyped, !spoken.isEmpty { speaker.speak(spoken) }
+            speakNew(SpokenText.allSentences(answerText))
         case .error(let m):
             backendDead = true
             fail(m)

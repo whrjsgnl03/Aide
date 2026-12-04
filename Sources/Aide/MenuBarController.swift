@@ -101,7 +101,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     @objc private func toggleSpeak() { AideSettings.speakAnswers.toggle() }
     @objc private func pickVoice(_ s: NSMenuItem) {
         UserDefaults.standard.set(s.representedObject as? String, forKey: "voice")
-        preview.speak("이 목소리로 읽어 드릴게요.")
+        preview.stop(); preview.speak("이 목소리로 읽어 드릴게요.")
     }
     /// 시스템 설정 › 손쉬운 사용 › 읽기 및 말하기 (여기서 한국어 프리미엄 목소리를 받을 수 있다)
     @objc private func downloadVoices() {

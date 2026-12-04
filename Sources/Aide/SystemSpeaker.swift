@@ -1,17 +1,34 @@
 import AVFoundation
 import AideCore
 
-/// 맥 목소리 또는 OpenAI 음성(MonoRouter)으로 읽는다. OpenAI 가 실패하면 맥 목소리로 대신 읽는다.
-final class SystemSpeaker: NSObject, Speaker {
+/// 맥 목소리 또는 OpenAI 음성(MonoRouter)으로 문장을 차례로 읽는다.
+/// OpenAI 는 문장마다 바로 요청을 보내 미리 받아 두고, 받은 순서가 아니라 들어온 순서대로 재생한다.
+/// 요청이 실패한 문장은 맥 목소리로 대신 읽는다.
+final class SystemSpeaker: NSObject, Speaker, AVAudioPlayerDelegate, AVSpeechSynthesizerDelegate {
+    private final class Item {
+        let text: String
+        var data: Data?
+        var failed = false
+        var task: URLSessionDataTask?
+        init(text: String) { self.text = text }
+    }
+
     private let synth = AVSpeechSynthesizer()
     private var player: AVAudioPlayer?
-    private var task: URLSessionDataTask?
+    private var queue: [Item] = []
+    private var playing = false
     private var token = 0
+
     private static let session: URLSession = {
         let c = URLSessionConfiguration.default
-        c.httpMaximumConnectionsPerHost = 2      // 연결을 재사용해 TLS 시간을 아낀다
+        c.httpMaximumConnectionsPerHost = 4      // 연결을 재사용해 TLS 시간을 아낀다
         return URLSession(configuration: c)
     }()
+
+    override init() {
+        super.init()
+        synth.delegate = self
+    }
 
     static var installed: [VoiceInfo] {
         AVSpeechSynthesisVoice.speechVoices().map {
@@ -31,15 +48,6 @@ final class SystemSpeaker: NSObject, Speaker {
         return AVSpeechSynthesisVoice(identifier: v.identifier)
     }
 
-    func speak(_ text: String) {
-        stop()
-        if case .openAI(let voice)? = Self.savedChoice, let env = MonoRouterEnv.load() {
-            speakRemote(text, voice: voice, env: env)
-        } else {
-            speakApple(text)
-        }
-    }
-
     /// 질문을 시작할 때 미리 연결해 둔다 (DNS·TLS 시간 절약). OpenAI 목소리일 때만.
     func prepare() {
         guard case .openAI? = Self.savedChoice, let env = MonoRouterEnv.load(),
@@ -50,38 +58,82 @@ final class SystemSpeaker: NSObject, Speaker {
         Self.session.dataTask(with: r).resume()
     }
 
+    func speak(_ text: String) {
+        if case .openAI(let voice)? = Self.savedChoice, let env = MonoRouterEnv.load() {
+            enqueueRemote(text, voice: voice, env: env)
+        } else {
+            synth.speak(utterance(text))   // 맥 목소리는 알아서 차례로 읽는다
+        }
+    }
+
     func stop() {
         token += 1
-        task?.cancel(); task = nil
+        queue.forEach { $0.task?.cancel() }
+        queue.removeAll()
+        playing = false
         player?.stop(); player = nil
         synth.stopSpeaking(at: .immediate)
     }
 
-    private func speakApple(_ text: String) {
+    // MARK: - 내부
+
+    private func utterance(_ text: String) -> AVSpeechUtterance {
         let u = AVSpeechUtterance(string: text)
         u.voice = Self.appleVoice
-        synth.speak(u)
+        return u
     }
 
-    private func speakRemote(_ text: String, voice: String, env: MonoRouterEnv) {
+    private func enqueueRemote(_ text: String, voice: String, env: MonoRouterEnv) {
+        let item = Item(text: text)
+        queue.append(item)
         let my = token
         let started = Date()
-        let req = OpenAITTS.request(text: text, voice: voice, env: env)
-        task = Self.session.dataTask(with: req) { [weak self] data, resp, err in
+        item.task = Self.session.dataTask(with: OpenAITTS.request(text: text, voice: voice, env: env)) { [weak self] data, resp, err in
             DispatchQueue.main.async {
-                guard let self, my == self.token else { return }   // 그새 멈췄거나 다음 답이 왔다
-                self.task = nil
-                let ok = (resp as? HTTPURLResponse)?.statusCode == 200
-                if ok, let data, let p = try? AVAudioPlayer(data: data) {
-                    self.player = p
-                    p.play()
-                    NSLog("Aide: OpenAI 음성 재생 (%.1fs)", Date().timeIntervalSince(started))
+                guard let self, my == self.token else { return }
+                if (resp as? HTTPURLResponse)?.statusCode == 200, let data {
+                    item.data = data
+                    NSLog("Aide: OpenAI 음성 받음 (%.1fs)", Date().timeIntervalSince(started))
                 } else {
+                    item.failed = true
                     NSLog("Aide: OpenAI 음성 실패 (\(err?.localizedDescription ?? "status \((resp as? HTTPURLResponse)?.statusCode ?? 0)")) → 맥 목소리")
-                    self.speakApple(text)
                 }
+                self.playNext()
             }
         }
-        task?.resume()
+        item.task?.resume()
+    }
+
+    private func playNext() {
+        guard !playing, let first = queue.first else { return }
+        if let data = first.data, let p = try? AVAudioPlayer(data: data) {
+            queue.removeFirst()
+            playing = true
+            player = p
+            p.delegate = self
+            p.play()
+        } else if first.failed || first.data != nil {
+            queue.removeFirst()
+            playing = true
+            synth.speak(utterance(first.text))     // 끝나면 delegate 가 playNext
+        }
+        // 아직 안 받았으면 기다린다
+    }
+
+    func audioPlayerDidFinishPlaying(_ p: AVAudioPlayer, successfully flag: Bool) {
+        DispatchQueue.main.async { [weak self] in
+            guard let self, p === self.player else { return }
+            self.playing = false
+            self.player = nil
+            self.playNext()
+        }
+    }
+
+    func speechSynthesizer(_ s: AVSpeechSynthesizer, didFinish u: AVSpeechUtterance) {
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.playing, self.player == nil else { return }
+            self.playing = false
+            self.playNext()
+        }
     }
 }

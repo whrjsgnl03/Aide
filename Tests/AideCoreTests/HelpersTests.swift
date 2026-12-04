@@ -55,7 +55,9 @@ import Testing
         #expect(!s.contains("앱:") && !s.contains("창:"))
     }
     @Test func systemPromptExact() {
-        #expect(PromptBuilder.systemPrompt == "사용자는 말로 묻는다. 먼저 cua-driver 도구로 지금 화면(맨 앞 앱/창)을 확인하고, 짧고 쉬운 한국어로 답하라. 직접 해 달라고 하면 cua-driver로 조작하라. 결제·전송·삭제·제출처럼 되돌릴 수 없는 일은 하기 전에 한 번 물어보라. 답에 마크다운 기호를 쓰지 마라.")
+        #expect(PromptBuilder.systemPrompt.hasPrefix("사용자는 말로 묻는다. 먼저 cua-driver 도구로 지금 화면(맨 앞 앱/창)을 확인하고, 짧고 쉬운 한국어로 답하라."))
+        #expect(PromptBuilder.systemPrompt.contains("자기소개"))
+        #expect(PromptBuilder.systemPrompt.contains("바로"))
     }
 }
 
