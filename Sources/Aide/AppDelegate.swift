@@ -66,7 +66,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                     speaker: speaker, speakAnswers: { AideSettings.speakAnswers },
                                     saveSession: { AideSettings.setSession($0, for: AideSettings.provider) })
         bubble = BubblePanel(rootView: BubbleView(session: session, onSubmit: { [weak self] t in self?.submitTyped(t) },
-                                                  onClose: { [weak self] in self?.closeTextMode() }))
+                                                  onClose: { [weak self] in self?.closeTextMode() },
+                                                  onDragChanged: { [weak self] t in self?.bubble.dragChanged(translation: t) },
+                                                  onDragEnded: { [weak self] in self?.bubble.dragEnded() }))
         bubble.shouldStay = { [weak self] in self?.speaker.isSpeaking ?? false }
         bubble.onHidden = { [weak self] in self?.drawing.clearScreen() }
         bubble.onLayout = { [weak self] in self?.drawing.repositionBoard() }
@@ -177,6 +179,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func closeTextMode() {
         session.closeTextMode()
         finishTypingFocus()
+        bubble.resetPosition()   // 다음엔 기본 자리(아래 가운데)로
     }
 
     private func escape() {

@@ -54,17 +54,47 @@ final class BubblePanel {
     /// 내용이 바뀌면 크기/위치를 맞춘다
     func layout() {
         let size = host.fittingSize
+        if let top = movedTopLeft {
+            // 사용자가 옮겨 둔 자리: 위쪽을 고정하고 아래로 커진다 (화면 밖으로 나가지 않게)
+            let screen = NSScreen.screens.first { NSMouseInRect(top, $0.frame, false) } ?? NSScreen.main
+            var f = NSRect(x: top.x, y: top.y - size.height, width: size.width, height: size.height)
+            if let vf = screen?.visibleFrame {
+                f.origin.x = min(max(f.origin.x, vf.minX), vf.maxX - f.width)
+                f.origin.y = min(max(f.origin.y, vf.minY), vf.maxY - f.height)
+            }
+            panel.setFrame(f, display: true)
+            onLayout()
+            return
+        }
         let mouse = NSEvent.mouseLocation
         let screen = NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) } ?? NSScreen.main
         guard let vf = screen?.visibleFrame else { return }
-        let frame = NSRect(x: vf.midX - size.width / 2, y: vf.minY + 24, width: size.width, height: size.height)
-        if panel.isVisible && panel.screen == screen {
-            panel.setFrame(frame, display: true)   // 아래쪽 고정, 위로 커짐
-        } else {
-            panel.setFrame(frame, display: true)
-        }
+        // 기본 자리: 화면 아래 가운데, 아래쪽 고정·위로 커짐
+        panel.setFrame(NSRect(x: vf.midX - size.width / 2, y: vf.minY + 24, width: size.width, height: size.height), display: true)
         onLayout()
     }
+
+    // MARK: 끌어서 옮기기 (텍스트 모드)
+
+    /// 옮겨 둔 창의 왼쪽 위 (화면 좌표). nil 이면 기본 자리.
+    private var movedTopLeft: NSPoint?
+    private var dragStart: (topLeft: NSPoint, mouse: NSPoint)?
+
+    /// 실제 마우스 위치를 기준으로 옮긴다 (가장 정확). 포인터가 안 움직이는 합성 이벤트(자동화)일 때만 끈 거리를 쓴다.
+    func dragChanged(translation: CGSize) {
+        let mouse = NSEvent.mouseLocation
+        if dragStart == nil { dragStart = (NSPoint(x: panel.frame.minX, y: panel.frame.maxY), mouse) }
+        guard let start = dragStart else { return }
+        var dx = mouse.x - start.mouse.x, dy = mouse.y - start.mouse.y
+        if abs(dx) < 0.5 && abs(dy) < 0.5 { dx = translation.width; dy = -translation.height }
+        movedTopLeft = NSPoint(x: start.topLeft.x + dx, y: start.topLeft.y + dy)
+        layout()
+    }
+
+    func dragEnded() { dragStart = nil }
+
+    /// 다음에 열 때는 기본 자리로
+    func resetPosition() { movedTopLeft = nil; dragStart = nil }
 
     func hide(after seconds: TimeInterval?) {
         hideWork?.cancel()

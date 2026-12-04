@@ -6,6 +6,8 @@ struct BubbleView: View {
     var notice: String?
     var onSubmit: (String) -> Void = { _ in }
     var onClose: () -> Void = {}
+    var onDragChanged: (CGSize) -> Void = { _ in }
+    var onDragEnded: () -> Void = {}
     @State private var draft = ""
     @FocusState private var focused: Bool
 
@@ -16,8 +18,17 @@ struct BubbleView: View {
         VStack(alignment: .leading, spacing: 8) {
             if session.textMode {
                 HStack {
-                    Text("Aide").font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
-                    Spacer()
+                    // 이 막대를 잡고 끌면 창이 옮겨진다
+                    HStack(spacing: 6) {
+                        Image(systemName: "line.3.horizontal").font(.system(size: 10)).foregroundStyle(.tertiary)
+                        Text("Aide").font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
+                        Spacer()
+                    }
+                    .contentShape(Rectangle())
+                    .gesture(DragGesture(minimumDistance: 1, coordinateSpace: .global)
+                        .onChanged { v in onDragChanged(v.translation) }
+                        .onEnded { _ in onDragEnded() })
+                    .onHover { inside in if inside { NSCursor.openHand.push() } else { NSCursor.pop() } }
                     Button(action: onClose) {
                         Image(systemName: "xmark").font(.system(size: 11, weight: .semibold))
                             .frame(width: 22, height: 22)
