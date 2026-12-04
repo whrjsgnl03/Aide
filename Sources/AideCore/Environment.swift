@@ -8,7 +8,7 @@ public enum CleanEnvironment {
         "CLAUDECODE", "CLAUDE_PID", "CLAUDE_EFFORT",
     ]
     static let keptKeys: Set<String> = ["CLAUDE_CODE_OAUTH_TOKEN"]
-    static let removedPrefixes = ["OPENAI_", "LITELLM_", "MONOROUTER_", "CLAUDE_CODE_"]   // CLAUDE_CODE_*: 부모 세션에 붙지 않게
+    static let removedPrefixes = ["OPENAI_", "LITELLM_", "MONOROUTER_", "CLAUDE_CODE_", "CMUX_"]   // CLAUDE_CODE_*: 부모 세션에 붙지 않게
 
     public static func extraPaths(home: String) -> [String] {
         ["\(home)/.local/bin", "/opt/homebrew/bin", "/usr/local/bin", "\(home)/.bun/bin", "\(home)/.npm-global/bin"]

@@ -38,6 +38,11 @@ import Testing
         let out = CleanEnvironment.make(from: env, home: "/Users/u")
         #expect(Set(out.keys) == ["CLAUDE_CODE_OAUTH_TOKEN", "HOME", "PATH"])
     }
+    @Test func stripsCmuxVars() {
+        // cmux 안에서 켜면 Aide 의 AI 가 cmux 알림으로 새어 나간다
+        let out = CleanEnvironment.make(from: ["CMUX_SOCKET_PATH": "/x", "CMUX_SURFACE_ID": "1", "HOME": "/Users/u"], home: "/Users/u")
+        #expect(Set(out.keys) == ["HOME", "PATH"])
+    }
 }
 
 @Suite struct ReviewHoldTests {

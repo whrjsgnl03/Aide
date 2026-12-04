@@ -1,0 +1,240 @@
+import AppKit
+import SwiftUI
+import AideCore
+
+/// 그려진 도형 하나 (애니메이션용 id)
+struct PlacedShape: Identifiable {
+    let id = UUID()
+    let shape: DrawShape
+}
+
+final class DrawingModel: ObservableObject {
+    @Published var shapes: [PlacedShape] = []
+}
+
+/// 화면 위 투명 막 + 그림판(칠판) 관리
+@MainActor
+final class DrawingController {
+    private let screenModel = DrawingModel()
+    private let boardModel = DrawingModel()
+    private var overlays: [NSWindow] = []
+    private var board: NSPanel?
+    /// 그림판 창을 띄울 위치 계산용 (말풍선 위)
+    var bubbleFrame: () -> NSRect? = { nil }
+
+    static let boardSize = CGSize(width: 720, height: 440)
+
+    func apply(_ cmd: DrawCommand) {
+        let model = cmd.target == .screen ? screenModel : boardModel
+        if cmd.clear { model.shapes.removeAll() }
+        model.shapes += cmd.shapes.map { PlacedShape(shape: $0) }
+        switch cmd.target {
+        case .screen: showOverlays()
+        case .board: showBoard()
+        }
+    }
+
+    func clearAll() {
+        clearScreen()
+        boardModel.shapes.removeAll()
+        board?.orderOut(nil)
+    }
+
+    func clearScreen() {
+        screenModel.shapes.removeAll()
+        overlays.forEach { $0.orderOut(nil) }
+    }
+
+    // MARK: 화면 위 투명 막 (클릭은 통과)
+
+    private func showOverlays() {
+        if overlays.isEmpty {
+            let primaryHeight = NSScreen.screens.first?.frame.height ?? 0
+            for screen in NSScreen.screens {
+                let w = NSWindow(contentRect: screen.frame, styleMask: .borderless, backing: .buffered, defer: false)
+                w.isOpaque = false
+                w.backgroundColor = .clear
+                w.hasShadow = false
+                w.ignoresMouseEvents = true
+                w.level = .statusBar
+                w.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+                // AI 좌표(주 화면 왼쪽 위 0,0) → 이 창 안의 좌표
+                let f = screen.frame
+                let originTopLeft = CGPoint(x: f.minX, y: primaryHeight - f.maxY)
+                w.contentView = NSHostingView(rootView: CanvasView(model: screenModel, origin: originTopLeft))
+                overlays.append(w)
+            }
+        }
+        overlays.forEach { $0.orderFrontRegardless() }
+    }
+
+    // MARK: 그림판
+
+    /// 말풍선 크기가 바뀌면 그림판을 그 위로 다시 옮긴다
+    func repositionBoard() {
+        guard let p = board, p.isVisible else { return }
+        placeBoard(p)
+    }
+
+    private func placeBoard(_ p: NSPanel) {
+        let mouse = NSEvent.mouseLocation
+        let screen = NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) } ?? NSScreen.main
+        guard let vf = screen?.visibleFrame else { return }
+        let size = p.frame.size
+        let bottom = (bubbleFrame()?.maxY ?? vf.minY + 120) + 12
+        p.setFrameOrigin(NSPoint(x: vf.midX - size.width / 2, y: min(bottom, vf.maxY - size.height)))
+    }
+
+    private func showBoard() {
+        if board == nil {
+            let p = NSPanel(contentRect: NSRect(origin: .zero, size: CGSize(width: Self.boardSize.width + 24, height: Self.boardSize.height + 48)),
+                            styleMask: [.nonactivatingPanel, .borderless], backing: .buffered, defer: false)
+            p.isOpaque = false
+            p.backgroundColor = .clear
+            p.hasShadow = true
+            p.level = .statusBar
+            p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+            p.hidesOnDeactivate = false
+            p.contentView = NSHostingView(rootView: BoardView(model: boardModel, onClose: { [weak self] in
+                self?.boardModel.shapes.removeAll(); self?.board?.orderOut(nil)
+            }))
+            board = p
+        }
+        guard let p = board else { return }
+        placeBoard(p)
+        p.orderFrontRegardless()
+    }
+}
+
+// MARK: - 그리기
+
+struct CanvasView: View {
+    @ObservedObject var model: DrawingModel
+    /// 이 캔버스의 왼쪽 위가 AI 좌표계에서 어디인지
+    var origin: CGPoint = .zero
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            ForEach(model.shapes) { s in
+                ShapeView(shape: s.shape, origin: origin)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .allowsHitTesting(false)
+    }
+}
+
+struct BoardView: View {
+    @ObservedObject var model: DrawingModel
+    var onClose: () -> Void
+
+    var body: some View {
+        VStack(spacing: 6) {
+            HStack {
+                Text("그림판").font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
+                Spacer()
+                Button(action: onClose) {
+                    Image(systemName: "xmark").font(.system(size: 11, weight: .semibold)).frame(width: 22, height: 22)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).foregroundStyle(.secondary)
+            }
+            CanvasView(model: model)
+                .frame(width: DrawingController.boardSize.width, height: DrawingController.boardSize.height)
+                .background(Color(white: 0.11), in: RoundedRectangle(cornerRadius: 8))
+                .clipShape(RoundedRectangle(cornerRadius: 8))
+        }
+        .padding(12)
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.white.opacity(0.08)))
+    }
+}
+
+/// 도형 하나 — 선은 그려지듯이, 글자는 서서히 나타난다
+struct ShapeView: View {
+    let shape: DrawShape
+    let origin: CGPoint
+    @State private var progress: CGFloat = 0
+
+    private func p(_ pt: Pt) -> CGPoint { CGPoint(x: pt.x - origin.x, y: pt.y - origin.y) }
+    private func r(_ rc: DRect) -> CGRect { CGRect(x: rc.x - origin.x, y: rc.y - origin.y, width: rc.w, height: rc.h) }
+
+    var body: some View {
+        content
+            .shadow(color: .black.opacity(0.45), radius: 2, y: 1)
+            .onAppear { withAnimation(.easeOut(duration: 0.6)) { progress = 1 } }
+    }
+
+    @ViewBuilder private var content: some View {
+        switch shape {
+        case .arrow(let from, let to, let c):
+            ArrowShape(from: p(from), to: p(to)).trim(from: 0, to: progress)
+                .stroke(color(c), style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
+        case .circle(let center, let radius, let c):
+            let cc = p(center)
+            Ellipse().trim(from: 0, to: progress)
+                .stroke(color(c), style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                .frame(width: radius * 2, height: radius * 2)
+                .position(cc)
+        case .box(let rect, let c):
+            let rr = r(rect)
+            RoundedRectangle(cornerRadius: 6).trim(from: 0, to: progress)
+                .stroke(color(c), style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
+                .frame(width: rr.width, height: rr.height)
+                .position(x: rr.midX, y: rr.midY)
+        case .highlight(let rect, let c):
+            let rr = r(rect)
+            RoundedRectangle(cornerRadius: 4).fill(color(c).opacity(0.28))
+                .frame(width: rr.width * progress, height: rr.height)
+                .position(x: rr.minX + rr.width * progress / 2, y: rr.midY)
+        case .text(let at, let text, let size, let c):
+            let pt = p(at)
+            Text(text).font(.system(size: size, weight: .semibold)).foregroundStyle(color(c))
+                .padding(.horizontal, 8).padding(.vertical, 4)
+                .background(Color.black.opacity(0.7), in: RoundedRectangle(cornerRadius: 6))
+                .fixedSize()
+                .opacity(progress)
+                .alignmentGuide(.leading) { _ in -pt.x }
+                .alignmentGuide(.top) { _ in -pt.y }
+        case .number(let at, let n, let c):
+            Text("\(n)").font(.system(size: 15, weight: .bold)).foregroundStyle(.black)
+                .frame(width: 28, height: 28)
+                .background(color(c), in: Circle())
+                .scaleEffect(progress)
+                .position(p(at))
+        case .line(let points, let c):
+            Path { path in
+                path.addLines(points.map(p))
+            }
+            .trim(from: 0, to: progress)
+            .stroke(color(c), style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
+        }
+    }
+
+    private func color(_ c: DrawColor) -> Color {
+        switch c {
+        case .red: return Color(red: 1, green: 0.27, blue: 0.23)
+        case .yellow: return Color(red: 1, green: 0.84, blue: 0.04)
+        case .blue: return Color(red: 0.25, green: 0.6, blue: 1)
+        case .green: return Color(red: 0.2, green: 0.84, blue: 0.4)
+        case .white: return .white
+        case .orange: return Color(red: 1, green: 0.6, blue: 0.1)
+        }
+    }
+}
+
+struct ArrowShape: Shape {
+    let from: CGPoint, to: CGPoint
+    func path(in _: CGRect) -> Path {
+        var p = Path()
+        p.move(to: from)
+        p.addLine(to: to)
+        let angle = atan2(to.y - from.y, to.x - from.x)
+        let head: CGFloat = 16, spread: CGFloat = .pi / 7
+        p.move(to: to)
+        p.addLine(to: CGPoint(x: to.x - head * cos(angle - spread), y: to.y - head * sin(angle - spread)))
+        p.move(to: to)
+        p.addLine(to: CGPoint(x: to.x - head * cos(angle + spread), y: to.y - head * sin(angle + spread)))
+        return p
+    }
+}

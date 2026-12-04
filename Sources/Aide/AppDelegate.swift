@@ -14,6 +14,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var bag = Set<AnyCancellable>()
     private var sigterm: DispatchSourceSignal?
     private let connections = Connections()
+    private let drawing = DrawingController()
 
     /// 창에 안내 한 줄 (답 읽기 중이 아닐 때만)
     private func notify(_ text: String) {
@@ -67,6 +68,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         bubble = BubblePanel(rootView: BubbleView(session: session, onSubmit: { [weak self] t in self?.submitTyped(t) },
                                                   onClose: { [weak self] in self?.closeTextMode() }))
         bubble.shouldStay = { [weak self] in self?.speaker.isSpeaking ?? false }
+        bubble.onHidden = { [weak self] in self?.drawing.clearScreen() }
+        bubble.onLayout = { [weak self] in self?.drawing.repositionBoard() }
+        drawing.bubbleFrame = { [weak self] in self?.bubble.isVisible == true ? self?.bubble.frame : nil }
+        session.onDraw = { [weak self] cmd in
+            self?.drawing.apply(cmd)
+            self?.bubble.show()   // 말풍선을 그림 위로
+        }
+        session.onClearDrawings = { [weak self] in self?.drawing.clearAll() }
         connections.onFinished = { [weak self] p, s in
             switch s {
             case .ok(let sec): self?.notify(String(format: "%@ 연결됨 (%.1f초)", p.title, sec))

@@ -21,6 +21,12 @@ public final class SessionController: ObservableObject {
     private var ignoreUntilFinish = 0       // 중단한 턴의 늦은 이벤트를 버리기 위한 카운터
     private var lastActivity: Date?
     private var replaceOnNextDelta = false
+    private var rawAnswer = ""             // <draw> 블록이 들어 있는 원래 답
+    private var drawExtractor = DrawExtractor()
+    /// 그림 명령이 완성될 때마다 (화면/칠판에 그리기)
+    public var onDraw: ((DrawCommand) -> Void)?
+    /// 새 질문·멈춤·닫기 때 그림 지우기
+    public var onClearDrawings: (() -> Void)?
     private var spokenCount = 0          // 현재 메시지에서 이미 읽은 문장 수
     private var currentTurnTyped = false   // 텍스트로 물은 턴은 소리 내어 읽지 않는다
 
@@ -39,6 +45,7 @@ public final class SessionController: ObservableObject {
     public func warmUp() { _ = ensureBackend() }
 
     public func listeningStarted() {
+        onClearDrawings?()
         speaker.stop()
         interruptIfBusy()
         userText = ""
@@ -48,6 +55,7 @@ public final class SessionController: ObservableObject {
 
     /// ⌥⌘ 텍스트 모드 시작
     public func startTyping() {
+        onClearDrawings?()
         speaker.stop()
         interruptIfBusy()
         userText = ""
@@ -58,6 +66,7 @@ public final class SessionController: ObservableObject {
 
     /// 텍스트 모드 창 닫기 (✕). 일하는 중이면 멈춘다.
     public func closeTextMode() {
+        onClearDrawings?()
         speaker.stop()
         interruptIfBusy()
         textMode = false
@@ -98,6 +107,9 @@ public final class SessionController: ObservableObject {
 
         guard let b = ensureBackend() else { return }
         answerText = ""
+        rawAnswer = ""
+        drawExtractor.reset()
+        onClearDrawings?()
         replaceOnNextDelta = false
         spokenCount = 0
         do {
@@ -228,7 +240,10 @@ public final class SessionController: ObservableObject {
         case .messageStarted:
             replaceOnNextDelta = true
         case .textDelta(let s):
-            if replaceOnNextDelta { answerText = s; replaceOnNextDelta = false; spokenCount = 0 } else { answerText += s }
+            if replaceOnNextDelta { rawAnswer = s; replaceOnNextDelta = false; spokenCount = 0; drawExtractor.reset() } else { rawAnswer += s }
+            let (visible, commands) = drawExtractor.process(rawAnswer)
+            answerText = visible
+            commands.forEach { onDraw?($0) }
             speakNew(SpokenText.completeSentences(answerText))
         case .toolUse(let name):
             phase = ToolKind.classify(name) == .look ? .looking : .working

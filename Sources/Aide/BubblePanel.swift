@@ -8,6 +8,11 @@ final class BubblePanel {
     private var hideWork: DispatchWorkItem?
     /// true 인 동안은 숨기지 않는다 (예: 답을 소리로 읽는 중). 끝난 뒤에도 stayGrace 초는 더 보여 준다.
     var shouldStay: () -> Bool = { false }
+    /// 실제로 사라질 때 (화면 위 그림도 같이 지우려고)
+    var onHidden: () -> Void = {}
+    var frame: NSRect { panel.frame }
+    /// 크기·위치가 바뀐 뒤 (그림판 위치 다시 맞추기)
+    var onLayout: () -> Void = {}
     private let stayGrace: TimeInterval = 3
     private var lastStay: Date?
 
@@ -58,11 +63,12 @@ final class BubblePanel {
         } else {
             panel.setFrame(frame, display: true)
         }
+        onLayout()
     }
 
     func hide(after seconds: TimeInterval?) {
         hideWork?.cancel()
-        guard let seconds else { panel.orderOut(nil); return }
+        guard let seconds else { panel.orderOut(nil); onHidden(); return }
         let work = DispatchWorkItem { [weak self] in
             guard let self else { return }
             if self.shouldStay() {
@@ -74,6 +80,7 @@ final class BubblePanel {
                 self.hide(after: 2)   // 마우스가 올라가 있으면 미룬다
             } else {
                 self.lastStay = nil
+                self.onHidden()
                 self.panel.orderOut(nil)
             }
         }
