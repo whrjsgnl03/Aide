@@ -12,6 +12,8 @@ enum SpeechError: LocalizedError {
 ///  듣는 동안만 통화 모드가 되고, 놓으면 돌아온다)
 final class SpeechInput {
     var onPartial: ((String) -> Void)?
+    /// 마이크 소리 크기 0…1 (로고 애니메이션용, 오디오 스레드에서 호출)
+    var onLevel: ((CGFloat) -> Void)?
 
     private let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "ko-KR"))
     private var engine: AVAudioEngine?
@@ -34,7 +36,16 @@ final class SpeechInput {
         let format = input.outputFormat(forBus: 0)
         // 마이크가 없으면 installTap 이 예외로 앱을 죽인다
         guard format.sampleRate > 0, format.channelCount > 0 else { throw SpeechError.noMicrophone }
-        input.installTap(onBus: 0, bufferSize: 1024, format: format) { buf, _ in req.append(buf) }
+        let levelSink = onLevel
+        input.installTap(onBus: 0, bufferSize: 1024, format: format) { buf, _ in
+            req.append(buf)
+            guard let levelSink, let ch = buf.floatChannelData?[0] else { return }
+            let n = Int(buf.frameLength)
+            var sum: Float = 0
+            for i in stride(from: 0, to: n, by: 4) { sum += ch[i] * ch[i] }
+            let rms = sqrt(sum / Float(max(1, n / 4)))
+            levelSink(CGFloat(min(1, rms * 12)))
+        }
         engine.prepare()
         try engine.start()
         self.engine = engine

@@ -226,10 +226,12 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     }
 
     // MARK: actions
+    /// AI 를 바꾸면 그 AI 의 대화방으로 (AppDelegate 가 처리)
+    var onProviderPicked: ((Provider) -> Void)?
+
     @objc private func pickProvider(_ s: NSMenuItem) {
         guard let raw = s.representedObject as? String, let p = Provider(rawValue: raw) else { return }
-        AideSettings.provider = p
-        session.replaceBackendFactory { BackendFactory.make(p) }
+        onProviderPicked?(p)
     }
     @objc private func pickModel(_ s: NSMenuItem) {
         let p = AideSettings.provider

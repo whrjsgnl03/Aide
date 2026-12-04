@@ -1,6 +1,6 @@
 import Foundation
 
-public enum Provider: String, CaseIterable {
+public enum Provider: String, CaseIterable, Codable {
     case claude, codex, agy
     public var title: String { ["claude": "Claude", "codex": "Codex", "agy": "AGY"][rawValue]! }
     public var executable: String { rawValue }

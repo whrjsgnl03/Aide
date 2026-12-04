@@ -15,6 +15,65 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var sigterm: DispatchSourceSignal?
     private let connections = Connections()
     private let drawing = DrawingController()
+    private let conversations = Conversations()
+    private let orb = OrbModel()
+
+    // MARK: 대화방
+
+    /// 시작할 때: 지금 AI 의 방을 고르고, 그 방의 대화 ID 로 이어 붙이게 한다
+    private func prepareRoom() {
+        let p = AideSettings.provider
+        let legacy = AideSettings.session(for: p)   // 대화방 기능 이전에 이어 오던 대화
+        conversations.update { s in
+            if let cur = s.current, cur.provider == p { return }
+            if let r = s.latestRoom(for: p) { s.select(r.id); return }
+            s.newRoom(provider: p)
+            s.setSession(legacy)
+        }
+        AideSettings.setSession(conversations.store.current?.sessionId, for: p)
+    }
+
+    /// 목록에서 방을 고르면 그 방의 AI·대화로 바꾼다
+    private func selectRoom(_ id: UUID) {
+        guard id != conversations.store.currentId, let room = conversations.store.room(id) else { return }
+        session.escapePressed()   // 하던 답은 원래 방에 기록되게 먼저 멈춘다
+        conversations.update { $0.select(id) }
+        AideSettings.provider = room.provider
+        AideSettings.setSession(room.sessionId, for: room.provider)
+        session.replaceBackendFactory { BackendFactory.make(room.provider) }
+    }
+
+    private func deleteRoom(_ id: UUID) {
+        let wasCurrent = id == conversations.store.currentId
+        conversations.update { $0.delete(id) }
+        guard wasCurrent else { return }
+        if let next = conversations.store.current {
+            AideSettings.provider = next.provider
+            AideSettings.setSession(next.sessionId, for: next.provider)
+            session.replaceBackendFactory { BackendFactory.make(next.provider) }
+        } else {
+            session.newConversation()
+        }
+    }
+
+    /// 메뉴에서 AI 를 바꾸면 그 AI 의 최근 방으로 (없으면 새 방)
+    func switchProvider(_ p: Provider) {
+        session.escapePressed()
+        AideSettings.provider = p
+        conversations.update { s in
+            if let r = s.latestRoom(for: p) { s.select(r.id) } else { s.newRoom(provider: p) }
+        }
+        AideSettings.setSession(conversations.store.current?.sessionId, for: p)
+        session.replaceBackendFactory { BackendFactory.make(p) }
+    }
+
+    /// 로고를 누르면 대화 창
+    private func openChat() {
+        let (app, title) = Self.frontWindow()
+        typingContext = (app, title, NSWorkspace.shared.frontmostApplication)
+        session.openTextMode()
+        bubble.beginTyping()
+    }
 
     /// 창에 안내 한 줄 (답 읽기 중이 아닐 때만)
     private func notify(_ text: String) {
@@ -62,13 +121,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         handleSigterm()
         Permissions.requestAll()
 
+        prepareRoom()
         session = SessionController(makeBackend: { BackendFactory.make(AideSettings.provider) },
                                     speaker: speaker, speakAnswers: { AideSettings.speakAnswers },
-                                    saveSession: { AideSettings.setSession($0, for: AideSettings.provider) })
-        bubble = BubblePanel(rootView: BubbleView(session: session, onSubmit: { [weak self] t in self?.submitTyped(t) },
-                                                  onClose: { [weak self] in self?.closeTextMode() },
-                                                  onDragChanged: { [weak self] t in self?.bubble.dragChanged(translation: t) },
-                                                  onDragEnded: { [weak self] in self?.bubble.dragEnded() }))
+                                    saveSession: { [weak self] id in
+                                        AideSettings.setSession(id, for: AideSettings.provider)
+                                        self?.conversations.update { $0.setSession(id) }
+                                    })
+        session.onUserTurn = { [weak self] t in self?.conversations.update { $0.append(role: .user, text: t) } }
+        session.onAnswer = { [weak self] t in self?.conversations.update { $0.append(role: .assistant, text: t) } }
+        session.onNewConversation = { [weak self] in
+            self?.conversations.update { $0.newRoom(provider: AideSettings.provider) }
+        }
+        orb.isSpeaking = { [weak self] in self?.speaker.isSpeaking ?? false }
+        speech.onLevel = { [weak self] l in self?.orb.setLevel(l) }
+        let actions = BubbleActions(
+            submit: { [weak self] t in self?.submitTyped(t) },
+            close: { [weak self] in self?.closeTextMode() },
+            dragChanged: { [weak self] t in self?.bubble.dragChanged(translation: t) },
+            dragEnded: { [weak self] in self?.bubble.dragEnded() },
+            selectRoom: { [weak self] id in self?.selectRoom(id) },
+            newRoom: { [weak self] in self?.session.newConversation() },
+            deleteRoom: { [weak self] id in self?.deleteRoom(id) },
+            openChat: { [weak self] in self?.openChat() },
+            relayout: { [weak self] in DispatchQueue.main.async { self?.bubble.layout() } })
+        bubble = BubblePanel(rootView: BubbleView(session: session, conversations: conversations, orb: orb, actions: actions))
         bubble.shouldStay = { [weak self] in self?.speaker.isSpeaking ?? false }
         bubble.onHidden = { [weak self] in self?.drawing.clearScreen() }
         bubble.onLayout = { [weak self] in self?.drawing.repositionBoard() }
@@ -87,6 +164,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         menu = MenuBarController(session: session, connections: connections, notify: { [weak self] in self?.notify($0) })
         menu.notifyVoiceChanged = { [weak self] in self?.speaker.warmUpIfLocal() }
+        menu.onProviderPicked = { [weak self] p in self?.switchProvider(p) }
 
         session.objectWillChange
             .receive(on: DispatchQueue.main)

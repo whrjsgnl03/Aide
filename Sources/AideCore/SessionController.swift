@@ -7,6 +7,10 @@ public final class SessionController: ObservableObject {
     @Published public private(set) var answerText = ""
     /// ⌥⌘ 텍스트 모드 창이 열려 있음 (자동으로 닫지 않고 ✕ 로만 닫는다)
     @Published public private(set) var textMode = false
+    /// answerText 가 AI 답이 아니라 안내 문구일 때 (음성 모드에서 한 줄로 보여 준다)
+    @Published public private(set) var isNotice = false
+    /// 새 대화를 시작했을 때 (대화방 만들기)
+    public var onNewConversation: (() -> Void)?
 
     private var makeBackend: () -> AgentBackend
     private let speaker: Speaker
@@ -25,6 +29,9 @@ public final class SessionController: ObservableObject {
     private var drawExtractor = DrawExtractor()
     /// 그림 명령이 완성될 때마다 (화면/칠판에 그리기)
     public var onDraw: ((DrawCommand) -> Void)?
+    /// 대화 기록용: 사용자가 보낸 말 / 끝난(또는 멈춘) 답
+    public var onUserTurn: ((String) -> Void)?
+    public var onAnswer: ((String) -> Void)?
     /// 새 질문·멈춤·닫기 때 그림 지우기
     public var onClearDrawings: (() -> Void)?
     private var spokenCount = 0          // 현재 메시지에서 이미 읽은 문장 수
@@ -64,6 +71,12 @@ public final class SessionController: ObservableObject {
         phase = .typing
     }
 
+    /// 로고를 눌러 텍스트 창 열기 — 하던 답은 그대로 둔다
+    public func openTextMode() {
+        textMode = true
+        if phase == .hidden { phase = .typing }
+    }
+
     /// 텍스트 모드 창 닫기 (✕). 일하는 중이면 멈춘다.
     public func closeTextMode() {
         onClearDrawings?()
@@ -98,6 +111,7 @@ public final class SessionController: ObservableObject {
         if NewConversationCommand.matches(t) {
             newConversation()
             answerText = "새 대화를 시작했어요."
+            isNotice = true
             phase = .answered
             if speakAnswers(), !typed { speaker.speak(answerText) }
             return
@@ -106,6 +120,8 @@ public final class SessionController: ObservableObject {
         lastActivity = now()
 
         guard let b = ensureBackend() else { return }
+        onUserTurn?(t)
+        isNotice = false
         answerText = ""
         rawAnswer = ""
         drawExtractor.reset()
@@ -124,6 +140,7 @@ public final class SessionController: ObservableObject {
     /// 안내 문구를 답처럼 보여 준다 (설치 완료 등)
     public func showMessage(_ text: String) {
         answerText = text
+        isNotice = true
         phase = .answered
     }
 
@@ -147,6 +164,7 @@ public final class SessionController: ObservableObject {
     /// 메뉴 "새 대화": 저장된 대화 ID 를 지우고 새로 시작
     public func newConversation() {
         interruptIfBusy()
+        onNewConversation?()
         saveSession(nil)
         resetBackend()
         _ = ensureBackend()
@@ -170,6 +188,7 @@ public final class SessionController: ObservableObject {
 
     private func interruptIfBusy() {
         guard turnInFlight, let b = backend else { return }
+        if !answerText.isEmpty { onAnswer?(answerText + " (중단됨)") }
         turnInFlight = false
         ignoreUntilFinish += 1
         b.interrupt()
@@ -250,6 +269,7 @@ public final class SessionController: ObservableObject {
         case .turnFinished:
             turnInFlight = false
             phase = .answered
+            if !answerText.isEmpty { onAnswer?(answerText) }
             speakNew(SpokenText.allSentences(answerText))
         case .error(let m):
             backendDead = true
