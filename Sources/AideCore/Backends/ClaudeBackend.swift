@@ -66,12 +66,23 @@ public final class ClaudeBackend: AgentBackend {
         proc = p
     }
 
-    public func send(_ userTurn: String) throws {
+    /// stream-json 사용자 메시지 한 줄 (화면 사진이 있으면 이미지 블록을 앞에)
+    static func userLine(text: String, image: URL?) throws -> String {
+        var content: [[String: Any]] = []
+        if let image, let data = try? Data(contentsOf: image) {
+            content.append(["type": "image", "source": ["type": "base64", "media_type": "image/jpeg",
+                                                         "data": data.base64EncodedString()]])
+        }
+        content.append(["type": "text", "text": text])
+        let msg: [String: Any] = ["type": "user", "message": ["role": "user", "content": content]]
+        return String(data: try JSONSerialization.data(withJSONObject: msg), encoding: .utf8)!
+    }
+
+    public func send(_ userTurn: String) throws { try send(userTurn, image: nil) }
+
+    public func send(_ userTurn: String, image: URL?) throws {
         guard let p = proc else { throw LineProcessError.notRunning }
-        let msg: [String: Any] = ["type": "user",
-                                  "message": ["role": "user", "content": [["type": "text", "text": userTurn]]]]
-        let data = try JSONSerialization.data(withJSONObject: msg)
-        try p.write(line: String(data: data, encoding: .utf8)!)
+        try p.write(line: try Self.userLine(text: userTurn, image: image))
         _ = turns.begin()
     }
 

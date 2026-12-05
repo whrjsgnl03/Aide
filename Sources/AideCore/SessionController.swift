@@ -93,8 +93,9 @@ public final class SessionController: ObservableObject {
 
     public func cancelTyping() { closeTextMode() }
 
-    public func submitTyped(_ text: String, frontApp: String?, windowTitle: String?, pid: Int32? = nil, windowId: Int? = nil) {
-        send(text, typed: true, frontApp: frontApp, windowTitle: windowTitle, pid: pid, windowId: windowId)
+    public func submitTyped(_ text: String, frontApp: String?, windowTitle: String?, pid: Int32? = nil, windowId: Int? = nil,
+                            screenshot: URL? = nil) {
+        send(text, typed: true, frontApp: frontApp, windowTitle: windowTitle, pid: pid, windowId: windowId, screenshot: screenshot)
     }
 
     public func partialTranscript(_ text: String) {
@@ -102,11 +103,13 @@ public final class SessionController: ObservableObject {
         userText = text
     }
 
-    public func finalTranscript(_ text: String, frontApp: String?, windowTitle: String?, pid: Int32? = nil, windowId: Int? = nil) {
-        send(text, typed: false, frontApp: frontApp, windowTitle: windowTitle, pid: pid, windowId: windowId)
+    public func finalTranscript(_ text: String, frontApp: String?, windowTitle: String?, pid: Int32? = nil, windowId: Int? = nil,
+                                screenshot: URL? = nil) {
+        send(text, typed: false, frontApp: frontApp, windowTitle: windowTitle, pid: pid, windowId: windowId, screenshot: screenshot)
     }
 
-    private func send(_ text: String, typed: Bool, frontApp: String?, windowTitle: String?, pid: Int32?, windowId: Int?) {
+    private func send(_ text: String, typed: Bool, frontApp: String?, windowTitle: String?, pid: Int32?, windowId: Int?,
+                      screenshot: URL?) {
         interruptIfBusy()   // 답하는 중에 새로 물으면 앞 답은 멈춘다
         currentTurnTyped = typed
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -138,7 +141,8 @@ public final class SessionController: ObservableObject {
         replaceOnNextDelta = false
         spokenCount = 0
         do {
-            try b.send(PromptBuilder.userTurn(transcript: t, frontApp: frontApp, windowTitle: windowTitle, pid: pid, windowId: windowId))
+            try b.send(PromptBuilder.userTurn(transcript: t, frontApp: frontApp, windowTitle: windowTitle, pid: pid, windowId: windowId,
+                                              hasScreenshot: screenshot != nil), image: screenshot)
             turnInFlight = true
             phase = .thinking
         } catch {

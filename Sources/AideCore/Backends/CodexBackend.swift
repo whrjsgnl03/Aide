@@ -13,7 +13,7 @@ public final class CodexBackend: AgentBackend {
     private var threadId: String?
     private var turnId: String?
     private var turnRequestId: Int?
-    private var pending: [String] = []
+    private var pending: [(String, URL?)] = []
     private var turns = TurnTracker()
     private var interruptOnTurnId = false
     private var interruptTimer: DispatchWorkItem?
@@ -97,21 +97,29 @@ public final class CodexBackend: AgentBackend {
                                            params: ["clientInfo": ["name": "aide", "version": "1.0"]]))
     }
 
-    public func send(_ userTurn: String) throws {
+    static func turnInput(text: String, image: URL?) -> [[String: Any]] {
+        var input: [[String: Any]] = [["type": "text", "text": text]]
+        if let image { input.append(["type": "localImage", "path": image.path]) }
+        return input
+    }
+
+    public func send(_ userTurn: String) throws { try send(userTurn, image: nil) }
+
+    public func send(_ userTurn: String, image: URL?) throws {
         guard proc != nil else { throw LineProcessError.notRunning }
         _ = turns.begin()
         interruptOnTurnId = false
-        if threadId == nil { pending.append(userTurn); return }
-        try startTurn(userTurn)
+        if threadId == nil { pending.append((userTurn, image)); return }
+        try startTurn(userTurn, image: image)
     }
 
-    private func startTurn(_ text: String) throws {
+    private func startTurn(_ text: String, image: URL?) throws {
         guard let p = proc, let tid = threadId else { return }
         nextId += 1
         turnRequestId = nextId
         turnId = nil
         try p.write(line: CodexRPC.request(id: nextId, method: "turn/start",
-                                           params: ["threadId": tid, "input": [["type": "text", "text": text]]]))
+                                           params: ["threadId": tid, "input": Self.turnInput(text: text, image: image)]))
     }
 
     public func interrupt() {
@@ -168,7 +176,7 @@ public final class CodexBackend: AgentBackend {
                 threadId = CodexRPC.threadId(fromThreadStart: result) ?? resumeId
                 if let t = threadId { onEvent?(.session(t)) }
                 let queued = pending; pending.removeAll()
-                for t in queued { try? startTurn(t) }
+                for (t, img) in queued { try? startTurn(t, image: img) }
             } else if id == turnRequestId {
                 turnId = CodexRPC.turnId(fromTurnStart: result)
                 if interruptOnTurnId { interruptOnTurnId = false; sendTurnInterrupt() }

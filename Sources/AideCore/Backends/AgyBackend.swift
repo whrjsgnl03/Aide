@@ -55,9 +55,17 @@ public final class AgyBackend: AgentBackend {
         proc = p
     }
 
-    public func send(_ userTurn: String) throws {
+    static func withImage(_ text: String, image: URL?) -> String {
+        guard let image else { return text }
+        return "[화면 사진 파일: \(image.path) — 화면을 봐야 하면 이 이미지 파일을 먼저 보라]\n" + text
+    }
+
+    public func send(_ userTurn: String) throws { try send(userTurn, image: nil) }
+
+    public func send(_ userTurn: String, image: URL?) throws {
         guard let p = proc else { throw LineProcessError.notRunning }
-        let text = sentInstructions ? userTurn : Self.firstTurn(userTurn)
+        let turn = Self.withImage(userTurn, image: image)
+        let text = sentInstructions ? turn : Self.firstTurn(turn)
         try p.write(line: AgyStreamParser.userLine(text))
         sentInstructions = true
         _ = turns.begin()

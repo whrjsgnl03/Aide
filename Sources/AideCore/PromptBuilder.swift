@@ -13,11 +13,12 @@ public enum PromptBuilder {
 """#
 
     public static func userTurn(transcript: String, frontApp: String?, windowTitle: String?,
-                                pid: Int32? = nil, windowId: Int? = nil) -> String {
+                                pid: Int32? = nil, windowId: Int? = nil, hasScreenshot: Bool = false) -> String {
         var lines: [String] = []
         if let a = frontApp, !a.isEmpty { lines.append("[지금 맨 앞 앱: \(a)]") }
         if let w = windowTitle, !w.isEmpty { lines.append("[지금 맨 앞 창: \(w)]") }
         if let pid, let windowId { lines.append("[기본 작업 대상 창: pid \(pid), window_id \(windowId) — 사용자가 다른 창을 말하지 않으면 이 창]") }
+        if hasScreenshot { lines.append("[질문할 때 찍은 기본 작업 대상 창의 화면 사진을 함께 보낸다. 화면 내용은 먼저 이 사진으로 판단하고, 조작하거나 사진에 안 보이는 부분이 필요할 때만 cua-driver 로 창을 읽어라]") }
         lines.append(transcript)
         return lines.joined(separator: "\n")
     }

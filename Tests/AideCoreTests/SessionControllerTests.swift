@@ -6,9 +6,11 @@ final class FakeBackend: AgentBackend {
     var onEvent: ((AgentEvent) -> Void)?
     var started = 0, interruptCount = 0, stopCount = 0
     var sent: [String] = []
+    var images: [URL?] = []
     var sendError: Error?
     func start() throws { started += 1 }
-    func send(_ userTurn: String) throws { if let e = sendError { throw e }; sent.append(userTurn) }
+    func send(_ userTurn: String) throws { try send(userTurn, image: nil) }
+    func send(_ userTurn: String, image: URL?) throws { if let e = sendError { throw e }; sent.append(userTurn); images.append(image) }
     func interrupt() { interruptCount += 1 }
     func stop() { stopCount += 1 }
     func emit(_ e: AgentEvent) { onEvent?(e) }

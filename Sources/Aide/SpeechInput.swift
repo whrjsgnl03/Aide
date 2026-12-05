@@ -1,4 +1,5 @@
 import AVFoundation
+import AideCore
 import Speech
 
 enum SpeechError: LocalizedError {
@@ -101,7 +102,7 @@ final class SpeechInput {
         AideLog.write(String(format: "speech: 끝 — 소리 묶음 %d개, 최대 크기 %.3f, 받아쓴 말 \"%@\"", buffers, peak, latest))
         releaseMic()
         request?.endAudio()
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.complete() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + Ack.finalWait) { [weak self] in self?.complete() }
     }
 
     func cancel() {

@@ -17,8 +17,14 @@ public protocol AgentBackend: AnyObject {
     var onEvent: ((AgentEvent) -> Void)? { get set }
     func start() throws
     func send(_ userTurn: String) throws
+    /// 질문과 함께 화면 사진을 보낸다 (지원하지 않으면 글만)
+    func send(_ userTurn: String, image: URL?) throws
     func interrupt()
     func stop()
+}
+
+public extension AgentBackend {
+    func send(_ userTurn: String, image: URL?) throws { try send(userTurn) }
 }
 
 public protocol Speaker: AnyObject {

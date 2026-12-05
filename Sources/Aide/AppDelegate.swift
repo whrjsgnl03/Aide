@@ -17,6 +17,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let drawing = DrawingController()
     private let conversations = Conversations()
     private let orb = OrbModel()
+    private let grab = ScreenGrab()
+    private var holdTarget = FrontTarget()
+    private var ackCount = 0
 
     // MARK: 대화방
 
@@ -171,7 +174,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         menu = MenuBarController(session: session, connections: connections, notify: { [weak self] in self?.notify($0) })
-        menu.notifyVoiceChanged = { [weak self] in self?.speaker.warmUpIfLocal() }
+        menu.notifyVoiceChanged = { [weak self] in self?.speaker.warmUpIfLocal(); self?.speaker.warmAcks() }
         menu.onProviderPicked = { [weak self] p in self?.switchProvider(p) }
 
         session.objectWillChange
@@ -192,6 +195,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         session.warmUp()
         speaker.warmUpIfLocal()
+        speaker.warmAcks()
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in self?.firstRunChecks() }
         if Permissions.missingNotice != nil {
             // 권한 요청 창에 답할 시간을 준 뒤에도 빠져 있으면 알린다
@@ -227,7 +231,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let tg = Self.frontTarget()
             let (app, title) = (tg.app, tg.title)
             NSLog("AIDE target pid=\(tg.pid ?? -1) window=\(tg.windowId ?? -1)")
-            self.session.finalTranscript(q, frontApp: app, windowTitle: title, pid: tg.pid, windowId: tg.windowId)
+            let useShot = env["AIDE_NOSHOT"] == nil
+            if useShot { self.grab.start(pid: tg.pid, windowId: tg.windowId) }
+            self.grab.take(wait: useShot ? 1.0 : 0) { shot in
+                NSLog("AIDE sent shot=\(shot != nil)")
+                self.session.finalTranscript(q, frontApp: app, windowTitle: title, pid: tg.pid, windowId: tg.windowId, screenshot: shot)
+                if self.session.isBusy, AideSettings.speakAnswers { self.speaker.acknowledge(Ack.phrase(0)) }
+            }
             if let esc = env["AIDE_ESC"].flatMap(Double.init) {
                 DispatchQueue.main.asyncAfter(deadline: .now() + esc) {
                     NSLog("AIDE esc"); self.session.escapePressed()
@@ -266,6 +276,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         holdToken += 1
         speech.cancel()
         typingContext = (Self.frontTarget(), NSWorkspace.shared.frontmostApplication)
+        grab.start(pid: typingContext.target.pid, windowId: typingContext.target.windowId)
         NSSound(named: "Tink")?.play()
         speaker.prepare()
         session.startTyping()
@@ -275,7 +286,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func submitTyped(_ text: String) {
         // 텍스트 모드 창은 열어 둔 채로 이어서 입력할 수 있게 포커스를 유지한다
         let t = typingContext.target
-        session.submitTyped(text, frontApp: t.app, windowTitle: t.title, pid: t.pid, windowId: t.windowId)
+        grab.take { [weak self] shot in
+            self?.session.submitTyped(text, frontApp: t.app, windowTitle: t.title, pid: t.pid, windowId: t.windowId, screenshot: shot)
+            // 이어서 묻는 질문은 그때 화면을 다시 찍어 둔다
+            self?.grab.start(pid: t.pid, windowId: t.windowId)
+        }
     }
 
     private func finishTypingFocus() {
@@ -300,10 +315,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     // MARK: 음성 (⌥ 길게)
     /// 떼고 나서 말끝이 잘리지 않게 조금 더 듣는다
-    private static let releaseTail: TimeInterval = 0.6
+    private static let releaseTail: TimeInterval = Ack.releaseTail
     private var holdToken = 0
 
     private func holdBegan() {
+        holdTarget = Self.frontTarget()
+        grab.start(pid: holdTarget.pid, windowId: holdTarget.windowId)   // 말하는 동안 화면을 미리 찍는다
         AideLog.write("hotkey: Option 길게 누름 (마이크 권한 \(Permissions.microphone), 음성 인식 권한 \(Permissions.speech))")
         holdToken += 1
         if !session.textMode { finishTypingFocus() }
@@ -321,13 +338,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func holdEnded() {
         guard session.phase == .listening else { return }   // 권한 오류 등으로 안 듣고 있었으면 그대로 둔다
-        let target = Self.frontTarget()
+        let target = holdTarget
         let token = holdToken
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.releaseTail) { [weak self] in
             guard let self, token == self.holdToken, self.session.phase == .listening else { return }
             self.speech.finish { [weak self] text in
-                self?.session.finalTranscript(text, frontApp: target.app, windowTitle: target.title,
-                                              pid: target.pid, windowId: target.windowId)
+                guard let self else { return }
+                self.grab.take { shot in
+                    self.session.finalTranscript(text, frontApp: target.app, windowTitle: target.title,
+                                                 pid: target.pid, windowId: target.windowId, screenshot: shot)
+                    // 보냈으면 바로 짧게 대답 (미리 만들어 둔 음성)
+                    if self.session.isBusy, AideSettings.speakAnswers {
+                        self.speaker.acknowledge(Ack.phrase(self.ackCount)); self.ackCount += 1
+                    }
+                }
             }
         }
     }

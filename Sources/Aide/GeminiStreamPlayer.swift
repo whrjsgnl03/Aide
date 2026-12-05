@@ -64,6 +64,28 @@ final class GeminiStreamPlayer {
     /// 받는 중이거나 재생 중인 문장이 남아 있음
     var isActive: Bool { !items.isEmpty || pending > 0 || waitingFallback }
 
+    /// 이미 받아 둔 소리(짧은 대답 캐시)를 차례에 넣는다
+    func enqueueReady(pcm: Data, text: String) {
+        let item = Item(text: text)
+        item.chunks = [pcm]
+        item.finished = true
+        items.append(item)
+        pump(gen)
+    }
+
+    /// 한 문장의 소리를 통째로 받는다 (짧은 대답 미리 만들기용)
+    func fetchAll(_ text: String, voice: String, key: String) async -> Data? {
+        do {
+            let (bytes, resp) = try await session.bytes(for: GeminiTTS.request(text: text, voice: voice, key: key))
+            guard (resp as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+            var pcm = Data(), carry = Data()
+            for try await line in bytes.lines {
+                if let a = GeminiTTS.audio(fromSSELine: line) { pcm += GeminiTTS.takeWholeSamples(a, carry: &carry) }
+            }
+            return pcm.isEmpty ? nil : pcm
+        } catch { return nil }
+    }
+
     func fallbackFinished() {
         waitingFallback = false
         pump(gen)

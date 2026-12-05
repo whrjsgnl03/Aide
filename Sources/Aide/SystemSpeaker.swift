@@ -114,6 +114,65 @@ final class SystemSpeaker: NSObject, Speaker, AVAudioPlayerDelegate, AVSpeechSyn
         synth.speak(utterance(text))   // 맥 목소리는 알아서 차례로 읽는다
     }
 
+    // MARK: 바로 짧게 대답 (미리 만들어 둔 음성)
+
+    /// 목소리별 짧은 대답 소리 (choice id + 문장 → 소리)
+    private var ackCache: [String: Data] = [:]
+
+    private func ackKey(_ phrase: String) -> String? {
+        guard let c = Self.savedChoice else { return nil }
+        if case .gemini = c { return c.id + "|" + GeminiTTS.model + "|" + phrase }
+        return c.id + "|" + phrase
+    }
+
+    /// 지금 목소리로 짧은 대답들을 미리 만들어 둔다 (앱 시작·목소리 바꿀 때)
+    func warmAcks() {
+        guard let choice = Self.savedChoice else { return }
+        for phrase in Ack.phrases {
+            guard let key = ackKey(phrase), ackCache[key] == nil else { continue }
+            switch choice {
+            case .apple: return   // 맥 목소리는 바로 읽으니 필요 없다
+            case .gemini(let voice):
+                guard let k = Keychain.read(.gemini) else { return }
+                Task { [weak self] in
+                    guard let self, let pcm = await self.gemini.fetchAll(phrase, voice: voice, key: k) else { return }
+                    await MainActor.run { self.ackCache[key] = pcm }
+                }
+            case .openAI(let voice):
+                guard let env = Self.openAIConfig else { return }
+                Self.session.dataTask(with: OpenAITTS.request(text: phrase, voice: voice, env: env)) { [weak self] data, resp, _ in
+                    guard (resp as? HTTPURLResponse)?.statusCode == 200, let data else { return }
+                    DispatchQueue.main.async { self?.ackCache[key] = data }
+                }.resume()
+            case .local(let voice):
+                guard LocalTTS.isInstalled else { return }
+                local.synthesize(phrase, voice: voice) { [weak self] url in
+                    guard let url, let data = try? Data(contentsOf: url) else { return }
+                    try? FileManager.default.removeItem(at: url)
+                    self?.ackCache[key] = data
+                }
+            }
+        }
+    }
+
+    /// 짧은 대답을 바로 들려준다 (준비 안 됐으면 건너뜀). 이어지는 답은 그 뒤에 읽힌다.
+    func acknowledge(_ phrase: String) {
+        guard let choice = Self.savedChoice else { synth.speak(utterance(phrase)); return }
+        if case .apple = choice { synth.speak(utterance(phrase)); return }
+        guard let key = ackKey(phrase), let data = ackCache[key] else {
+            AideLog.write("ack: '\(phrase)' 아직 준비 안 됨 → 건너뜀"); warmAcks(); return
+        }
+        AideLog.write("ack: '\(phrase)' 바로 재생")
+        if case .gemini = choice {
+            gemini.enqueueReady(pcm: data, text: phrase)
+        } else {
+            let item = Item(text: phrase)
+            item.data = data
+            queue.append(item)
+            playNext()
+        }
+    }
+
     func stop() {
         token += 1
         queue.forEach { $0.task?.cancel() }
