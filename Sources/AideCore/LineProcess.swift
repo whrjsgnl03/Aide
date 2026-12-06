@@ -77,5 +77,5 @@ public final class LineProcess {
 
 public enum LineProcessError: LocalizedError {
     case notRunning
-    public var errorDescription: String? { "AI 프로그램이 실행 중이 아니에요." }
+    public var errorDescription: String? { L("AI 프로그램이 실행 중이 아니에요.", "The AI program isn't running.") }
 }

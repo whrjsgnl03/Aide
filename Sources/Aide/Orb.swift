@@ -410,8 +410,8 @@ struct VoiceView: View {
                 OrbView(provider: provider(), state: state, model: orb).contentShape(Circle())
             }
             .buttonStyle(.plain)
-            .help("눌러서 대화 창 열기")
-            .accessibilityLabel("\(provider().title) 대화 창 열기")
+            .help(L("눌러서 대화 창 열기", "Click to open the chat window"))
+            .accessibilityLabel(L("\(provider().title) 대화 창 열기", "Open \(provider().title) chat window"))
             if let caption {
                 Text(caption)
                     .font(.system(size: 12)).foregroundStyle(isError ? .red : .secondary)
@@ -440,7 +440,7 @@ struct VoiceView: View {
     private var caption: String? {
         if session.isNotice, session.phase == .answered { return session.answerText }
         switch session.phase {
-        case .listening: return session.userText.isEmpty ? "듣는 중…" : session.userText
+        case .listening: return session.userText.isEmpty ? L("듣는 중…", "Listening…") : session.userText
         case .error(let m): return m
         default: return nil
         }

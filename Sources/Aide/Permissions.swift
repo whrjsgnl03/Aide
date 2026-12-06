@@ -1,5 +1,7 @@
 import AVFoundation
+import AideCore
 import ApplicationServices
+import AideCore
 import Speech
 
 enum Permissions {
@@ -17,9 +19,9 @@ enum Permissions {
     /// 빠진 권한을 한 줄로
     static var missingNotice: String? {
         var missing: [String] = []
-        if !accessibility { missing.append("손쉬운 사용") }
-        if !microphone { missing.append("마이크") }
-        if !speech { missing.append("음성 인식") }
-        return missing.isEmpty ? nil : "권한이 필요해요: " + missing.joined(separator: ", ") + " (시스템 설정 › 개인정보 보호)"
+        if !accessibility { missing.append(L("손쉬운 사용", "Accessibility")) }
+        if !microphone { missing.append(L("마이크", "Microphone")) }
+        if !speech { missing.append(L("음성 인식", "Speech Recognition")) }
+        return missing.isEmpty ? nil : L("권한이 필요해요: ", "Permissions needed: ") + missing.joined(separator: ", ") + L(" (시스템 설정 › 개인정보 보호)", " (System Settings › Privacy & Security)")
     }
 }

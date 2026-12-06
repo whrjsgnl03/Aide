@@ -44,7 +44,7 @@ public struct AgyStreamParser {
             lastTextStep = nil
             let r = obj["result"] as? [String: Any] ?? [:]
             if r["status"] as? String == "ERROR" {
-                return [.error(r["error"] as? String ?? "AGY 오류")]
+                return [.error(r["error"] as? String ?? L("AGY 오류", "AGY error"))]
             }
             return [.turnFinished]
         default:

@@ -53,7 +53,7 @@ public enum VoiceChoice: Equatable {
 /// OpenAI gpt-4o-mini-tts (MonoRouter 경유, API 과금)
 public enum OpenAITTS {
     public static let voices = ["coral", "nova", "sage", "shimmer", "alloy", "ash", "onyx"]
-    static let instructions = "자연스럽고 차분한 한국어로, 친절하게 설명하듯 말해."
+    static var instructions: String { L("자연스럽고 차분한 한국어로, 친절하게 설명하듯 말해.", "Speak in natural, calm English, kindly, like explaining to a friend.") }
 
     public static func request(text: String, voice: String, env: MonoRouterEnv) -> URLRequest {
         var r = URLRequest(url: URL(string: env.base + "/v1/audio/speech")!)

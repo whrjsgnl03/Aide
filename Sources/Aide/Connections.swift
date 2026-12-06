@@ -42,9 +42,9 @@ final class Connections {
         b.onEvent = { e in
             switch e {
             case .textDelta(let t): text += t
-            case .turnFinished: finish(text.isEmpty ? .failed("빈 답") : .ok(seconds: Date().timeIntervalSince(started)))
+            case .turnFinished: finish(text.isEmpty ? .failed(L("빈 답", "Empty answer")) : .ok(seconds: Date().timeIntervalSince(started)))
             case .error(let m): finish(.failed(m))
-            case .exited: finish(.failed("프로그램이 꺼졌어요 (로그인 확인)"))
+            case .exited: finish(.failed(L("프로그램이 꺼졌어요 (로그인 확인)", "The program quit (check login)")))
             default: break
             }
         }
@@ -56,14 +56,14 @@ final class Connections {
             return
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + ConnectionTest.timeout) {
-            finish(.failed("\(Int(ConnectionTest.timeout))초 안에 답이 없어요"))
+            finish(.failed(L("\(Int(ConnectionTest.timeout))초 안에 답이 없어요", "No answer within \(Int(ConnectionTest.timeout))s")))
         }
     }
 
     /// cua-driver 공식 설치 스크립트를 터미널 창에서 실행 (진행 상황이 보이게)
     static func installCuaDriver() {
         let file = FileManager.default.temporaryDirectory.appendingPathComponent("install-cua-driver.command")
-        let script = "#!/bin/bash\necho 'cua-driver 설치 (Aide에 필요)'\n\(CuaDriverSetup.installCommand)\necho\necho '끝나면 이 창을 닫고 Aide 메뉴 › AI 연결을 다시 열어 주세요.'\n"
+        let script = "#!/bin/bash\necho '\(L("cua-driver 설치 (Aide에 필요)", "Installing cua-driver (needed by Aide)"))'\n\(CuaDriverSetup.installCommand)\necho\necho '\(L("끝나면 이 창을 닫고 Aide 메뉴 › AI 연결을 다시 열어 주세요.", "When done, close this window and reopen Aide menu › AI Connection."))'\n"
         try? script.write(to: file, atomically: true, encoding: .utf8)
         try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: file.path)
         NSWorkspace.shared.open(file)

@@ -4,7 +4,7 @@ import Speech
 
 enum SpeechError: LocalizedError {
     case noMicrophone
-    var errorDescription: String? { "마이크를 찾을 수 없어요." }
+    var errorDescription: String? { L("마이크를 찾을 수 없어요.", "Can't find a microphone.") }
 }
 
 /// 누르는 동안 한국어 받아쓰기 (가능하면 기기 내 인식).
@@ -15,7 +15,15 @@ final class SpeechInput {
     /// 마이크 소리 크기 0…1 (로고 애니메이션용, 오디오 스레드에서 호출)
     var onLevel: ((CGFloat) -> Void)?
 
-    private let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "ko-KR"))
+    /// 앱 언어에 맞는 인식기 (언어를 바꾸면 다음 듣기부터 새 인식기)
+    private var recognizerCache: (locale: String, recognizer: SFSpeechRecognizer?)?
+    private var recognizer: SFSpeechRecognizer? {
+        let id = AppLanguage.current.speechLocale
+        if let c = recognizerCache, c.locale == id { return c.recognizer }
+        let r = SFSpeechRecognizer(locale: Locale(identifier: id))
+        recognizerCache = (id, r)
+        return r
+    }
     private var engine: AVAudioEngine?
     private var request: SFSpeechAudioBufferRecognitionRequest?
     private var task: SFSpeechRecognitionTask?

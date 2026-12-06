@@ -19,6 +19,10 @@ public struct ConversationStore: Codable, Equatable {
         public var messages: [Message] = []
         public var createdAt: Date
         public var updatedAt: Date
+
+        /// 첫 질문이 오기 전 제목 (두 언어 다 알아본다)
+        public static var untitled: String { L("새 대화", "New conversation") }
+        static let untitledTitles: Set<String> = ["새 대화", "New conversation"]
     }
 
     public private(set) var rooms: [Room] = []
@@ -36,7 +40,7 @@ public struct ConversationStore: Codable, Equatable {
     @discardableResult
     public mutating func newRoom(provider: Provider, now: Date = Date()) -> UUID {
         dropCurrentIfEmpty()
-        let r = Room(provider: provider, title: "새 대화", createdAt: now, updatedAt: now)
+        let r = Room(provider: provider, title: Room.untitled, createdAt: now, updatedAt: now)
         rooms.append(r)
         currentId = r.id
         return r.id
@@ -57,7 +61,7 @@ public struct ConversationStore: Codable, Equatable {
         guard let i = currentIndex else { return }
         rooms[i].messages.append(Message(role: role, text: text, date: now))
         rooms[i].updatedAt = now
-        if role == .user, rooms[i].title == "새 대화" {
+        if role == .user, Room.untitledTitles.contains(rooms[i].title) {
             let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
             rooms[i].title = t.count > Self.titleLength ? String(t.prefix(Self.titleLength)) + "…" : t
         }

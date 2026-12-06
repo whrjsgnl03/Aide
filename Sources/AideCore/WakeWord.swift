@@ -14,7 +14,7 @@ public struct WakeWordMatch: Equatable, Sendable {
 public enum WakeWordMatcher {
     /// Apple SFSpeechRecognizer 에 넘길 힌트 문구
     public static let contextualStrings: [String] = [
-        "하이 에이드", "하이에이드", "하이 에이드야", "에이드", "Aide", "Hi Aide",
+        "하이 에이드", "하이에이드", "하이 에이드야", "에이드", "Aide", "Hi Aide", "Hey Aide",
     ]
 
     /// 한국어 호출어 변형 (공백·구두점 제거 기준)
@@ -38,6 +38,7 @@ public enum WakeWordMatcher {
     /// 영어 인식 변형 (소문자, 공백·구두점 제거 기준)
     private static let englishPatterns: [String] = [
         "highaide", "highaid", "heyaide", "heyaid", "hiaide", "hiaid",
+        "heyade", "hiade", "heyayed", "hiayed", "heyaed", "hayaide", "heyaida", "hiaida",
     ]
 
     private static let separators: Set<Character> = Set(" \t\n\r,.!?:;~·…-—()[]\"'。，！？")

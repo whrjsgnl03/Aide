@@ -35,7 +35,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     func refresh() {
         let failing: Bool = { if case .error = session.phase { return true }; return false }()
         if failing {
-            item.button?.image = NSImage(systemSymbolName: "exclamationmark.triangle", accessibilityDescription: "Aide 오류")
+            item.button?.image = NSImage(systemSymbolName: "exclamationmark.triangle", accessibilityDescription: L("Aide 오류", "Aide error"))
         } else if let icon = Self.menuIcon {
             item.button?.image = icon
         } else {
@@ -50,7 +50,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         menu.addItem(header("AI"))
         for p in Provider.allCases {
             let found = Connections.path(p) != nil
-            let i = add(menu, p.title + (found ? statusSuffix(p) : "  (설치 안 됨)"), #selector(pickProvider(_:)))
+            let i = add(menu, p.title + (found ? statusSuffix(p) : L("  (설치 안 됨)", "  (not installed)")), #selector(pickProvider(_:)))
             i.representedObject = p.rawValue
             i.state = p == current ? .on : .off
             i.isEnabled = found
@@ -58,40 +58,40 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         menu.addItem(.separator())
         let currentModel = AideSettings.model(for: current)
         if !current.models.isEmpty {
-            menu.addItem(header("모델"))
+            menu.addItem(header(L("모델", "Model")))
             for m in current.models {
                 let i = add(menu, Provider.modelLabel(m), #selector(pickModel(_:)))
                 i.representedObject = m
                 i.state = currentModel == m ? .on : .off
             }
         }
-        menu.addItem(header("생각 수준 (effort)"))
+        menu.addItem(header(L("생각 수준 (effort)", "Thinking level (effort)")))
         let currentEffort = AideSettings.effort(for: current)
         for e in current.efforts(for: currentModel) {
-            let label = e == "low" ? "low (빠름)" : e
+            let label = e == "low" ? L("low (빠름)", "low (fast)") : e
             let i = add(menu, label, #selector(pickEffort(_:)))
             i.representedObject = e
             i.state = currentEffort == e ? .on : .off
         }
-        menu.addItem(header("도구"))
-        let full = add(menu, "전부 쓰기 (스킬·브라우저·웹 검색·셸·화면)", #selector(pickToolMode(_:)))
+        menu.addItem(header(L("도구", "Tools")))
+        let full = add(menu, L("전부 쓰기 (스킬·브라우저·웹 검색·셸·화면)", "Everything (skills, browser, web search, shell, screen)"), #selector(pickToolMode(_:)))
         full.representedObject = true
         full.state = AideSettings.fullTools ? .on : .off
-        let fast = add(menu, "빠르게 (화면 조작만)", #selector(pickToolMode(_:)))
+        let fast = add(menu, L("빠르게 (화면 조작만)", "Fast (screen control only)"), #selector(pickToolMode(_:)))
         fast.representedObject = false
         fast.state = AideSettings.fullTools ? .off : .on
         menu.addItem(.separator())
-        let wake = add(menu, "\"하이 에이드\" 자동 호출", #selector(toggleWakeWord))
+        let wake = add(menu, L("\"하이 에이드\" 자동 호출", "\"Hey Aide\" wake word"), #selector(toggleWakeWord))
         wake.state = AideSettings.wakeWordEnabled ? .on : .off
-        let speak = add(menu, "답 읽어 주기", #selector(toggleSpeak))
+        let speak = add(menu, L("답 읽어 주기", "Read answers aloud"), #selector(toggleSpeak))
         speak.state = AideSettings.speakAnswers ? .on : .off
-        let voiceItem = NSMenuItem(title: "목소리", action: nil, keyEquivalent: "")
+        let voiceItem = NSMenuItem(title: L("목소리", "Voice"), action: nil, keyEquivalent: "")
         let voices = NSMenu()
         voices.autoenablesItems = false   // 키 없을 때 OpenAI 항목을 끄기 위해
         let installed = SystemSpeaker.installed
         let saved = SystemSpeaker.savedChoice
         let usingRemote: Bool = { if case .apple? = saved { return false }; return saved != nil }()
-        voices.addItem(header("맥 목소리 (무료·즉시)"))
+        voices.addItem(header(L("맥 목소리 (무료·즉시)", "Mac voices (free, instant)")))
         let currentApple = SystemSpeaker.appleVoice?.identifier
         for v in VoicePicker.choices(installed) {
             let i = add(voices, v.label, #selector(pickVoice(_:)))
@@ -101,7 +101,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         voices.addItem(.separator())
         let hasKey = SystemSpeaker.openAIConfig != nil
         let viaOwnKey = Keychain.read(.openAI) != nil
-        voices.addItem(header("OpenAI 음성 · \(viaOwnKey ? "내 키" : "MonoRouter") (API 요금·약 2~3초)"))
+        voices.addItem(header(L("OpenAI 음성 · \(viaOwnKey ? "내 키" : "MonoRouter") (API 요금·약 2~3초)", "OpenAI voices · \(viaOwnKey ? "my key" : "MonoRouter") (API cost, ~2–3s)")))
         for name in OpenAITTS.voices {
             let choice = VoiceChoice.openAI(voice: name)
             let i = add(voices, "OpenAI · \(name)", #selector(pickVoice(_:)))
@@ -109,10 +109,10 @@ final class MenuBarController: NSObject, NSMenuDelegate {
             i.state = saved == choice ? .on : .off
             i.isEnabled = hasKey
         }
-        if !hasKey { voices.addItem(header("OpenAI 키가 없어요 — 아래 음성 API 키에서 넣어 주세요")) }
+        if !hasKey { voices.addItem(header(L("OpenAI 키가 없어요 — 아래 음성 API 키에서 넣어 주세요", "No OpenAI key — add one under Voice API Keys below"))) }
         voices.addItem(.separator())
         let hasGemini = Keychain.geminiKey != nil
-        voices.addItem(header("Gemini 음성 · 내 키 (API 요금·약 0.6초)"))
+        voices.addItem(header(L("Gemini 음성 · 내 키 (API 요금·약 0.6초)", "Gemini voices · my key (API cost, ~0.6s)")))
         for name in GeminiTTS.voices {
             let choice = VoiceChoice.gemini(voice: name)
             let i = add(voices, "Gemini · \(name)", #selector(pickVoice(_:)))
@@ -120,8 +120,8 @@ final class MenuBarController: NSObject, NSMenuDelegate {
             i.state = saved == choice ? .on : .off
             i.isEnabled = hasGemini
         }
-        if !hasGemini { voices.addItem(header("Gemini 키가 없어요 — 아래 음성 API 키에서 넣어 주세요")) }
-        let gm = NSMenuItem(title: "Gemini 음성 모델", action: nil, keyEquivalent: "")
+        if !hasGemini { voices.addItem(header(L("Gemini 키가 없어요 — 아래 음성 API 키에서 넣어 주세요", "No Gemini key — add one under Voice API Keys below"))) }
+        let gm = NSMenuItem(title: L("Gemini 음성 모델", "Gemini voice model"), action: nil, keyEquivalent: "")
         let gmMenu = NSMenu()
         for m in GeminiTTS.models {
             let i = add(gmMenu, Provider.modelLabel(m), #selector(pickGeminiTTSModel(_:)))
@@ -132,58 +132,70 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         gm.isEnabled = hasGemini
         voices.addItem(gm)
         voices.addItem(.separator())
-        voices.addItem(header("로컬 음성 · Supertonic 3 (앱에 내장·무료·오프라인)"))
+        voices.addItem(header(L("로컬 음성 · Supertonic 3 (앱에 내장·무료·오프라인)", "Local voices · Supertonic 3 (built in, free, offline)")))
         if LocalTTS.isInstalled {
             for name in LocalTTS.voices {
                 let choice = VoiceChoice.local(voice: name)
-                let label = "로컬 · " + (name.hasPrefix("F") ? "여성 " : "남성 ") + name.dropFirst()
+                let label = L("로컬 · ", "Local · ") + (name.hasPrefix("F") ? L("여성 ", "Female ") : L("남성 ", "Male ")) + name.dropFirst()
                 let i = add(voices, label, #selector(pickVoice(_:)))
                 i.representedObject = choice.id
                 i.state = saved == choice ? .on : .off
             }
         } else {
-            voices.addItem(header("이 빌드에는 로컬 음성이 없어요 (scripts/fetch-supertonic.sh)"))
+            voices.addItem(header(L("이 빌드에는 로컬 음성이 없어요 (scripts/fetch-supertonic.sh)", "This build has no local voices (scripts/fetch-supertonic.sh)")))
         }
         voices.addItem(.separator())
-        let keys = NSMenuItem(title: "음성 API 키", action: nil, keyEquivalent: "")
+        let keys = NSMenuItem(title: L("음성 API 키", "Voice API Keys"), action: nil, keyEquivalent: "")
         let keysMenu = NSMenu()
         for kind in VoiceKeys.Kind.allCases {
             let has = Keychain.read(kind) != nil
-            let i = add(keysMenu, "\(kind.title) 키 \(has ? "바꾸기… ✓ 저장됨" : "넣기…")", #selector(enterKey(_:)))
+            let i = add(keysMenu, L("\(kind.title) 키 \(has ? "바꾸기… ✓ 저장됨" : "넣기…")", "\(kind.title) key \(has ? "change… ✓ saved" : "add…")"), #selector(enterKey(_:)))
             i.representedObject = kind.rawValue
         }
         keys.submenu = keysMenu
         voices.addItem(keys)
-        add(voices, (VoicePicker.needsDownload(installed) ? "⚠︎ " : "") + "더 좋은 목소리 받기…", #selector(downloadVoices))
+        add(voices, (VoicePicker.needsDownload(installed) ? "⚠︎ " : "") + L("더 좋은 목소리 받기…", "Get better voices…"), #selector(downloadVoices))
         voiceItem.submenu = voices
         menu.addItem(voiceItem)
-        add(menu, "새 대화", #selector(newConversation))
+        let langItem = NSMenuItem(title: "언어 · Language: " + AppLanguage.current.title, action: nil, keyEquivalent: "")
+        let langs = NSMenu()
+        let sys = add(langs, L("맥 설정 따르기", "Same as Mac") + " (\(AppLanguage.system().title))", #selector(pickLanguage(_:)))
+        sys.representedObject = ""
+        sys.state = AppLanguage.chosen == nil ? .on : .off
+        for l in AppLanguage.allCases {
+            let i = add(langs, l.title, #selector(pickLanguage(_:)))
+            i.representedObject = l.rawValue
+            i.state = AppLanguage.chosen == l ? .on : .off
+        }
+        langItem.submenu = langs
+        menu.addItem(langItem)
+        add(menu, L("새 대화", "New Conversation"), #selector(newConversation))
 
         menu.addItem(.separator())
-        let conn = NSMenuItem(title: "AI 연결" + (Connections.cuaDriverPath == nil ? "  ⚠︎ cua-driver 필요" : ""), action: nil, keyEquivalent: "")
+        let conn = NSMenuItem(title: L("AI 연결", "AI Connection") + (Connections.cuaDriverPath == nil ? L("  ⚠︎ cua-driver 필요", "  ⚠︎ cua-driver needed") : ""), action: nil, keyEquivalent: "")
         conn.submenu = connectionMenu()
         menu.addItem(conn)
         let chromeOn = ChromeHub.shared.extensionConnected
-        let chrome = NSMenuItem(title: "Chrome 확장" + (chromeOn ? "  ✓ 연결됨" : ChromeExtensionInstaller.isInstalled ? "  · 연결 안 됨" : "  · 설치 안 됨"),
+        let chrome = NSMenuItem(title: L("Chrome 확장", "Chrome Extension") + (chromeOn ? L("  ✓ 연결됨", "  ✓ connected") : ChromeExtensionInstaller.isInstalled ? L("  · 연결 안 됨", "  · not connected") : L("  · 설치 안 됨", "  · not installed")),
                                 action: nil, keyEquivalent: "")
         let cm = NSMenu()
-        let note = NSMenuItem(title: chromeOn ? "AI 가 Chrome 페이지를 마우스 없이 바로 읽고 눌러요"
-                                              : "설치하면 AI 가 Chrome 페이지를 훨씬 빨리 다뤄요", action: nil, keyEquivalent: "")
+        let note = NSMenuItem(title: chromeOn ? L("AI 가 Chrome 페이지를 마우스 없이 바로 읽고 눌러요", "The AI reads and clicks Chrome pages directly, without the mouse")
+                                              : L("설치하면 AI 가 Chrome 페이지를 훨씬 빨리 다뤄요", "Install it so the AI handles Chrome pages much faster"), action: nil, keyEquivalent: "")
         note.isEnabled = false
         cm.addItem(note)
-        add(cm, ChromeExtensionInstaller.isInstalled ? "다시 설치하기…" : "설치하기…", #selector(installChrome))
-        add(cm, "확장 폴더 보기", #selector(showChromeFolder))
+        add(cm, ChromeExtensionInstaller.isInstalled ? L("다시 설치하기…", "Reinstall…") : L("설치하기…", "Install…"), #selector(installChrome))
+        add(cm, L("확장 폴더 보기", "Show Extension Folder"), #selector(showChromeFolder))
         chrome.submenu = cm
         menu.addItem(chrome)
-        menu.addItem(header("권한"))
-        permission(menu, "손쉬운 사용", Permissions.accessibility, "Privacy_Accessibility")
-        permission(menu, "마이크", Permissions.microphone, "Privacy_Microphone")
-        permission(menu, "음성 인식", Permissions.speech, "Privacy_SpeechRecognition")
-        let cua = add(menu, "cua-driver 권한 확인…", #selector(cuaPermissions))
+        menu.addItem(header(L("권한", "Permissions")))
+        permission(menu, L("손쉬운 사용", "Accessibility"), Permissions.accessibility, "Privacy_Accessibility")
+        permission(menu, L("마이크", "Microphone"), Permissions.microphone, "Privacy_Microphone")
+        permission(menu, L("음성 인식", "Speech Recognition"), Permissions.speech, "Privacy_SpeechRecognition")
+        let cua = add(menu, L("cua-driver 권한 확인…", "Check cua-driver permissions…"), #selector(cuaPermissions))
         cua.toolTip = "cua-driver permissions grant"
 
         menu.addItem(.separator())
-        add(menu, "Aide 종료", #selector(quit))
+        add(menu, L("Aide 종료", "Quit Aide"), #selector(quit))
     }
 
     // MARK: AI 연결
@@ -200,38 +212,38 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     private func connectionMenu() -> NSMenu {
         let m = NSMenu()
         m.autoenablesItems = false
-        m.addItem(header("cua-driver (필수: 화면 보기·조작)"))
+        m.addItem(header(L("cua-driver (필수: 화면 보기·조작)", "cua-driver (required: see & control the screen)")))
         if let cua = Connections.cuaDriverPath {
-            m.addItem(header("✓ 설치됨  " + cua))
+            m.addItem(header(L("✓ 설치됨  ", "✓ installed  ") + cua))
         } else {
-            add(m, "✗ 설치 안 됨 — 설치하기…", #selector(installCua))
+            add(m, L("✗ 설치 안 됨 — 설치하기…", "✗ not installed — Install…"), #selector(installCua))
         }
         for p in Provider.allCases {
             m.addItem(.separator())
             m.addItem(header(p.title))
             let path = Connections.path(p)
             let custom = AideSettings.customPath(for: p) != nil
-            m.addItem(header(path.map { (custom ? "경로(직접 지정): " : "경로(자동): ") + $0 } ?? "✗ \(p.executable) 를 찾을 수 없어요"))
+            m.addItem(header(path.map { (custom ? L("경로(직접 지정): ", "Path (custom): ") : L("경로(자동): ", "Path (auto): ")) + $0 } ?? L("✗ \(p.executable) 를 찾을 수 없어요", "✗ can't find \(p.executable)")))
             let s: String
             switch connections.status[p] ?? .unknown {
-            case .unknown: s = "상태: 확인 안 함"
-            case .testing: s = "상태: 확인 중…"
-            case .ok(let sec): s = String(format: "상태: ✓ 연결됨 (%.1f초)", sec)
-            case .failed(let msg): s = "상태: ✗ " + String(msg.prefix(60))
+            case .unknown: s = L("상태: 확인 안 함", "Status: not checked")
+            case .testing: s = L("상태: 확인 중…", "Status: checking…")
+            case .ok(let sec): s = String(format: L("상태: ✓ 연결됨 (%.1f초)", "Status: ✓ connected (%.1fs)"), sec)
+            case .failed(let msg): s = L("상태: ✗ ", "Status: ✗ ") + String(msg.prefix(60))
             }
             m.addItem(header(s))
-            let t = add(m, "연결 테스트", #selector(testConnection(_:)))
+            let t = add(m, L("연결 테스트", "Test Connection"), #selector(testConnection(_:)))
             t.representedObject = p.rawValue
             t.isEnabled = path != nil && connections.status[p] != .testing
-            let pick = add(m, "경로 직접 지정…", #selector(pickPath(_:)))
+            let pick = add(m, L("경로 직접 지정…", "Choose Path…"), #selector(pickPath(_:)))
             pick.representedObject = p.rawValue
             if custom {
-                let auto = add(m, "자동으로 찾기로 되돌리기", #selector(resetPath(_:)))
+                let auto = add(m, L("자동으로 찾기로 되돌리기", "Reset to Automatic"), #selector(resetPath(_:)))
                 auto.representedObject = p.rawValue
             }
         }
         m.addItem(.separator())
-        add(m, "모두 연결 테스트", #selector(testAll))
+        add(m, L("모두 연결 테스트", "Test All Connections"), #selector(testAll))
         return m
     }
 
@@ -243,17 +255,17 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     @objc private func installCua() { Connections.installCuaDriver() }
     @objc private func testConnection(_ s: NSMenuItem) {
         guard let raw = s.representedObject as? String, let p = Provider(rawValue: raw) else { return }
-        notify("\(p.title) 연결을 확인하는 중…")
+        notify(L("\(p.title) 연결을 확인하는 중…", "Checking the \(p.title) connection…"))
         connections.test(p)
     }
     @objc private func testAll() {
         for p in Provider.allCases where Connections.path(p) != nil { connections.test(p) }
-        notify("세 AI 연결을 확인하는 중…")
+        notify(L("세 AI 연결을 확인하는 중…", "Checking all three AI connections…"))
     }
     @objc private func pickPath(_ s: NSMenuItem) {
         guard let raw = s.representedObject as? String, let p = Provider(rawValue: raw) else { return }
         let panel = NSOpenPanel()
-        panel.title = "\(p.title) 실행 파일 고르기 (\(p.executable))"
+        panel.title = L("\(p.title) 실행 파일 고르기 (\(p.executable))", "Choose the \(p.title) executable (\(p.executable))")
         panel.canChooseDirectories = false
         panel.showsHiddenFiles = true
         panel.directoryURL = URL(fileURLWithPath: FileManager.default.homeDirectoryForCurrentUser.path + "/.local/bin")
@@ -297,24 +309,35 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     @objc private func enterKey(_ s: NSMenuItem) {
         guard let raw = s.representedObject as? String, let kind = VoiceKeys.Kind(rawValue: raw) else { return }
         let r = KeyEntry.ask(kind)
-        if r.deleted { notify("\(kind.title) 키를 지웠어요.") }
+        if r.deleted { notify(L("\(kind.title) 키를 지웠어요.", "Deleted the \(kind.title) key.")) }
         guard r.saved, let key = Keychain.read(kind) else { return }
-        notify("\(kind.title) 키를 저장했어요. 확인하는 중…")
+        notify(L("\(kind.title) 키를 저장했어요. 확인하는 중…", "Saved the \(kind.title) key. Checking…"))
         Keychain.check(kind, key: key) { [weak self] _, message in self?.notify(message) }
     }
     @objc private func pickGeminiTTSModel(_ s: NSMenuItem) {
         UserDefaults.standard.set(s.representedObject as? String, forKey: "geminiTTSModel")
-        preview.stop(); preview.speak("이 모델로 읽어 드릴게요.")
+        preview.stop(); preview.speak(L("이 모델로 읽어 드릴게요.", "I'll read with this model."))
     }
     @objc private func toggleWakeWord() {
         AideSettings.wakeWordEnabled.toggle()
         onWakeWordToggled?(AideSettings.wakeWordEnabled)
     }
+    /// 언어 바꾸기: 메뉴·화면 글자는 바로, AI 지시문은 연결을 새로 띄워서, 음성 인식은 다음 듣기부터
+    @objc private func pickLanguage(_ s: NSMenuItem) {
+        let before = AppLanguage.current
+        AppLanguage.chosen = (s.representedObject as? String).flatMap(AppLanguage.init(rawValue:))
+        guard AppLanguage.current != before else { return }
+        let p = AideSettings.provider
+        session.replaceBackendFactory { BackendFactory.make(p) }   // 대화는 이어진다
+        notifyVoiceChanged?()   // 짧은 대답 소리를 새 언어로 다시 만든다
+        refresh()
+        notify(L("한국어로 바꿨어요.", "Switched to English."))
+    }
     @objc private func toggleSpeak() { AideSettings.speakAnswers.toggle() }
     @objc private func pickVoice(_ s: NSMenuItem) {
         UserDefaults.standard.set(s.representedObject as? String, forKey: "voice")
         notifyVoiceChanged?()
-        preview.stop(); preview.speak("이 목소리로 읽어 드릴게요.")
+        preview.stop(); preview.speak(L("이 목소리로 읽어 드릴게요.", "I'll read with this voice."))
     }
     /// 시스템 설정 › 손쉬운 사용 › 읽기 및 말하기 (여기서 한국어 프리미엄 목소리를 받을 수 있다)
     @objc private func downloadVoices() {

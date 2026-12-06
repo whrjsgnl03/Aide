@@ -19,6 +19,7 @@ final class SupertonicService {
     func synthesize(_ text: String, voice: String, completion: @escaping (URL?) -> Void) {
         guard LocalTTS.isInstalled else { completion(nil); return }
         let gen = generation
+        let lang = AppLanguage.current.ttsLang
         let out = tmpDir.appendingPathComponent(UUID().uuidString + ".wav")
         queue.async { [weak self] in
             guard let self else { return }
@@ -26,7 +27,7 @@ final class SupertonicService {
             if self.isCurrent(gen), let e = self.loadedEngine() {
                 let t = Date()
                 do {
-                    let wav = try e.synthesize(text, voice: voice)
+                    let wav = try e.synthesize(text, voice: voice, lang: lang)
                     try WAV.write(wav, sampleRate: e.sampleRate, to: out)
                     url = out
                     AideLog.write(String(format: "로컬 음성 %.0fms · %@", Date().timeIntervalSince(t) * 1000, String(text.prefix(20))))
@@ -48,7 +49,7 @@ final class SupertonicService {
         if case .local(let v)? = SystemSpeaker.savedChoice { voice = v } else { voice = "F1" }
         queue.async { [weak self] in
             guard let e = self?.loadedEngine() else { return }
-            _ = try? e.synthesize("준비됐어요.", voice: voice)
+            _ = try? e.synthesize(L("준비됐어요.", "Ready."), voice: voice, lang: AppLanguage.current.ttsLang)
         }
     }
 
@@ -79,10 +80,11 @@ final class SupertonicService {
 enum SupertonicSelfTest {
     static func run(_ args: [String]) -> Never {
         guard let i = args.firstIndex(of: "--tts-test"), args.count > i + 2 else {
-            print("사용법: Aide --tts-test \"글\" out.wav [F1]"); exit(2)
+            print("사용법: Aide --tts-test \"글\" out.wav [F1] [ko|en]"); exit(2)
         }
         let text = args[i + 1], out = URL(fileURLWithPath: args[i + 2])
         let voice = args.count > i + 3 ? args[i + 3] : "F1"
+        let lang = args.count > i + 4 ? args[i + 4] : AppLanguage.current.ttsLang
         guard LocalTTS.isInstalled, let lib = LocalTTS.libraryURL, let dir = LocalTTS.modelDir else {
             print("앱에 로컬 음성이 없어요"); exit(1)
         }
@@ -92,7 +94,7 @@ enum SupertonicSelfTest {
             print(String(format: "엔진 준비 %.2fs", Date().timeIntervalSince(t)))
             for round in 1...3 {
                 t = Date()
-                let wav = try e.synthesize(text, voice: voice)
+                let wav = try e.synthesize(text, voice: voice, lang: lang)
                 let ms = Date().timeIntervalSince(t) * 1000
                 print(String(format: "%d회차 %.0fms → 소리 %.2fs", round, ms, Double(wav.count) / Double(e.sampleRate)))
                 if round == 3 { try WAV.write(wav, sampleRate: e.sampleRate, to: out) }

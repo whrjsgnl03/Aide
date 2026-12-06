@@ -19,7 +19,7 @@ public final class CodexBackend: AgentBackend {
     private var interruptOnTurnId = false
     private var interruptTimer: DispatchWorkItem?
 
-    static let developerInstructions = PromptBuilder.systemPrompt + " 중간 설명 없이 최종 답만 말하라."
+    static var developerInstructions: String { PromptBuilder.systemPrompt + L(" 중간 설명 없이 최종 답만 말하라.", " Give only the final answer, no running commentary.") }
 
     /// 끌 MCP 서버: 전부 쓰기면 cua-driver 와 겹치는 것만, 빠르게면 전부
     static func serversToDisable(configText: String, fullTools: Bool) -> [String] {

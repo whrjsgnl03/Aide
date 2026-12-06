@@ -17,8 +17,10 @@ public final class AgyBackend: AgentBackend {
 
     static func instructions(fullTools: Bool) -> String {
         fullTools
-            ? PromptBuilder.systemPrompt + " 화면 조작은 call_mcp_tool 로 cua-computer-use 도구를 써라. 중간 설명 없이 최종 답만 말하라."
-            : PromptBuilder.systemPrompt + " 스킬 문서나 파일을 읽지 말고, 명령도 실행하지 말고, call_mcp_tool 로 cua-computer-use 도구를 바로 써라. 중간 설명 없이 최종 답만 말하라."
+            ? PromptBuilder.systemPrompt + L(" 화면 조작은 call_mcp_tool 로 cua-computer-use 도구를 써라. 중간 설명 없이 최종 답만 말하라.",
+                                             " For screen control use the cua-computer-use tools via call_mcp_tool. Give only the final answer, no running commentary.")
+            : PromptBuilder.systemPrompt + L(" 스킬 문서나 파일을 읽지 말고, 명령도 실행하지 말고, call_mcp_tool 로 cua-computer-use 도구를 바로 써라. 중간 설명 없이 최종 답만 말하라.",
+                                             " Don't read skill docs or files and don't run commands; use the cua-computer-use tools via call_mcp_tool directly. Give only the final answer, no running commentary.")
     }
     static var instructions: String { instructions(fullTools: AideSettings.fullTools) }
 
@@ -57,7 +59,7 @@ public final class AgyBackend: AgentBackend {
 
     static func withImage(_ text: String, image: URL?) -> String {
         guard let image else { return text }
-        return "[화면 사진 파일: \(image.path) — 화면을 봐야 하면 이 이미지 파일을 먼저 보라]\n" + text
+        return L("[화면 사진 파일: \(image.path) — 화면을 봐야 하면 이 이미지 파일을 먼저 보라]\n", "[Screenshot file: \(image.path) — look at this image first if you need to see the screen]\n") + text
     }
 
     public func send(_ userTurn: String) throws { try send(userTurn, image: nil) }

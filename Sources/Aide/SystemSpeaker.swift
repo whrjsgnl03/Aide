@@ -60,7 +60,7 @@ final class SystemSpeaker: NSObject, Speaker, AVAudioPlayerDelegate, AVSpeechSyn
     static var appleVoice: AVSpeechSynthesisVoice? {
         var saved: String?
         if case .apple(let id)? = savedChoice { saved = id }
-        guard let v = VoicePicker.best(installed, saved: saved) else { return AVSpeechSynthesisVoice(language: "ko-KR") }
+        guard let v = VoicePicker.best(installed, saved: saved) else { return AVSpeechSynthesisVoice(language: AppLanguage.current.speechLocale) }
         return AVSpeechSynthesisVoice(identifier: v.identifier)
     }
 
@@ -116,7 +116,7 @@ final class SystemSpeaker: NSObject, Speaker, AVAudioPlayerDelegate, AVSpeechSyn
         case .local(let voice)?:
             if LocalTTS.isInstalled {
                 // 긴 문장은 쉼표에서 나눠 앞부분부터 바로 읽는다
-                for part in SpokenText.clauses(text, maxLength: 25) { enqueueLocal(part, voice: voice) }
+                for part in SpokenText.clauses(text, maxLength: AppLanguage.current == .ko ? 25 : 60) { enqueueLocal(part, voice: voice) }
                 return
             }
         default:

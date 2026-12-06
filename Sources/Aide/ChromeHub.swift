@@ -212,7 +212,7 @@ enum ChromeExtensionInstaller {
     /// 메뉴 › Chrome 확장 설치: 파일 깔기 → 폴더 경로 복사 → Chrome 확장 페이지 열기 → 안내
     @MainActor static func install() {
         guard writeFiles() else {
-            let a = NSAlert(); a.messageText = "확장 파일을 만들지 못했어요"; a.runModal(); return
+            let a = NSAlert(); a.messageText = L("확장 파일을 만들지 못했어요", "Couldn't create the extension files"); a.runModal(); return
         }
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(installedDir.path, forType: .string)
@@ -223,8 +223,17 @@ enum ChromeExtensionInstaller {
         NSWorkspace.shared.activateFileViewerSelecting([installedDir])
         NSApp.activate(ignoringOtherApps: true)
         let a = NSAlert()
-        a.messageText = "Chrome 에 Aide 확장 올리기 (한 번만)"
-        a.informativeText = """
+        a.messageText = L("Chrome 에 Aide 확장 올리기 (한 번만)", "Add the Aide extension to Chrome (one time)")
+        a.informativeText = AppLanguage.current == .en ? """
+        On the Chrome Extensions page that just opened:
+        1. Turn on 'Developer mode' at the top right.
+        2. Click 'Load unpacked'.
+        3. In the folder picker press ⌘⇧G → ⌘V (the path is copied) → Enter → 'Select'.
+
+        Folder: \(installedDir.path)
+
+        When done, 'Chrome Extension' in the Aide menu changes to 'connected'.
+        """ : """
         방금 열린 Chrome 확장 프로그램 페이지에서:
         1. 오른쪽 위 '개발자 모드'를 켜요.
         2. '압축해제된 확장 프로그램 로드'를 눌러요.

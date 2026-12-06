@@ -23,7 +23,15 @@ final class WakeWordListener {
     /// true 를 돌려주는 동안(AI 말하기/작업 중) 호출어 인식을 잠시 멈춘다
     var shouldMute: (() -> Bool)?
 
-    private let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "ko-KR"))
+    /// 앱 언어에 맞는 인식기 (언어를 바꾸면 다음 듣기부터 새 인식기)
+    private var recognizerCache: (locale: String, recognizer: SFSpeechRecognizer?)?
+    private var recognizer: SFSpeechRecognizer? {
+        let id = AppLanguage.current.speechLocale
+        if let c = recognizerCache, c.locale == id { return c.recognizer }
+        let r = SFSpeechRecognizer(locale: Locale(identifier: id))
+        recognizerCache = (id, r)
+        return r
+    }
     private let feedQueue = DispatchQueue(label: "com.chogunhwy.Aide.wake.feed", qos: .userInitiated)
 
     private var engine: AVAudioEngine?
@@ -130,7 +138,7 @@ final class WakeWordListener {
                                               kAudioUnitScope_Global, 0, &devID,
                                               UInt32(MemoryLayout<AudioDeviceID>.size))
             if status == noErr {
-                chosenLabel = "\(builtIn.name) (블루투스 음질 보호)"
+                chosenLabel = L("\(builtIn.name) (블루투스 음질 보호)", "\(builtIn.name) (protects Bluetooth audio quality)")
             } else {
                 AideLog.write("wake: 내장 마이크 지정 실패 (\(status)), 기본 입력 사용")
             }

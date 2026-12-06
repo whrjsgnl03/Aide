@@ -156,7 +156,7 @@ swift test                       # 전체 테스트 (반드시 통과시킬 것)
 scripts/build-app.sh --dev       # 개발용: build.noindex/Aide Dev.app (번들 com.chogunhwy.Aide.dev, 설치 안 함)
 scripts/build-app.sh             # 정식: ~/Applications/Aide.app 에 설치 (번들 com.chogunhwy.Aide)
 scripts/build-app.sh --no-install  # 정식 Aide.app 을 build.noindex/ 에만 만듦 (설치 안 함)
-"build.noindex/Aide Dev.app/Contents/MacOS/Aide" --tts-test "글" out.wav F1   # 내장 음성만 시험 (3회 속도 출력)
+"build.noindex/Aide Dev.app/Contents/MacOS/Aide" --tts-test "글" out.wav F1 [ko|en]   # 내장 음성만 시험 (3회 속도 출력)
                                  #   ⚠ 이 플래그가 없는 옛 빌드에 주면 앱이 그냥 켜진다 → 새 빌드에만 쓸 것
 scripts/make-dmg.sh              # 배포용 dist/Aide.dmg (배경·화살표 설치 창). 설치된 앱·Finder 안 건드림
                                  #   배경: scripts/dmg/background.py, 창 배치: scripts/dmg/settings.py (dmgbuild, build.noindex/.dmgvenv 에 자동 설치)
@@ -312,6 +312,14 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
 
 ---
 
+### 8.8 언어 (한국어 / English)
+- 메뉴 › `언어 · Language`: 맥 설정 따르기(기본) / 한국어 / English. 저장 키 `appLanguage`(UserDefaults, 없으면 `Locale.preferredLanguages` 첫 값이 ko 면 한국어, 아니면 영어).
+- 코드: `AideCore/AppLanguage.swift`. **화면 글자는 `L("한국어", "English")` 로 둘 다 적는다** — 새 글자를 넣을 때 반드시 두 언어 모두. 로그(AideLog/NSLog)와 AI만 읽는 글(Chrome 도구 설명, ChromeHub 결과 문구)은 한국어 그대로 둔다.
+- 언어가 바꾸는 것: 메뉴·대화 창·알림 / AI 시스템 지시문(`PromptBuilder.koreanPrompt`·`englishPrompt` — **한쪽 규칙을 고치면 다른 쪽도 같이**) / 음성 인식 로캘(ko-KR, en-US) / 맥 목소리 목록 / OpenAI 음성 지시 / 내장 Supertonic 언어 태그 / 짧은 대답(Ack) / "새 대화" 음성 명령(영어 "new conversation", "start over" 등 추가).
+- 호출어는 두 언어 다 항상 알아듣는다("하이 에이드", "Hey/Hi Aide"). 영어 인식기가 "Aide"를 어떻게 받아 적는지는 실측 안 함 → 안 되면 `WakeWordMatcher.englishPatterns` 에 변형 추가.
+- 언어를 바꾸면: AI 연결을 새로 띄움(대화는 이어짐), 짧은 대답 소리 다시 만듦, 음성 인식은 다음 듣기부터.
+- 주의: 기존 테스트 중 한국어 문구를 확인하는 것은 맥 언어가 한국어라는 전제다(영어 맥에서 `swift test` 하면 일부 실패할 수 있음).
+
 ## 9. 보안·비밀 정보
 
 - **키체인 접근은 `/usr/bin/security` CLI로만**. Security 프레임워크를 직접 쓰면 accessory 앱에서 비밀번호 창이 반복해서 뜬다.
@@ -359,6 +367,7 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
 2. **사용자 Chrome에 확장 설치 확인** 후 실제 사용 점검, Codex·AGY로 aide-chrome 시험.
 3. 배포 개선: DMG는 arm64 전용·자체 서명이라 다른 맥에서 Gatekeeper 경고가 뜬다. 유니버설 빌드, Developer ID 서명·공증은 아직 안 함.
 4. effort 자동 선택, 실시간 음성 모델 — 제안만 했음.
+6. 영어 모드 실사용 확인: 영어 호출어 인식률, 영어 답 읽기(맥/내장 목소리) 귀로 확인.
 5. 내장 음성 빌드를 설치된 Aide에 반영 (§12-1과 같이). 예전 파이썬 음성 파일 정리는 사용자에게 물어볼 것(§10).
 
 ---
@@ -413,3 +422,8 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
    - 왜: 다른 사람에게 줄 때 python3·설치 과정 없이 바로 자연스러운 한국어 목소리가 나오게. 사용자가 DMG에 통째로 넣는 쪽을 골랐다.
    - 검증: 테스트 245개 통과. 모델 4개가 파이썬판 캐시와 바이트 동일. 전처리 결과 파이썬판과 동일. 같은 문장에서 길이 4.95s vs 5.02s, 음량 비슷(RMS 1530 vs 1636). DMG를 마운트해 그 안의 앱으로 `--tts-test` 성공(2.2s 소리를 0.34s에). `codesign --verify --deep` 통과.
    - 미확인: 귀로 듣는 품질 확인, 실제 앱 안에서 대화 중 읽기(SystemSpeaker 쪽 코드는 그대로라 같은 경로), 다른 맥. 설치된 `~/Applications/Aide.app`에는 아직 안 넣음.
+7. **앱 언어를 한국어/English 중 고를 수 있게** (요청: "앱을 영어/한글로 자유롭게 선택 할 수 있도록")
+   - 추가: `Sources/AideCore/AppLanguage.swift`(언어 설정, `L()`), `Tests/AideCoreTests/AppLanguageTests.swift`(7개).
+   - 수정: `PromptBuilder`(영어 지시문·그리기 안내·질문 머리말), `Ack`, `NewConversationCommand`, `ConversationStore`(새 대화 제목), `SessionController`·`BackendFactory`·`Agy/Codex`(안내·오류 문구, 백엔드 지시문), `VoicePicker`(언어별 목소리), `RemoteVoice`(OpenAI 음성 지시), `WakeWord`(영어 변형 추가), 앱 쪽 `MenuBarController`(언어 메뉴 + 전 메뉴 번역), `ChatView`, `Orb`, `Drawing`, `Keychain`, `Permissions`, `Connections`, `AppDelegate`, `ChromeHub`(설치 안내), `SpeechInput`·`WakeWordListener`(인식기 로캘을 언어 따라), `SystemSpeaker`(맥 목소리·로컬 음성 조각 길이 ko 25 / en 60자), `SupertonicService`(언어 태그, `--tts-test` 언어 인자).
+   - 검증: 테스트 252개 통과. 개발용 앱에서 `--tts-test` 영어(3.35s 소리를 0.61s에)·한국어 합성 성공. 개발용 앱을 영어 설정으로 백그라운드 실행 → 정상 실행 확인 후 종료(설정 되돌림).
+   - 미확인: 메뉴·대화 창 영어 화면을 눈으로 보지 않음, 영어 음성 인식·호출어 실사용, 영어 소리 품질. 설치된 앱에는 아직 미반영.

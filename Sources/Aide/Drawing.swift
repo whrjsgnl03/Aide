@@ -164,7 +164,7 @@ struct ScreenDrawDismissView: View {
         Button(action: onClose) {
             HStack(spacing: 5) {
                 Image(systemName: "xmark").font(.system(size: 10, weight: .bold))
-                Text("그림 지우기").font(.system(size: 12, weight: .medium))
+                Text(L("그림 지우기", "Clear Drawing")).font(.system(size: 12, weight: .medium))
             }
             .foregroundStyle(.primary)
             .padding(.horizontal, 12).padding(.vertical, 6)
@@ -172,7 +172,7 @@ struct ScreenDrawDismissView: View {
             .overlay(Capsule().strokeBorder(.white.opacity(0.18)))
         }
         .buttonStyle(.plain)
-        .help("화면 그림 지우기 (Esc)")
+        .help(L("화면 그림 지우기 (Esc)", "Clear screen drawing (Esc)"))
     }
 }
 
@@ -183,7 +183,7 @@ struct BoardView: View {
     var body: some View {
         VStack(spacing: 6) {
             HStack {
-                Text("그림판").font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
+                Text(L("그림판", "Board")).font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
                 Spacer()
                 Button(action: onClose) {
                     Image(systemName: "xmark").font(.system(size: 11, weight: .semibold)).frame(width: 22, height: 22)

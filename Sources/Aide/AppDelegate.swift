@@ -88,7 +88,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// 처음 켤 때: cua-driver 확인, 지금 AI 를 자동 연결 테스트 (한 번만)
     private func firstRunChecks() {
         if Connections.cuaDriverPath == nil {
-            notify("cua-driver가 필요해요. 메뉴 › AI 연결 › 설치하기를 눌러 주세요.")
+            notify(L("cua-driver가 필요해요. 메뉴 › AI 연결 › 설치하기를 눌러 주세요.", "cua-driver is needed. Choose menu › AI Connection › Install."))
             return
         }
         let p = AideSettings.provider
@@ -97,9 +97,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if let other = Provider.allCases.first(where: { Connections.path($0) != nil }) {
                 AideSettings.provider = other
                 session.replaceBackendFactory { BackendFactory.make(other) }
-                notify("\(p.title)를 찾을 수 없어서 \(other.title)로 연결했어요.")
+                notify(L("\(p.title)를 찾을 수 없어서 \(other.title)로 연결했어요.", "Couldn't find \(p.title), so connected \(other.title) instead."))
             } else {
-                notify("Claude, Codex, AGY 중 하나가 필요해요. 메뉴 › AI 연결을 확인해 주세요.")
+                notify(L("Claude, Codex, AGY 중 하나가 필요해요. 메뉴 › AI 연결을 확인해 주세요.", "Claude, Codex or AGY is needed. Check menu › AI Connection."))
             }
             return
         }
@@ -207,8 +207,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         session.onClearDrawings = { [weak self] in self?.drawing.clearAll() }
         connections.onFinished = { [weak self] p, s in
             switch s {
-            case .ok(let sec): self?.notify(String(format: "%@ 연결됨 (%.1f초)", p.title, sec))
-            case .failed(let m): self?.notify("\(p.title) 연결 실패: \(m)")
+            case .ok(let sec): self?.notify(String(format: L("%@ 연결됨 (%.1f초)", "%@ connected (%.1fs)"), p.title, sec))
+            case .failed(let m): self?.notify(L("\(p.title) 연결 실패: \(m)", "\(p.title) connection failed: \(m)"))
             default: break
             }
         }

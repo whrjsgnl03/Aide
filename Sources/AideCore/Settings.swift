@@ -53,12 +53,12 @@ public enum Provider: String, CaseIterable, Codable {
 
     public static func modelLabel(_ id: String) -> String {
         let names: [String: String] = [
-            "haiku": "Haiku (가장 빠름)", "sonnet": "Sonnet", "opus": "Opus (가장 똑똑함·느림)",
-            "gemini-4-hydrogen": "Gemini 4 Hydrogen (가장 빠름)",
+            "haiku": L("Haiku (가장 빠름)", "Haiku (fastest)"), "sonnet": "Sonnet", "opus": L("Opus (가장 똑똑함·느림)", "Opus (smartest, slow)"),
+            "gemini-4-hydrogen": L("Gemini 4 Hydrogen (가장 빠름)", "Gemini 4 Hydrogen (fastest)"),
             "gemini-4-carbon": "Gemini 4 Carbon",
-            "gemini-4-neon": "Gemini 4 Neon (느림)",
-            "gemini-3.8-flash-tts": "Gemini 3.8 Flash (음질 좋음)",
-            "gemini-3.8-flash-lite-tts": "Gemini 3.8 Flash Lite (더 저렴)",
+            "gemini-4-neon": L("Gemini 4 Neon (느림)", "Gemini 4 Neon (slow)"),
+            "gemini-3.8-flash-tts": L("Gemini 3.8 Flash (음질 좋음)", "Gemini 3.8 Flash (better quality)"),
+            "gemini-3.8-flash-lite-tts": L("Gemini 3.8 Flash Lite (더 저렴)", "Gemini 3.8 Flash Lite (cheaper)"),
         ]
         if let n = names[id] { return n }
         return id.prefix(1).uppercased() + id.dropFirst()

@@ -116,13 +116,13 @@ public final class SessionController: ObservableObject {
         userText = t
         guard !t.isEmpty else {
             // 말로 했는데 아무것도 못 받아 적었으면 조용히 사라지지 말고 알려 준다
-            if typed { phase = textMode ? .typing : .hidden } else { fail("못 알아들었어요. Option 을 누른 채 다시 말해 주세요.") }
+            if typed { phase = textMode ? .typing : .hidden } else { fail(L("못 알아들었어요. Option 을 누른 채 다시 말해 주세요.", "I didn't catch that. Hold Option and try again.")) }
             return
         }
 
         if NewConversationCommand.matches(t) {
             newConversation()
-            answerText = "새 대화를 시작했어요."
+            answerText = L("새 대화를 시작했어요.", "Started a new conversation.")
             isNotice = true
             phase = .answered
             if speakAnswers(), !typed { speaker.speak(answerText) }
@@ -201,7 +201,7 @@ public final class SessionController: ObservableObject {
 
     private func interruptIfBusy() {
         guard turnInFlight, let b = backend else { return }
-        if !answerText.isEmpty { onAnswer?(answerText + " (중단됨)") }
+        if !answerText.isEmpty { onAnswer?(answerText + L(" (중단됨)", " (stopped)")) }
         onTurnEnded?()
         turnInFlight = false
         ignoreUntilFinish += 1
@@ -257,7 +257,7 @@ public final class SessionController: ObservableObject {
             if !gotSession { saveSession(nil) }
             backendDead = true
             ignoreUntilFinish = 0
-            if turnInFlight { fail("AI 연결이 끊겼어요. 다시 말하면 새로 연결해요."); onTurnEnded?() }
+            if turnInFlight { fail(L("AI 연결이 끊겼어요. 다시 말하면 새로 연결해요.", "Lost the AI connection. Ask again to reconnect.")); onTurnEnded?() }
             return
         }
         if ignoreUntilFinish > 0 {

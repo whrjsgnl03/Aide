@@ -112,12 +112,12 @@ struct ChatView: View {
                 Button { showRooms.toggle(); onRelayout() } label: {
                     Image(systemName: "sidebar.left").font(.system(size: 12))
                 }
-                .buttonStyle(.plain).foregroundStyle(showRooms ? .primary : .secondary).help("대화 목록")
+                .buttonStyle(.plain).foregroundStyle(showRooms ? .primary : .secondary).help(L("대화 목록", "Conversations"))
             }
 
             HStack(spacing: 6) {
                 OrbView(provider: provider, state: .idle, model: orb, size: 22)
-                Text(room?.title ?? "새 대화").font(.system(size: 12, weight: .semibold)).lineLimit(1)
+                Text(room?.title ?? ConversationStore.Room.untitled).font(.system(size: 12, weight: .semibold)).lineLimit(1)
                 Text(provider.title).font(.system(size: 10)).foregroundStyle(.tertiary)
                 Spacer()
             }
@@ -127,7 +127,7 @@ struct ChatView: View {
                 .onEnded { _ in onDragEnded() })
 
             Button(action: onNewRoom) { Image(systemName: "square.and.pencil").font(.system(size: 12)) }
-                .buttonStyle(.plain).foregroundStyle(.secondary).help("새 대화")
+                .buttonStyle(.plain).foregroundStyle(.secondary).help(L("새 대화", "New conversation"))
             Button {
                 compact.toggle()
                 if compact { showRooms = false }
@@ -137,12 +137,12 @@ struct ChatView: View {
                     .font(.system(size: 11, weight: .semibold))
             }
             .buttonStyle(.plain).foregroundStyle(.secondary)
-            .help(compact ? "펼치기 (대화 전체·목록)" : "접기 (마지막 대화 + 입력칸)")
-            .accessibilityLabel(compact ? "펼치기" : "접기")
+            .help(compact ? L("펼치기 (대화 전체·목록)", "Expand (full conversation & list)") : L("접기 (마지막 대화 + 입력칸)", "Collapse (last message + input)"))
+            .accessibilityLabel(compact ? L("펼치기", "Expand") : L("접기", "Collapse"))
             Button(action: onClose) {
                 Image(systemName: "xmark").font(.system(size: 11, weight: .semibold)).frame(width: 22, height: 22).contentShape(Rectangle())
             }
-            .buttonStyle(.plain).foregroundStyle(.secondary).help("닫기")
+            .buttonStyle(.plain).foregroundStyle(.secondary).help(L("닫기", "Close"))
         }
     }
 
@@ -155,7 +155,7 @@ struct ChatView: View {
                     if let room, !room.messages.isEmpty {
                         ForEach(room.messages) { m in bubble(m.role, m.text).id(m.id) }
                     } else if !session.isBusy {
-                        Text("물어보거나 시켜 보세요. 말로 하려면 Option 을 길게 누르세요.")
+                        Text(L("물어보거나 시켜 보세요. 말로 하려면 Option 을 길게 누르세요.", "Ask or tell me to do something. Hold Option to talk."))
                             .font(.system(size: 13)).foregroundStyle(.tertiary).padding(.top, 8)
                     }
                     // 지금 만들어지는 답 (끝나면 기록으로 옮겨진다)
@@ -189,10 +189,10 @@ struct ChatView: View {
     @ViewBuilder private var status: some View {
         let s: String? = {
             switch session.phase {
-            case .thinking: return "생각하는 중…"
-            case .looking: return "화면 보는 중…"
-            case .working: return "조작 중 · Esc로 멈추기"
-            case .listening: return session.userText.isEmpty ? "듣는 중…" : "🎙 " + session.userText
+            case .thinking: return L("생각하는 중…", "Thinking…")
+            case .looking: return L("화면 보는 중…", "Looking at the screen…")
+            case .working: return L("조작 중 · Esc로 멈추기", "Working · Esc to stop")
+            case .listening: return session.userText.isEmpty ? L("듣는 중…", "Listening…") : "🎙 " + session.userText
             case .error(let m): return m
             default: return nil
             }
@@ -210,7 +210,7 @@ struct ChatView: View {
     private var input: some View {
         HStack(spacing: 6) {
             Image(systemName: "keyboard").font(.system(size: 11)).foregroundStyle(.secondary)
-            TextField("물어보거나 시키기… (Enter 보내기)", text: $draft)
+            TextField(L("물어보거나 시키기… (Enter 보내기)", "Ask or tell me… (Enter to send)"), text: $draft)
                 .textFieldStyle(.plain).font(.system(size: 14))
                 .focused($focused)
                 .onSubmit {
@@ -230,7 +230,7 @@ struct ChatView: View {
 
     private var roomList: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("대화 목록").font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
+            Text(L("대화 목록", "Conversations")).font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
                 .padding(.horizontal, 10).padding(.top, 14).padding(.bottom, 4)
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 2) {
@@ -250,8 +250,8 @@ struct ChatView: View {
                         .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel("\(r.provider.title) 대화: \(r.title)")
-                        .contextMenu { Button("이 대화 지우기", role: .destructive) { onDeleteRoom(r.id) } }
+                        .accessibilityLabel(L("\(r.provider.title) 대화: \(r.title)", "\(r.provider.title) conversation: \(r.title)"))
+                        .contextMenu { Button(L("이 대화 지우기", "Delete this conversation"), role: .destructive) { onDeleteRoom(r.id) } }
                     }
                 }
                 .padding(.horizontal, 6)
@@ -263,7 +263,7 @@ struct ChatView: View {
     static func dateText(_ d: Date) -> String {
         let f = DateFormatter()
         f.locale = Locale(identifier: "ko_KR")
-        f.dateFormat = Calendar.current.isDateInToday(d) ? "a h:mm" : "M월 d일"
+        f.dateFormat = Calendar.current.isDateInToday(d) ? "a h:mm" : L("M월 d일", "MMM d")
         return f.string(from: d)
     }
 }

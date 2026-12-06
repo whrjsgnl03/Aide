@@ -47,9 +47,9 @@ enum Keychain {
         URLSession.shared.dataTask(with: VoiceKeys.checkRequest(kind, key: key)) { _, resp, err in
             let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
             DispatchQueue.main.async {
-                if code == 200 { done(true, "\(kind.title) 키가 동작해요 ✓") }
-                else if let err { done(false, "\(kind.title) 키 확인 실패: \(err.localizedDescription)") }
-                else { done(false, "\(kind.title) 키가 거부됐어요 (HTTP \(code)). 키를 다시 확인해 주세요.") }
+                if code == 200 { done(true, L("\(kind.title) 키가 동작해요 ✓", "\(kind.title) key works ✓")) }
+                else if let err { done(false, L("\(kind.title) 키 확인 실패: \(err.localizedDescription)", "\(kind.title) key check failed: \(err.localizedDescription)")) }
+                else { done(false, L("\(kind.title) 키가 거부됐어요 (HTTP \(code)). 키를 다시 확인해 주세요.", "\(kind.title) key was rejected (HTTP \(code)). Please check the key.")) }
             }
         }.resume()
     }
@@ -62,15 +62,15 @@ enum KeyEntry {
     static func ask(_ kind: VoiceKeys.Kind) -> (saved: Bool, deleted: Bool) {
         let existing = Keychain.read(kind)
         let alert = NSAlert()
-        alert.messageText = "\(kind.title) API 키"
-        alert.informativeText = (existing == nil ? "아직 키가 없어요." : "저장된 키가 있어요. 새 키를 넣으면 바뀌어요.")
-            + "\n키는 이 맥의 키체인에만 저장돼요.\n키 만들기: \(kind.helpURL)"
+        alert.messageText = L("\(kind.title) API 키", "\(kind.title) API key")
+        alert.informativeText = (existing == nil ? L("아직 키가 없어요.", "No key yet.") : L("저장된 키가 있어요. 새 키를 넣으면 바뀌어요.", "A key is saved. Entering a new one replaces it."))
+            + L("\n키는 이 맥의 키체인에만 저장돼요.\n키 만들기: \(kind.helpURL)", "\nThe key is stored only in this Mac's Keychain.\nGet a key: \(kind.helpURL)")
         let field = NSSecureTextField(frame: NSRect(x: 0, y: 0, width: 340, height: 24))
-        field.placeholderString = kind == .gemini ? "AIza… 또는 AQ.…" : "sk-…"
+        field.placeholderString = kind == .gemini ? L("AIza… 또는 AQ.…", "AIza… or AQ.…") : "sk-…"
         alert.accessoryView = field
-        alert.addButton(withTitle: "저장")
-        alert.addButton(withTitle: "취소")
-        if existing != nil { alert.addButton(withTitle: "키 지우기") }
+        alert.addButton(withTitle: L("저장", "Save"))
+        alert.addButton(withTitle: L("취소", "Cancel"))
+        if existing != nil { alert.addButton(withTitle: L("키 지우기", "Delete key")) }
         NSApp.activate(ignoringOtherApps: true)   // Dock 없는 앱이라 앞으로 가져와야 입력이 된다
         alert.window.initialFirstResponder = field
         switch alert.runModal() {

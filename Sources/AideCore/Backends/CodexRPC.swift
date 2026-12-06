@@ -54,13 +54,13 @@ public enum CodexRPC {
         case "turn/completed":
             let turn = params["turn"] as? [String: Any] ?? [:]
             if turn["status"] as? String == "failed" {
-                let msg = (turn["error"] as? [String: Any])?["message"] as? String ?? "Codex 오류"
+                let msg = (turn["error"] as? [String: Any])?["message"] as? String ?? L("Codex 오류", "Codex error")
                 return .event(.error(msg))
             }
             return .event(.turnFinished)
         case "error":
             if params["willRetry"] as? Bool == true { return .ignored }
-            let msg = (params["error"] as? [String: Any])?["message"] as? String ?? "Codex 오류"
+            let msg = (params["error"] as? [String: Any])?["message"] as? String ?? L("Codex 오류", "Codex error")
             return .event(.error(msg))
         default:
             return .ignored

@@ -1,5 +1,7 @@
 import AudioToolbox
+import AideCore
 import CoreAudio
+import AideCore
 import Foundation
 
 /// 호출어 상시 대기 시 블루투스 이어폰(AirPods 등)의 음질 저하(HFP 통화 모드 전환)를 막기 위해
@@ -21,7 +23,7 @@ enum AudioDevicePicker {
     }
 
     static func defaultInputName() -> String {
-        guard let id = defaultInputDevice() else { return "없음" }
+        guard let id = defaultInputDevice() else { return L("없음", "None") }
         return deviceName(of: id)
     }
 
@@ -91,7 +93,7 @@ enum AudioDevicePicker {
         var unmanaged: Unmanaged<CFString>?
         var size = UInt32(MemoryLayout<Unmanaged<CFString>?>.size)
         let status = AudioObjectGetPropertyData(id, &addr, 0, nil, &size, &unmanaged)
-        guard status == noErr, let cf = unmanaged?.takeRetainedValue() else { return "마이크(\(id))" }
+        guard status == noErr, let cf = unmanaged?.takeRetainedValue() else { return L("마이크(\(id))", "Microphone (\(id))") }
         return cf as String
     }
 
