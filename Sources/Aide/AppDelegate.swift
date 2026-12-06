@@ -126,6 +126,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         AideLog.write("app: 시작")
         handleSigterm()
         Permissions.requestAll()
+        // Chrome 확장 통로: 열고, 이미 깐 확장은 새 파일로 갱신 (확장이 버전을 보고 스스로 다시 불러온다)
+        ChromeHub.shared.start()
+        ChromeHub.shared.onChange = { [weak self] in self?.menu?.refresh() }
+        if ChromeExtensionInstaller.isInstalled { ChromeExtensionInstaller.writeFiles() }
+        AgyChromeConfig.ensure()
 
         prepareRoom()
         session = SessionController(makeBackend: { BackendFactory.make(AideSettings.provider) },

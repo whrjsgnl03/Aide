@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "Aide",
+  "version": "1.0.0",
+  "description": "Aide 가 이 Chrome 의 페이지를 읽고, 누르고, 입력할 수 있게 합니다. 내 컴퓨터 안의 Aide 앱과만 연결합니다.",
+  "permissions": ["tabs", "scripting", "alarms", "storage"],
+  "host_permissions": ["<all_urls>"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_title": "Aide" },
+  "icons": { "128": "icon128.png" }
+}

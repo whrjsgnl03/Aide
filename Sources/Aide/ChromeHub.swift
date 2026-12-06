@@ -1,0 +1,257 @@
+import AppKit
+import Network
+import AideCore
+
+/// 내 컴퓨터 안(127.0.0.1)에서만 열리는 WebSocket 통로.
+/// - Chrome 확장이 "ext" 로 붙어 명령을 기다리고
+/// - AI 가 띄운 MCP 도우미(Aide --chrome-mcp)가 "tool" 로 붙어 명령을 보낸다.
+/// 둘 다 처음에 토큰을 보내야 하고, 틀리면 바로 끊는다.
+final class ChromeHub {
+    static let shared = ChromeHub()
+
+    private var listener: NWListener?
+    private var ext: NWConnection?
+    private var pending: [String: (NWConnection, Any)] = [:]   // 확장에 보낸 id → (보낸 도구 연결, 원래 id)
+    private let queue = DispatchQueue(label: "aide.chromehub")
+    private(set) var token = ""
+    /// 확장이 연결돼 있는지 (메뉴 표시용)
+    var extensionConnected: Bool { queue.sync { ext != nil } }
+    var onChange: (() -> Void)?
+
+    func start() {
+        let dev = ChromeBridgeConfig.isDev
+        do { token = try ChromeBridgeConfig.loadOrCreateToken(at: ChromeBridgeConfig.tokenURL(dev: dev)) }
+        catch { AideLog.write("chrome: 토큰 만들기 실패 \(error)"); return }
+        let ws = NWProtocolWebSocket.Options()
+        ws.autoReplyPing = true
+        ws.maximumMessageSize = 8 << 20
+        let params = NWParameters.tcp
+        params.defaultProtocolStack.applicationProtocols.insert(ws, at: 0)
+        params.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: NWEndpoint.Port(rawValue: ChromeBridgeConfig.port(dev: dev))!)
+        params.allowLocalEndpointReuse = true
+        do {
+            let l = try NWListener(using: params)
+            l.newConnectionHandler = { [weak self] c in self?.accept(c) }
+            l.stateUpdateHandler = { s in
+                if case .failed(let e) = s { AideLog.write("chrome: 통로 열기 실패 \(e)") }
+                if case .ready = s { AideLog.write("chrome: 통로 열림 127.0.0.1:\(ChromeBridgeConfig.port(dev: dev))") }
+            }
+            l.start(queue: queue)
+            listener = l
+        } catch { AideLog.write("chrome: 통로 열기 실패 \(error)") }
+    }
+
+    // MARK: - 연결
+
+    private func accept(_ c: NWConnection) {
+        c.start(queue: queue)
+        var authed: String?   // "ext" | "tool"
+        func loop() {
+            c.receiveMessage { [weak self] data, _, _, error in
+                guard let self else { return }
+                if error != nil || data == nil { self.drop(c); return }
+                guard let d = data, let msg = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { loop(); return }
+                if authed == nil {
+                    guard msg["type"] as? String == "hello", let t = msg["token"] as? String, self.same(t, self.token),
+                          let role = msg["role"] as? String, role == "ext" || role == "tool" else {
+                        AideLog.write("chrome: 토큰이 틀린 연결 → 끊음"); c.cancel(); return
+                    }
+                    authed = role
+                    if role == "ext" {
+                        if let old = self.ext, old !== c { old.cancel() }
+                        self.ext = c
+                        AideLog.write("chrome: 확장 연결됨")
+                        DispatchQueue.main.async { self.onChange?() }
+                    }
+                    var ok: [String: Any] = ["type": "hello_ok"]
+                    if role == "ext", let v = ChromeExtensionInstaller.bundledBuild { ok["build"] = v }
+                    self.send(c, ok)
+                    loop(); return
+                }
+                if authed == "ext" { self.fromExtension(msg) } else { self.fromTool(c, msg) }
+                loop()
+            }
+        }
+        loop()
+    }
+
+    private func drop(_ c: NWConnection) {
+        c.cancel()
+        if ext === c {
+            ext = nil
+            AideLog.write("chrome: 확장 연결 끊김")
+            // 기다리던 도구들에 알려 준다
+            for (id, (tool, orig)) in pending { _ = id; send(tool, ["type": "result", "id": orig, "ok": false, "text": "Chrome 확장 연결이 끊겼어요."]) }
+            pending.removeAll()
+            DispatchQueue.main.async { self.onChange?() }
+        }
+        pending = pending.filter { $0.value.0 !== c }
+    }
+
+    private func fromTool(_ c: NWConnection, _ msg: [String: Any]) {
+        guard msg["type"] as? String == "call", let orig = msg["id"] else { return }
+        guard let ext else {
+            send(c, ["type": "result", "id": orig, "ok": false,
+                     "text": "Aide Chrome 확장이 연결돼 있지 않아요. Chrome 이 켜져 있는지, Aide 메뉴 › Chrome 확장 설치를 했는지 확인하세요. 그동안은 cua-driver 로 하세요."])
+            return
+        }
+        let id = UUID().uuidString
+        pending[id] = (c, orig)
+        var fwd = msg; fwd["id"] = id
+        send(ext, fwd)
+    }
+
+    private func fromExtension(_ msg: [String: Any]) {
+        guard msg["type"] as? String == "result", let id = msg["id"] as? String, let (tool, orig) = pending.removeValue(forKey: id) else { return }
+        var back = msg; back["id"] = orig
+        send(tool, back)
+    }
+
+    private func send(_ c: NWConnection, _ o: [String: Any]) {
+        guard let d = try? JSONSerialization.data(withJSONObject: o) else { return }
+        let meta = NWProtocolWebSocket.Metadata(opcode: .text)
+        let ctx = NWConnection.ContentContext(identifier: "msg", metadata: [meta])
+        c.send(content: d, contentContext: ctx, isComplete: true, completion: .contentProcessed { _ in })
+    }
+
+    /// 시간이 일정한 비교 (토큰 맞히기 방지)
+    private func same(_ a: String, _ b: String) -> Bool {
+        let x = Array(a.utf8), y = Array(b.utf8)
+        guard x.count == y.count, !y.isEmpty else { return false }
+        var diff: UInt8 = 0
+        for i in x.indices { diff |= x[i] ^ y[i] }
+        return diff == 0
+    }
+}
+
+/// AI CLI 가 띄우는 MCP 도우미: `Aide --chrome-mcp`. 표준 입출력으로 MCP 를 말하고, 도구 호출은 ChromeHub 로 넘긴다.
+enum ChromeMCPRunner {
+    static func run(dev: Bool) -> Never {
+        let token = (try? String(contentsOf: ChromeBridgeConfig.tokenURL(dev: dev), encoding: .utf8))?
+            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let url = URL(string: "ws://127.0.0.1:\(ChromeBridgeConfig.port(dev: dev))")!
+        while let line = readLine(strippingNewline: true) {
+            if line.isEmpty { continue }
+            let reply = ChromeMCP.handle(line: line) { name, args in call(url: url, token: token, name: name, args: args) }
+            if let r = reply { print(r); fflush(stdout) }
+        }
+        exit(0)
+    }
+
+    /// 한 번 호출: 연결 → 토큰 → 명령 → 결과 (최대 40초)
+    private static func call(url: URL, token: String, name: String, args: [String: Any]) -> ChromeMCP.CallResult {
+        guard !token.isEmpty else { return .init(text: "Aide 가 Chrome 연결을 준비하지 않았어요. Aide 를 켜 주세요.", isError: true) }
+        let task = URLSession.shared.webSocketTask(with: url)
+        task.maximumMessageSize = 8 << 20
+        task.resume()
+        defer { task.cancel(with: .normalClosure, reason: nil) }
+        func sendSync(_ o: [String: Any]) -> Bool {
+            let s = DispatchSemaphore(value: 0); var ok = false
+            let text = String(data: (try? JSONSerialization.data(withJSONObject: o)) ?? Data(), encoding: .utf8) ?? "{}"
+            task.send(.string(text)) { e in ok = e == nil; s.signal() }
+            return s.wait(timeout: .now() + 5) == .success && ok
+        }
+        func receiveSync(timeout: Double) -> [String: Any]? {
+            let s = DispatchSemaphore(value: 0); var out: [String: Any]?
+            task.receive { r in
+                if case .success(let m) = r {
+                    var d: Data?
+                    switch m { case .string(let t): d = t.data(using: .utf8); case .data(let x): d = x; @unknown default: break }
+                    out = d.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+                }
+                s.signal()
+            }
+            return s.wait(timeout: .now() + timeout) == .success ? out : nil
+        }
+        guard sendSync(["type": "hello", "role": "tool", "token": token]),
+              receiveSync(timeout: 5)?["type"] as? String == "hello_ok" else {
+            return .init(text: "Aide 에 연결하지 못했어요. Aide 가 켜져 있는지 확인하세요. 그동안은 cua-driver 로 하세요.", isError: true)
+        }
+        guard sendSync(["type": "call", "id": 1, "tool": name, "args": args]) else {
+            return .init(text: "명령을 보내지 못했어요.", isError: true)
+        }
+        guard let r = receiveSync(timeout: 40) else { return .init(text: "Chrome 이 40초 안에 답하지 않았어요.", isError: true) }
+        return .init(text: r["text"] as? String ?? "", isError: !(r["ok"] as? Bool ?? false))
+    }
+}
+
+/// Chrome 확장 파일을 Application Support 에 깔고(연결 정보 포함), 설치 안내를 띄운다
+enum ChromeExtensionInstaller {
+    static var bundled: URL? { Bundle.main.resourceURL?.appendingPathComponent("ChromeExtension") }
+
+    /// 앱에 든 확장 파일의 지문
+    static let bundledBuild: String? = {
+        guard let b = bundled, let names = try? FileManager.default.contentsOfDirectory(atPath: b.path) else { return nil }
+        return ChromeBridgeConfig.buildId(of: names.sorted().compactMap { try? Data(contentsOf: b.appendingPathComponent($0)) })
+    }()
+
+    static var installedDir: URL { ChromeBridgeConfig.extensionDir(dev: ChromeBridgeConfig.isDev) }
+    static var isInstalled: Bool { FileManager.default.fileExists(atPath: installedDir.appendingPathComponent("manifest.json").path) }
+
+    /// 파일을 (다시) 깐다. 이미 Chrome 에 올렸다면 확장이 다음 연결 때 버전을 보고 스스로 다시 불러온다.
+    @discardableResult
+    static func writeFiles() -> Bool {
+        guard let src = bundled else { AideLog.write("chrome: 앱 안에 확장 파일이 없음"); return false }
+        let fm = FileManager.default, dst = installedDir
+        do {
+            try fm.createDirectory(at: dst, withIntermediateDirectories: true)
+            for f in try fm.contentsOfDirectory(atPath: src.path) {
+                let to = dst.appendingPathComponent(f)
+                try? fm.removeItem(at: to)
+                try fm.copyItem(at: src.appendingPathComponent(f), to: to)
+            }
+            let dev = ChromeBridgeConfig.isDev
+            let js = ChromeBridgeConfig.extensionConfigJS(port: ChromeBridgeConfig.port(dev: dev), token: ChromeHub.shared.token,
+                                                              build: bundledBuild ?? "")
+            try js.write(to: dst.appendingPathComponent("config.js"), atomically: true, encoding: .utf8)
+            try? fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: dst.appendingPathComponent("config.js").path)
+            return true
+        } catch { AideLog.write("chrome: 확장 파일 깔기 실패 \(error)"); return false }
+    }
+
+    /// 메뉴 › Chrome 확장 설치: 파일 깔기 → 폴더 경로 복사 → Chrome 확장 페이지 열기 → 안내
+    @MainActor static func install() {
+        guard writeFiles() else {
+            let a = NSAlert(); a.messageText = "확장 파일을 만들지 못했어요"; a.runModal(); return
+        }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(installedDir.path, forType: .string)
+        let open = Process()
+        open.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+        open.arguments = ["-a", "Google Chrome", "chrome://extensions/"]
+        try? open.run()
+        NSWorkspace.shared.activateFileViewerSelecting([installedDir])
+        NSApp.activate(ignoringOtherApps: true)
+        let a = NSAlert()
+        a.messageText = "Chrome 에 Aide 확장 올리기 (한 번만)"
+        a.informativeText = """
+        방금 열린 Chrome 확장 프로그램 페이지에서:
+        1. 오른쪽 위 '개발자 모드'를 켜요.
+        2. '압축해제된 확장 프로그램 로드'를 눌러요.
+        3. 폴더 고르는 창에서 ⌘⇧G → ⌘V (경로를 복사해 뒀어요) → Enter → '선택'.
+
+        폴더: \(installedDir.path)
+
+        다 되면 Aide 메뉴의 'Chrome 확장'이 '연결됨'으로 바뀌어요.
+        """
+        a.runModal()
+    }
+}
+
+/// AGY 는 Aide 가 실행할 때 MCP 를 넘길 수 없어 전역 설정에 aide-chrome 을 넣어 둔다 (설치된 Aide 만)
+enum AgyChromeConfig {
+    static func ensure() {
+        guard !ChromeBridgeConfig.isDev, let exe = Bundle.main.executablePath, exe.contains(".app/") else { return }
+        let url = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".gemini/config/mcp_config.json")
+        guard let d = try? Data(contentsOf: url), var o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { return }
+        var servers = o["mcpServers"] as? [String: Any] ?? [:]
+        let want: [String: Any] = ["command": exe, "args": ["--chrome-mcp"]]
+        if let cur = servers["aide-chrome"] as? [String: Any], cur["command"] as? String == exe { return }
+        servers["aide-chrome"] = want
+        o["mcpServers"] = servers
+        guard let out = try? JSONSerialization.data(withJSONObject: o, options: [.prettyPrinted, .sortedKeys]) else { return }
+        let tmp = url.appendingPathExtension("aide-tmp")
+        do { try out.write(to: tmp); _ = try FileManager.default.replaceItemAt(url, withItemAt: tmp); AideLog.write("chrome: AGY 설정에 aide-chrome 추가") }
+        catch { AideLog.write("chrome: AGY 설정 쓰기 실패 \(error)") }
+    }
+}

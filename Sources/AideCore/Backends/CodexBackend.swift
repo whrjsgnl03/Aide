@@ -4,6 +4,7 @@ public final class CodexBackend: AgentBackend {
     public var onEvent: ((AgentEvent) -> Void)?
 
     private let codexPath: String, cuaDriverPath: String, model: String?, effort: String
+    private let chromeMCP: String?
     private var resumeId: String?
     private let fullTools: Bool
     private var threadRequestId = 2
@@ -39,8 +40,9 @@ public final class CodexBackend: AgentBackend {
     }
 
     public init(codexPath: String, cuaDriverPath: String, model: String?, effort: String = "low", resumeId: String? = nil,
-                fullTools: Bool = true, env: [String: String], workspace: URL) {
+                fullTools: Bool = true, chromeMCP: String? = ChromeBridgeConfig.mcpCommand, env: [String: String], workspace: URL) {
         self.fullTools = fullTools
+        self.chromeMCP = chromeMCP
         self.codexPath = codexPath; self.cuaDriverPath = cuaDriverPath; self.model = model; self.effort = effort
         self.resumeId = resumeId
         self.env = env; self.workspace = workspace
@@ -71,8 +73,11 @@ public final class CodexBackend: AgentBackend {
     func arguments() -> [String] {
         var a = ["app-server",
                  "-c", "mcp_servers.cua.command=\"\(cuaDriverPath)\"",
-                 "-c", "mcp_servers.cua.args=[\"mcp\", \"--grant\", \"existing-profile\"]",
+                 "-c", "mcp_servers.cua.args=[\"mcp\"]",
                  "-c", "model_reasoning_effort=\"\(effort)\""]
+        if let c = chromeMCP {
+            a += ["-c", "mcp_servers.aide-chrome.command=\"\(c)\"", "-c", "mcp_servers.aide-chrome.args=[\"--chrome-mcp\"]"]
+        }
         let cfg = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".codex/config.toml")
         if let text = try? String(contentsOf: cfg, encoding: .utf8) {
             for n in Self.serversToDisable(configText: text, fullTools: fullTools) { a += ["-c", "mcp_servers.\(n).enabled=false"] }

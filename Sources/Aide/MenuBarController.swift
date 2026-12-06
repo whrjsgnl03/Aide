@@ -162,6 +162,18 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         let conn = NSMenuItem(title: "AI 연결" + (Connections.cuaDriverPath == nil ? "  ⚠︎ cua-driver 필요" : ""), action: nil, keyEquivalent: "")
         conn.submenu = connectionMenu()
         menu.addItem(conn)
+        let chromeOn = ChromeHub.shared.extensionConnected
+        let chrome = NSMenuItem(title: "Chrome 확장" + (chromeOn ? "  ✓ 연결됨" : ChromeExtensionInstaller.isInstalled ? "  · 연결 안 됨" : "  · 설치 안 됨"),
+                                action: nil, keyEquivalent: "")
+        let cm = NSMenu()
+        let note = NSMenuItem(title: chromeOn ? "AI 가 Chrome 페이지를 마우스 없이 바로 읽고 눌러요"
+                                              : "설치하면 AI 가 Chrome 페이지를 훨씬 빨리 다뤄요", action: nil, keyEquivalent: "")
+        note.isEnabled = false
+        cm.addItem(note)
+        add(cm, ChromeExtensionInstaller.isInstalled ? "다시 설치하기…" : "설치하기…", #selector(installChrome))
+        add(cm, "확장 폴더 보기", #selector(showChromeFolder))
+        chrome.submenu = cm
+        menu.addItem(chrome)
         menu.addItem(header("권한"))
         permission(menu, "손쉬운 사용", Permissions.accessibility, "Privacy_Accessibility")
         permission(menu, "마이크", Permissions.microphone, "Privacy_Microphone")
@@ -222,6 +234,11 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         return m
     }
 
+    @objc private func installChrome() { ChromeExtensionInstaller.install() }
+    @objc private func showChromeFolder() {
+        ChromeExtensionInstaller.writeFiles()
+        NSWorkspace.shared.activateFileViewerSelecting([ChromeExtensionInstaller.installedDir])
+    }
     @objc private func installCua() { Connections.installCuaDriver() }
     @objc private func testConnection(_ s: NSMenuItem) {
         guard let raw = s.representedObject as? String, let p = Provider(rawValue: raw) else { return }

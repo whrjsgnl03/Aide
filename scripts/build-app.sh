@@ -21,6 +21,8 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp .build/release/Aide "$APP/Contents/MacOS/Aide"
 cp Resources/aide_supertonic.py "$APP/Contents/Resources/"   # 로컬 음성 도우미
 cp Resources/AppIcon.icns Resources/MenuIcon.png Resources/MenuIcon@2x.png "$APP/Contents/Resources/"   # 앱·메뉴바 아이콘
+cp -R Resources/ChromeExtension "$APP/Contents/Resources/"   # Chrome 확장 (메뉴에서 설치)
+sips -s format png -z 128 128 Resources/AppIcon.icns --out "$APP/Contents/Resources/ChromeExtension/icon128.png" >/dev/null
 
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>

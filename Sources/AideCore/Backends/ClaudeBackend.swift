@@ -19,8 +19,10 @@ public final class ClaudeBackend: AgentBackend {
         self.env = env; self.workspace = workspace
     }
 
-    static func mcpConfig(cuaDriverPath: String) -> String {
-        let cfg: [String: Any] = ["mcpServers": ["cua": ["command": cuaDriverPath, "args": ["mcp", "--grant", "existing-profile"]]]]
+    static func mcpConfig(cuaDriverPath: String, chromeMCP: String? = ChromeBridgeConfig.mcpCommand) -> String {
+        var servers: [String: Any] = ["cua": ["command": cuaDriverPath, "args": ["mcp"]]]
+        if let c = chromeMCP { servers["aide-chrome"] = ["command": c, "args": ["--chrome-mcp"]] }
+        let cfg: [String: Any] = ["mcpServers": servers]
         let data = try! JSONSerialization.data(withJSONObject: cfg)
         return String(data: data, encoding: .utf8)!
     }

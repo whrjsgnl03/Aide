@@ -62,6 +62,10 @@ import Testing
         #expect(PromptBuilder.systemPrompt.contains("foreground"))
         #expect(PromptBuilder.systemPrompt.contains("\"aide\""))
     }
+    @Test func promptPrefersChromeExtensionForWebPages() {
+        #expect(PromptBuilder.systemPrompt.contains("chrome_read"))
+        #expect(!PromptBuilder.systemPrompt.contains("browser_prepare"))
+    }
     @Test func systemPromptExact() {
         #expect(PromptBuilder.systemPrompt.hasPrefix("사용자는 말로 묻고, 답은 짧고 쉬운 한국어로 하라."))
         #expect(PromptBuilder.systemPrompt.contains("자기소개"))
@@ -71,13 +75,13 @@ import Testing
 
 @Suite struct ToolKindTests {
     @Test func toolKindClassify() {
-        for n in ["mcp__cua__get_window_state", "get_browser_state", "list_windows", "get_accessibility_tree", "zoom"] {
+        for n in ["mcp__cua__get_window_state", "get_browser_state", "list_windows", "get_accessibility_tree", "zoom", "mcp__aide-chrome__chrome_read", "chrome_tabs"] {
             #expect(ToolKind.classify(n) == .look)
         }
         for n in ["ToolSearch", "Skill", "Task"] {   // Claude 내장 도구(대문자)는 조작이 아님
             #expect(ToolKind.classify(n) == .look)
         }
-        for n in ["click", "type_text", "press_key", "mcp__cua__browser_click", "scroll", "hotkey", "whatever"] {
+        for n in ["click", "type_text", "press_key", "mcp__cua__browser_click", "scroll", "hotkey", "whatever", "mcp__aide-chrome__chrome_click", "chrome_type"] {
             #expect(ToolKind.classify(n) == .act)
         }
     }

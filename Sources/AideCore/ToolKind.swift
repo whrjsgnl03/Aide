@@ -9,7 +9,7 @@ public enum ToolKind: Equatable {
             name = String(name[r.upperBound...])
         }
         if name.hasPrefix("get_") || name.hasPrefix("list_") { return .look }
-        if ["zoom", "parse_visual_regions", "check_permissions", "screenshot"].contains(name) { return .look }
+        if ["zoom", "parse_visual_regions", "check_permissions", "screenshot", "chrome_read", "chrome_tabs"].contains(name) { return .look }
         return .act
     }
 }
