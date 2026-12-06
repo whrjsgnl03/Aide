@@ -4,3 +4,4 @@ build.noindex/
 .swiftpm/
 .config-backup-*/
 dist/
+.DS_Store
