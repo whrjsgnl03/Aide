@@ -25,6 +25,8 @@ struct OrbView: View {
     @State private var hover = false
     @State private var tilt: CGSize = .zero
     @State private var bounce: CGFloat = 1
+    /// 마지막으로 건드린 시각 (물방울이 출렁였다가 가라앉는다)
+    @State private var pokedAt: Double = 0
 
     private var small: Bool { size < 40 }
 
@@ -72,6 +74,7 @@ struct OrbView: View {
             withAnimation(.spring(response: 0.35, dampingFraction: 0.6)) {
                 switch phase {
                 case .active(let p):
+                    if !hover { pokedAt = Date.timeIntervalSinceReferenceDate }
                     hover = true
                     tilt = CGSize(width: (p.x / size - 0.5) * 2, height: (p.y / size - 0.5) * 2)
                 case .ended:
@@ -82,6 +85,7 @@ struct OrbView: View {
         .simultaneousGesture(TapGesture().onEnded {
             guard !small else { return }
             bounce = 0.86
+            pokedAt = Date.timeIntervalSinceReferenceDate
             withAnimation(.spring(response: 0.3, dampingFraction: 0.35)) { bounce = 1 }
         })
     }
@@ -106,6 +110,42 @@ struct OrbView: View {
         ], startPoint: .topLeading, endPoint: .bottomTrailing)
     }
 
+    /// 물방울 출렁임 세기 (반지름 대비). 건드리면 커졌다가 서서히 가라앉는다
+    private func wobble(_ st: OrbState, _ t: Double) -> CGFloat {
+        var a: CGFloat
+        switch st {
+        case .idle: a = 0.025
+        case .listening: a = 0.035 + model.level * 0.14
+        case .thinking: a = 0.05
+        case .working: a = 0.07
+        case .speaking: a = 0.04 + 0.05 * CGFloat(abs(sin(t * 5.2)))
+        case .error: a = 0.03
+        }
+        let since = t - pokedAt
+        if since >= 0 && since < 1.6 { a += 0.12 * CGFloat(exp(-since * 3) * abs(cos(since * 14))) }
+        return a
+    }
+
+    /// 일렁이는 물방울 테두리: 반지름에 속도가 다른 물결 여러 개를 더해 부드러운 닫힌 곡선으로
+    private func blob(_ c: CGPoint, _ r: CGFloat, _ t: Double, _ amp: CGFloat) -> Path {
+        let n = 120
+        var pts: [CGPoint] = []
+        for i in 0..<n {
+            let th = Double(i) / Double(n) * 2 * .pi
+            let w = sin(2 * th + t * 1.3) * 0.5 + sin(3 * th - t * 1.7 + 1.1) * 0.3
+                  + sin(4 * th + t * 2.3 + 2.4) * 0.15 + sin(5 * th - t * 2.9) * 0.08
+            let rr = r * (1 + amp * CGFloat(w))
+            pts.append(CGPoint(x: c.x + CGFloat(cos(th)) * rr, y: c.y + CGFloat(sin(th)) * rr))
+        }
+        var p = Path()
+        // 점 사이를 중간점 곡선으로 이어 모서리 없이 매끈하게
+        let mid = { (a: CGPoint, b: CGPoint) in CGPoint(x: (a.x + b.x) / 2, y: (a.y + b.y) / 2) }
+        p.move(to: mid(pts[n - 1], pts[0]))
+        for i in 0..<n { p.addQuadCurve(to: mid(pts[i], pts[(i + 1) % n]), control: pts[i]) }
+        p.closeSubpath()
+        return p
+    }
+
     /// 작은 아이콘(목록·제목줄)용: 어두운 원판만
     private func drawDisc(_ ctx: inout GraphicsContext, _ c: CGPoint, _ sz: CGSize) {
         let r = sz.width * 0.48
@@ -122,12 +162,22 @@ struct OrbView: View {
         let gr = r * (1.25 + max(0, m.pulse) * 0.5)
         ctx.fill(Path(ellipseIn: CGRect(x: c.x - gr, y: c.y - gr, width: gr * 2, height: gr * 2)),
                  with: .radialGradient(Gradient(colors: [hc.opacity(min(0.6, glow)), hc.opacity(0)]), center: c, startRadius: r * 0.6, endRadius: gr))
-        // 유리 원판
-        ctx.fill(Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2)),
-                 with: .radialGradient(Gradient(colors: [Color(white: 0.2), Color(white: 0.06), Color(white: 0.02)]),
-                                       center: CGPoint(x: c.x - r * 0.3, y: c.y - r * 0.35), startRadius: 0, endRadius: r * 1.4))
-        ctx.stroke(Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2)),
-                   with: .color(.white.opacity(0.14)), lineWidth: 1)
+        // 물방울: 가장자리가 여러 겹의 물결로 일렁인다
+        let drop = blob(c, r, t, wobble(st, t))
+        ctx.fill(drop, with: .radialGradient(Gradient(colors: [Color(white: 0.22), Color(white: 0.07), Color(white: 0.02)]),
+                                             center: CGPoint(x: c.x - r * 0.3, y: c.y - r * 0.35), startRadius: 0, endRadius: r * 1.4))
+        // 아래쪽 굴절 빛 (물방울 바닥이 밝게 비친다)
+        ctx.fill(drop, with: .radialGradient(Gradient(colors: [hc.opacity(0.28), hc.opacity(0)]),
+                                             center: CGPoint(x: c.x + r * 0.15, y: c.y + r * 0.75), startRadius: 0, endRadius: r * 0.9))
+        ctx.stroke(drop, with: .linearGradient(Gradient(colors: [.white.opacity(0.35), .white.opacity(0.04), hc.opacity(0.4)]),
+                                              startPoint: CGPoint(x: c.x - r, y: c.y - r), endPoint: CGPoint(x: c.x + r, y: c.y + r)),
+                   lineWidth: 1.2)
+        // 위쪽 반사광 (살짝 따라 움직인다)
+        let hx = c.x - r * (0.38 + 0.04 * CGFloat(sin(t * 0.9))), hy = c.y - r * (0.5 + 0.03 * CGFloat(cos(t * 1.1)))
+        var spec = Path(ellipseIn: CGRect(x: hx - r * 0.28, y: hy - r * 0.12, width: r * 0.56, height: r * 0.24))
+        spec = spec.applying(CGAffineTransform(translationX: -hx, y: -hy).concatenating(CGAffineTransform(rotationAngle: -0.5)).concatenating(CGAffineTransform(translationX: hx, y: hy)))
+        ctx.fill(spec, with: .radialGradient(Gradient(colors: [.white.opacity(0.42), .white.opacity(0)]),
+                                             center: CGPoint(x: hx, y: hy), startRadius: 0, endRadius: r * 0.3))
         switch st {
         case .listening:
             // 목소리 크기만큼 물결이 퍼진다
