@@ -100,8 +100,9 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         }
         voices.addItem(.separator())
         let hasKey = SystemSpeaker.openAIConfig != nil
-        let viaOwnKey = Keychain.read(.openAI) != nil
-        voices.addItem(header(L("OpenAI 음성 · \(viaOwnKey ? "내 키" : "MonoRouter") (API 요금·약 2~3초)", "OpenAI voices · \(viaOwnKey ? "my key" : "MonoRouter") (API cost, ~2–3s)")))
+        // MonoRouter(~/.monorouter.env)는 그 설정이 있는 맥에서만 이름을 보인다
+        let viaRouter = Keychain.read(.openAI) == nil && MonoRouterEnv.load() != nil
+        voices.addItem(header(L("OpenAI 음성 · \(viaRouter ? "MonoRouter" : "내 키") (API 요금·약 2~3초)", "OpenAI voices · \(viaRouter ? "MonoRouter" : "my key") (API cost, ~2–3s)")))
         for name in OpenAITTS.voices {
             let choice = VoiceChoice.openAI(voice: name)
             let i = add(voices, "OpenAI · \(name)", #selector(pickVoice(_:)))

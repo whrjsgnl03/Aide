@@ -82,6 +82,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func showSetupGuide() {
         Onboarding.show(connections: connections,
                         onUseProvider: { [weak self] p in self?.switchProvider(p) },
+                        onWakeToggled: { [weak self] on in
+            guard let self else { return }
+            if on { if !self.wake.isRunning { self.wake.start() } } else { self.wake.stop() }
+        },
                         onFinish: { [weak self] in
             guard let self else { return }
             // 도우미에서 마이크·음성 인식을 허락했으면 호출어 듣기를 바로 켠다
@@ -140,6 +144,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ note: Notification) {
         AideLog.write("app: 시작")
         handleSigterm()
+        AideSettings.migrateWakeWordDefault(existingUser: UserDefaults.standard.bool(forKey: "connectionTested")
+                                            || UserDefaults.standard.bool(forKey: Onboarding.doneKey))
         let env0 = ProcessInfo.processInfo.environment
         let automated0 = env0["AIDE_ASK"] != nil || env0["AIDE_TEXTVIEW"] != nil || env0["AIDE_TYPE"] != nil
             || env0["AIDE_NOWAKE"] != nil || env0["AIDE_WAKE_AUDIO"] != nil

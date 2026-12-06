@@ -326,6 +326,7 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
 - 설치 명령(공식, 2026-12 확인): Claude `curl -fsSL https://claude.ai/install.sh | bash`, Codex `brew install --cask codex`(brew 없으면 GitHub 안내 페이지), AGY `brew install --cask antigravity-cli`(없으면 공식 문서). 로그인: `claude` / `codex login` / `agy`. 모두 터미널 창(`.command`, 로그인 셸)에서 실행해 사용자가 진행을 본다.
 - 연결 확인에 성공한 AI는 `aiVerified.<provider>`로 기억. 예전 버전 사용자는 `connectionTested`가 있으면 지금 AI를 확인된 것으로 치고, 필수 4단계가 다 돼 있으면 도우미를 띄우지 않고 `onboardingDone=true`.
 - 도우미가 뜨는 첫 실행에서는 `Permissions.requestAll()`(시스템 권한 창 한꺼번에)과 첫 실행 알림을 건너뛴다. 도우미가 떠 있는 동안 `notify()`는 말풍선을 띄우지 않는다.
+- 단계 5 "하이 에이드로 부르기(선택)": 스위치. **호출어는 기본 꺼짐**(2026-12-06~). 예전 사용자(`connectionTested` 또는 `onboardingDone` 있음)가 따로 설정한 적 없으면 `migrateWakeWordDefault`가 켜진 채로 저장한다.
 - 디자인: 왼쪽에 진행만큼 차오르는 물방울(청록→보라→분홍, DMG 배경과 같은 색) + 언어 전환, 오른쪽은 번호 단계 목록(아이콘 카드 금지 — 사용자 취향).
 - 모양 확인: `.build/debug/Aide --render-setup out.png [ko|en]` → 화면 밖 창을 `screencapture -l`로 찍는다(사용자 화면에 안 뜸). `cacheDisplay`는 버튼·반투명을 잘못 그려서 쓰지 않는다. 끝나면 `defaults delete Aide appLanguage`.
 
@@ -450,3 +451,9 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
    - 검증: 빌드·테스트 252개 통과. `--render-setup`으로 한국어·영어 화면 확인(실제 창 렌더). 설치 후 재시작 → 이 맥은 필수 단계가 다 돼 있어 자동으로 건너뜀(`onboardingDone=1`, `aiVerified.agy=1`).
    - 미확인: 아무것도 없는 새 맥에서 처음부터 따라가기, 설치·로그인 터미널 명령 실제 실행(Codex·AGY brew, Claude 설치 스크립트), 버튼 눌러 권한 창이 뜨는 흐름.
 13. **DMG 다시 만듦 + GitHub 푸시**: 설정 도우미 포함 (`dist/Aide.dmg` 375MB, 서명 통과, 도우미 문구 포함 확인).
+14. **배포 전 정리** (요청: "2번 넣고 4번 넣고 3번 MIT")
+   - 호출어 기본 꺼짐 + 설정 도우미 5단계 스위치(`AideSettings.migrateWakeWordDefault`, `Onboarding.swift`, `AppDelegate`). 이 맥은 설치 후 `wakeWordEnabled=1` 유지 확인.
+   - 목소리 메뉴의 "MonoRouter" 글자는 `~/.monorouter.env`가 있는 맥에서만(다른 사람은 "내 키").
+   - `LICENSE`(MIT, 저작권자 표기는 GitHub 아이디 `whrjsgnl03`) + 제3자 라이선스 안내. README 두 개에 라이선스 항목·설정 도우미·호출어 기본 꺼짐 반영.
+   - 번들 ID `com.chogunhwy.Aide`는 맥 사용자 이름이 들어 있지만 바꾸면 사용자 권한·설정이 초기화돼서 그대로 둠.
+   - 검증: 테스트 252개 통과, `--render-setup`으로 새 단계 확인, 설치·재시작.

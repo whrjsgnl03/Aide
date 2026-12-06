@@ -56,7 +56,8 @@ Press **Esc** any time to stop it.
 
 ### First-time setup
 
-Open the Aide menu and go through these once:
+A **Setup Guide** opens the first time you launch Aide and walks you through everything below, one button per step,
+with live checkmarks. You can reopen it any time from the menu (*Setup Guide…*). The steps:
 
 1. **Permissions** — turn on each one Aide asks for:
    - **Accessibility** (to see and control apps)
@@ -77,7 +78,7 @@ Open the Aide menu and go through these once:
 | Do this | To |
 |---|---|
 | Hold **⌥** for a moment, speak, release | Ask by voice |
-| Say **"Hey Aide"** (or "하이 에이드"), then your question | Ask hands-free (can be turned off in the menu) |
+| Say **"Hey Aide"** (or "하이 에이드"), then your question | Ask hands-free (off by default — turn it on in the Setup Guide or the menu) |
 | Press **⌥⌘** | Open / close the chat window |
 | Click the **water drop** | Open the chat window |
 | Drag the water drop | Move it |
@@ -120,7 +121,7 @@ paying, sending email or messages, permanently deleting files, or submitting for
 - The built-in voice runs **fully offline**. Gemini / OpenAI voices send the answer text to that service.
 - API keys for voices are kept in the **macOS Keychain**, never in files.
 - The Chrome extension talks to Aide **only on your own Mac** (`127.0.0.1`) and must present a random secret token. Nothing else on your network can reach it.
-- Aide only listens to the microphone while you hold ⌥, or — if the wake word is on — keeps listening for "Hey Aide" (the orange mic dot in the menu bar shows this). Turn the wake word off in the menu if you prefer.
+- Aide only listens to the microphone while you hold ⌥. The "Hey Aide" wake word is **off by default**; if you turn it on, the microphone keeps listening for it (the orange mic dot in the menu bar shows this), and what it hears never leaves your Mac.
 
 ---
 
@@ -162,6 +163,10 @@ Tests/AideCoreTests/  Tests
 document: how every part works, rules that must not be broken, past mistakes, and a log of every change.
 
 ---
+
+## License
+
+Aide's own code is released under the [MIT License](LICENSE).
 
 ## Credits and licenses
 

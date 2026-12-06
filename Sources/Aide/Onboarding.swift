@@ -24,6 +24,8 @@ final class OnboardingModel: ObservableObject {
 
     let connections: Connections
     var onUseProvider: ((Provider) -> Void)?
+    var onWakeToggled: ((Bool) -> Void)?
+    @Published var wakeOn = AideSettings.wakeWordEnabled
     private var timer: Timer?
     private var cuaTick = 0
     private var cuaChecking = false
@@ -162,6 +164,12 @@ final class OnboardingModel: ObservableObject {
 
     func installChrome() { ChromeExtensionInstaller.install() }
 
+    func setWake(_ on: Bool) {
+        AideSettings.wakeWordEnabled = on
+        wakeOn = on
+        onWakeToggled?(on)
+    }
+
     func setLanguage(_ l: AppLanguage) {
         AppLanguage.chosen = l
         language = l
@@ -203,7 +211,8 @@ enum Onboarding {
         return !all
     }
 
-    static func show(connections: Connections, onUseProvider: @escaping (Provider) -> Void, onFinish: @escaping () -> Void) {
+    static func show(connections: Connections, onUseProvider: @escaping (Provider) -> Void,
+                     onWakeToggled: @escaping (Bool) -> Void, onFinish: @escaping () -> Void) {
         if let w = window {
             model?.refresh()
             NSApp.activate(ignoringOtherApps: true)
@@ -212,6 +221,7 @@ enum Onboarding {
         }
         let m = OnboardingModel(connections: connections)
         m.onUseProvider = onUseProvider
+        m.onWakeToggled = onWakeToggled
         model = m
         let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 780, height: 560),
                          styleMask: [.titled, .closable, .fullSizeContentView], backing: .buffered, defer: false)
@@ -310,6 +320,7 @@ struct OnboardingView: View {
                         stepAccessibility
                         stepAI
                         stepCua
+                        stepWake
                         stepChrome
                     }
                     .padding(.horizontal, 22).padding(.top, 34).padding(.bottom, 16)
@@ -492,8 +503,24 @@ struct OnboardingView: View {
         }
     }
 
+    private var stepWake: some View {
+        StepRow(number: 5, done: false, active: false, optional: true,
+                title: L("\"하이 에이드\"로 부르기 (선택)", "Call it with \"Hey Aide\" (optional)"),
+                detail: L("켜면 키를 누르지 않고 \"하이 에이드\"라고 불러서 물어볼 수 있어요. 대신 마이크가 계속 듣고 있어요(메뉴바에 주황색 점). 듣는 소리는 이 맥 밖으로 나가지 않아요. 메뉴에서 언제든 바꿀 수 있어요.",
+                          "Turn this on to ask by saying \"Hey Aide\" instead of pressing a key. The microphone then keeps listening (orange dot in the menu bar). What it hears never leaves this Mac. You can change this any time in the menu.")) {
+            Toggle("", isOn: Binding(get: { model.wakeOn }, set: { model.setWake($0) }))
+                .toggleStyle(.switch).labelsHidden()
+                .disabled(!model.voiceDone)
+        } extra: {
+            if !model.voiceDone {
+                Text(L("1단계(목소리 허락)를 먼저 해 주세요.", "Finish step 1 (let Aide hear you) first."))
+                    .font(.system(size: 11)).foregroundStyle(.secondary)
+            }
+        }
+    }
+
     private var stepChrome: some View {
-        StepRow(number: 5, done: model.chromeConnected, active: current == 5 && !model.chromeConnected, optional: true,
+        StepRow(number: 6, done: model.chromeConnected, active: current == 5 && !model.chromeConnected, optional: true,
                 title: L("Chrome 확장 (선택)", "Chrome extension (optional)"),
                 detail: model.chromeInstalled && !model.chromeConnected
                     ? L("설치했어요. Chrome 이 켜져 있으면 곧 연결돼요.", "Installed. It connects once Chrome is open.")
@@ -512,8 +539,9 @@ struct OnboardingView: View {
             if model.essentialsDone {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(L("준비 끝! 이렇게 써 보세요", "All set! Try it")).font(.system(size: 12, weight: .semibold))
-                    Text(L("⌥ 를 누른 채 말하기 · ⌥⌘ 대화 창 · \"하이 에이드\" 부르기",
-                           "Hold ⌥ and talk · ⌥⌘ chat window · say \"Hey Aide\""))
+                    Text(model.wakeOn
+                         ? L("⌥ 를 누른 채 말하기 · ⌥⌘ 대화 창 · \"하이 에이드\" 부르기", "Hold ⌥ and talk · ⌥⌘ chat window · say \"Hey Aide\"")
+                         : L("⌥ 를 누른 채 말하기 · ⌥⌘ 대화 창", "Hold ⌥ and talk · ⌥⌘ chat window"))
                         .font(.system(size: 11)).foregroundStyle(.secondary)
                 }
             } else {

@@ -77,9 +77,14 @@ public enum AideSettings {
         set { d.set(newValue, forKey: "speakAnswers") }
     }
     /// "하이 에이드" 호출어로 자동 깨우기 (기본 켜짐)
+    /// 기본은 꺼짐 — 켜 두면 마이크가 계속 듣고 있어서, 새 사용자는 설정 도우미에서 직접 고른다
     public static var wakeWordEnabled: Bool {
-        get { d.object(forKey: "wakeWordEnabled") as? Bool ?? true }
+        get { d.object(forKey: "wakeWordEnabled") as? Bool ?? false }
         set { d.set(newValue, forKey: "wakeWordEnabled") }
+    }
+    /// 예전 버전(기본 켜짐)을 쓰던 사람은 따로 끈 적이 없으면 켜진 채로 둔다
+    public static func migrateWakeWordDefault(existingUser: Bool) {
+        if existingUser, d.object(forKey: "wakeWordEnabled") == nil { d.set(true, forKey: "wakeWordEnabled") }
     }
     /// 도구: true = 스킬·브라우저·웹·셸 등 전부, false = 빠르게(화면 조작만)
     public static var fullTools: Bool {
