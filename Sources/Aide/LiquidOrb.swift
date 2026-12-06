@@ -1,29 +1,62 @@
 import SwiftUI
 import AideCore
 
-/// 물방울 하나: 표면장력처럼 느리고 큰 물결만 남긴 말랑한 닫힌 곡선.
-/// wobble = 가장자리 출렁임, squash = 눌림(+면 납작, -면 길쭉), phase = 시간.
+/// 부드러운 잡음 (반복되지 않는 자연스러운 흔들림용). 정수 격자의 무작위 값을 매끈하게 잇는다.
+enum Noise {
+    static func hash(_ i: Int, _ seed: Int) -> Double {
+        var x = UInt64(bitPattern: Int64(i &* 374761393 &+ seed &* 668265263))
+        x = (x ^ (x >> 13)) &* 1274126177
+        x ^= x >> 16
+        return Double(x % 10000) / 5000 - 1          // -1…1
+    }
+    /// 1차원 값 잡음 (-1…1)
+    static func n1(_ t: Double, _ seed: Int) -> Double {
+        let i = Int(floor(t)), f = t - floor(t)
+        let u = f * f * f * (f * (f * 6 - 15) + 10)   // 부드러운 보간
+        return hash(i, seed) * (1 - u) + hash(i + 1, seed) * u
+    }
+    /// 여러 겹 (큰 흐름 + 잔 떨림)
+    static func fbm(_ t: Double, _ seed: Int) -> Double {
+        n1(t, seed) * 0.6 + n1(t * 2.1, seed + 17) * 0.28 + n1(t * 4.3, seed + 41) * 0.12
+    }
+}
+
+/// 물방울 하나. 가장자리 물결의 세기·방향이 잡음으로 계속 바뀌고(반복 없음),
+/// 무게중심이 흐르고, 가끔 혹이 가장자리를 따라 흘러간다.
 struct DropletShape: Shape {
-    var phase: Double
-    var wobble: CGFloat
-    var squash: CGFloat
-    /// 한쪽으로 볼록 끌려 나오는 방향(라디안, 화면 위가 -π/2)과 세기
-    var pullAngle: Double = 0
-    var pull: CGFloat = 0
+    var phase: Double                 // 시간(초) × 상태별 빠르기
+    var wobble: CGFloat               // 출렁임 전체 세기
+    var squash: CGFloat               // 눌림(+면 납작)
+    var pullAngle: Double = 0         // 끌려 나오는 방향
+    var pull: CGFloat = 0             // 끌림 세기
 
     func path(in rect: CGRect) -> Path {
         let c = CGPoint(x: rect.midX, y: rect.midY)
-        let r = min(rect.width, rect.height) / 2
-        let n = 96
+        let r = min(rect.width, rect.height) / 2 * 0.92
+        let t = phase
+        // 물결 2~6번째 고리: 세기와 방향이 잡음으로 천천히 바뀐다
+        var amps: [Double] = [], phs: [Double] = []
+        for k in 2...6 {
+            amps.append(Noise.fbm(t * (0.18 + Double(k) * 0.05), k * 11) * (1.0 / Double(k - 1)))
+            phs.append(Noise.fbm(t * 0.12 + Double(k), k * 7 + 3) * .pi * 2 + t * (k % 2 == 0 ? 0.35 : -0.27))
+        }
+        // 무게중심이 흐른다 (물이 한쪽으로 쏠림)
+        let sloshA = Noise.fbm(t * 0.15, 91) * .pi * 2
+        let slosh = 0.6 + 0.4 * Noise.fbm(t * 0.4, 92)
+        // 가장자리를 따라 흘러가는 혹
+        let lumpA = t * 0.55 + Noise.fbm(t * 0.07, 93) * 4
+        let lumpS = max(0, Noise.fbm(t * 0.21, 94)) * 1.6
+        let n = 128
         var pts: [CGPoint] = []
         for i in 0..<n {
             let th = Double(i) / Double(n) * 2 * .pi
-            // 큰 물결 두 개 + 아주 작은 물결 하나 (잔물결이 많으면 덩어리처럼 보인다)
-            let w = sin(2 * th + phase * 0.9) * 0.6 + sin(3 * th - phase * 1.3 + 0.8) * 0.3 + sin(4 * th + phase * 1.7 + 2) * 0.1
-            // 끌리는 쪽만 부드럽게 볼록 (cos^3 로 좁고 둥글게)
+            var w = 0.0
+            for (idx, k) in (2...6).enumerated() { w += amps[idx] * sin(Double(k) * th + phs[idx]) }
+            w += 0.35 * slosh * cos(th - sloshA)                         // 쏠린 쪽이 볼록
+            let dl = atan2(sin(th - lumpA), cos(th - lumpA))
+            w += lumpS * exp(-dl * dl / 0.18)                             // 흘러가는 혹 (가우시안)
             let facing = max(0, cos(th - pullAngle))
             let rr = r * (1 + wobble * CGFloat(w) + pull * CGFloat(facing * facing * facing))
-            // 눌림: 가로로 퍼지고 세로로 줄어든다 (넓이는 거의 그대로)
             let sx = 1 + squash, sy = 1 / (1 + squash)
             pts.append(CGPoint(x: c.x + CGFloat(cos(th)) * rr * sx, y: c.y + CGFloat(sin(th)) * rr * sy))
         }
@@ -106,18 +139,39 @@ struct LiquidOrb: View {
                 // 가장자리 굴절 (물방울 테두리 안쪽이 살짝 어둡다)
                 shape.stroke(Color.black.opacity(0.16), lineWidth: 3).blur(radius: 3)
                     .frame(width: d, height: d).clipShape(shape)
+                // 물속 빛 무늬: 밝은 얼룩 몇 개가 안에서 천천히 흘러다닌다
+                ZStack {
+                    ForEach(0..<4, id: \.self) { k in
+                        let px = Noise.fbm(t * 0.11 + Double(k) * 3.1, 200 + k) * 0.32
+                        let py = Noise.fbm(t * 0.09 + Double(k) * 5.7, 300 + k) * 0.32
+                        let a = 0.08 + 0.1 * max(0, Noise.fbm(t * 0.3, 400 + k))
+                        Ellipse()
+                            .fill(RadialGradient(colors: [(k % 2 == 0 ? Color.white : accent).opacity(a), .clear],
+                                                 center: .center, startRadius: 0, endRadius: d * 0.22))
+                            .frame(width: d * (0.42 + 0.1 * CGFloat(k % 2)), height: d * 0.3)
+                            .rotationEffect(.radians(Noise.fbm(t * 0.1, 500 + k) * 2))
+                            .offset(x: d * CGFloat(px), y: d * CGFloat(py))
+                    }
+                }
+                .frame(width: d, height: d)
+                .blendMode(.plusLighter)
+                .clipShape(shape)
                 // 위쪽 반사광
                 Ellipse()
                     .fill(LinearGradient(colors: [.white.opacity(0.55), .white.opacity(0)], startPoint: .top, endPoint: .bottom))
                     .frame(width: d * 0.48, height: d * 0.2)
                     .rotationEffect(.degrees(-24))
-                    .offset(x: -d * 0.14 + CGFloat(sin(t * 0.8)) * 1.5, y: -d * 0.27 + m.squash * d * 0.2)
+                    .offset(x: -d * 0.14 + CGFloat(Noise.fbm(t * 0.2, 700)) * d * 0.05,
+                            y: -d * 0.27 + m.squash * d * 0.2 + CGFloat(Noise.fbm(t * 0.17, 701)) * d * 0.03)
                     .blur(radius: 0.6)
                 if let glyph = LogoGlyph.image(for: provider) {
                     Image(nsImage: glyph).resizable().interpolation(.high)
                         .frame(width: d * 0.44, height: d * 0.44)
                         .scaleEffect(x: 1 + m.squash * 0.6, y: 1 / (1 + m.squash * 0.6))
-                        .rotationEffect(.radians(m.logoTilt))
+                        // 물에 떠 있는 듯 둥실거리고, 물방울보다 조금 늦게 흔들린다
+                        .rotationEffect(.radians(m.logoTilt + Noise.fbm(t * 0.35 - 0.4, 600) * 0.12))
+                        .offset(x: CGFloat(Noise.fbm(t * 0.3 - 0.5, 601)) * d * 0.05,
+                                y: CGFloat(Noise.fbm(t * 0.27 - 0.5, 602)) * d * 0.05)
                         .shadow(color: .black.opacity(provider == .codex ? 0.55 : 0.25), radius: provider == .codex ? 3 : 2)   // 밝은 배경에서도 보이게
                         .shadow(color: accent.opacity(0.4), radius: 6)
                         .allowsHitTesting(false)
@@ -162,22 +216,22 @@ struct LiquidOrb: View {
     /// 상태별 물방울 움직임
     private func motion(_ t: Double) -> (phase: Double, wobble: CGFloat, squash: CGFloat, logoTilt: Double) {
         let speaking = state == .speaking || (state == .idle && model.isSpeaking())
-        var phase = t * 0.6, wobble: CGFloat = 0.025, squash: CGFloat = 0.02 * CGFloat(sin(t * 1.4)), tilt = 0.0
+        var phase = t * 0.8, wobble: CGFloat = 0.07, squash: CGFloat = 0.03 * CGFloat(Noise.fbm(t * 0.5, 800)), tilt = 0.0
         switch state {
         case .listening:
             // 목소리만큼 위아래로 눌렸다 퍼진다 (탄성)
-            phase = t * 0.9
-            wobble = 0.03 + model.level * 0.05
+            phase = t * 1.2
+            wobble = 0.07 + model.level * 0.08
             squash = model.level * 0.16 * CGFloat(sin(t * 7)) + 0.03 * CGFloat(sin(t * 2))
         case .thinking:
             // 안에서 물이 천천히 도는 듯 모양이 굴러간다
-            phase = t * 1.6
-            wobble = 0.05
+            phase = t * 1.8
+            wobble = 0.09
             squash = 0.03 * CGFloat(sin(t * 1.8))
             tilt = sin(t * 1.2) * 0.12
         case .working:
-            phase = t * 2.6
-            wobble = 0.06
+            phase = t * 2.8
+            wobble = 0.1
             squash = 0.04 * CGFloat(sin(t * 3))
             tilt = sin(t * 2) * 0.15
         case .error:
@@ -185,9 +239,9 @@ struct LiquidOrb: View {
             squash = 0.04 * CGFloat(sin(t * 18)) * CGFloat(max(0, 1 - (t.truncatingRemainder(dividingBy: 2))))
         default:
             if speaking {
-                phase = t * 1.1
+                phase = t * 1.3
                 let out = model.outputLevel()
-                wobble = 0.03 + out * 0.05
+                wobble = 0.07 + out * 0.07
                 // 실제 소리가 크면 크게 눌렸다 퍼진다 (소리 크기를 못 재면 리듬으로)
                 squash = out > 0.01 ? out * 0.12 * CGFloat(sin(t * 9)) : 0.07 * CGFloat(sin(t * 6.5)) * CGFloat(abs(sin(t * 2.1)))
             }
