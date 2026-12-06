@@ -2,6 +2,7 @@
 // index.html 의 2D 물방울 스크립트가 window.aideDrop(출렁임 세기·마이크 크기·누른 자리)을 넘겨준다.
 // WebGL 이 안 되면 아무것도 안 하고, 2D 물방울이 그대로 보인다.
 import * as THREE from "three";
+import { createStory } from "./story3d.js";
 
 const bridge = window.aideDrop;
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -195,6 +196,7 @@ function start() {
   });
 
   let tapSlot = 0, energy = 0, amp = 0.07, lvl = 0, time = 0, last = performance.now();
+  const story = createStory({ scene, camera, renderer, small, reduce });
   function render(now) {
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     time += dt * (reduce ? 0.3 : 1);
@@ -231,7 +233,9 @@ function start() {
     if (!cur.ready) { cur.p.copy(tp); cur.s = ts; cur.ready = true; }
     const f = Math.min(1, dt * 6);
     cur.p.lerp(tp, f); cur.s += (ts - cur.s) * f;
-    drop.position.copy(cur.p); drop.scale.setScalar(cur.s);
+    const vis = story ? story.update(dt, time, energy) : 1;   // 입자 이야기 동안엔 물방울이 흩어져 사라진다
+    drop.position.copy(cur.p); drop.scale.setScalar(Math.max(0.0001, cur.s * vis));
+    drop.visible = vis > 0.01;
     const docH = Math.max(1, document.documentElement.scrollHeight - vh);
     bgU.uScroll.value = sy / docH;
 

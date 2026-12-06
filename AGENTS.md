@@ -345,6 +345,7 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
 - 다운로드 버튼은 브라우저에서 `api.github.com/repos/whrjsgnl03/Aide/releases/latest`를 읽어 `Aide.dmg` 주소·버전·크기를 채운다 → **새 Release를 올리면 사이트는 고칠 필요 없음.** Release가 없으면 "곧 공개"로 저장소를 가리킨다. DMG(370MB+)는 Pages 파일 한도(100MB) 때문에 사이트에 넣지 않는다.
 - 디자인(2026-12-07~): **검은 바탕 + 리퀴드 글래스**. 뒤에 물방울 색(청록·보라·분홍+파랑) 빛 4개가 천천히 떠다니고(`.aurora`, 고정 배경), 섹션마다 큰 유리판(`.glass.panel`: `backdrop-filter: blur+saturate`, 빛 받는 테두리 `::before`, 마우스 따라가는 반사광 `::after` + `--mx/--my`). Chromium 에서만 메뉴 막대·버튼·안내줄에 SVG 굴절 필터(`.lq` → `backdrop-filter: url(#liquid)`; 사파리·파이어폭스는 이 값을 못 읽어 블러가 통째로 빠지므로 JS로 Chromium 일 때만 붙인다). ⚠ `body`에 배경색을 주면 뒤의 빛 층(z-index 음수)을 덮는다 — 검정은 `html`에만.
 - 가운데 물방울은 앱과 같은 물리(n=2…8, Rayleigh·Lamb)로 캔버스에 그림. ⌥를 누르고 있으면(휴대폰은 물방울 길게 누르기) 듣는 흉내 + 예시 질문·답.
+- **스크롤 이야기 (`story3d.js`, `#story`)**: 첫 화면 아래 글 섹션(부르는 법·시킬 일·기능)을 대신한다. 입자 1만 개(휴대폰 5200)가 장면 10개(`ORDER`: 물방울 구 → ⌥ 키 → "하이 에이드"/"Hey Aide" 글자 → 소리 막대 → 눈 → 커서+클릭 물결 → 브라우저 → 동그라미+화살표 → Claude/Codex/AGY → 물방울 실루엣) 사이를 스크롤에 따라 흩어졌다 뭉치며 바뀐다. 모양은 2D 캔버스에 흰색으로 그려 칠해진 점에서 뽑는다(`SHAPES`, 새 장면은 함수 하나 + `.chap` 하나 + EN `s.Nt/s.Np`). 구간마다 시작·끝 모양만 GPU 속성(`position`=from, `aTo`)에 넣고 `uMix`로 섞음. 마우스가 밀어내고, 누르면 터졌다 다시 모이고, ⌥ 누르면 떨림. 장면에 들어가면 3D 물방울이 사라지고(입자로 흩어지는 것처럼), 끝나면 다시 나타난다. 글 장면은 `sampleCanvas`의 마지막 인자(크기)로 넓이를 맞춘다(설명 글을 덮지 않게).
 - 한국어/English: 한국어는 HTML에, 영어는 스크립트의 `EN` 표에 (`data-t` 키). **글을 고치면 두 언어 다.** 설정 도우미 그림은 `--render-setup site/assets/setup-ko.png ko`/`en`으로 다시 만든다.
 - 확인 방법: `cd site && python3 -m http.server 8765` + **puppeteer-core**(설치된 Chrome, `--use-angle=swiftshader --enable-unsafe-swiftshader`)로 스크롤·⌥ 누르기까지 시험(스크래치에 `npm i puppeteer-core`). 단순 캡처는 headless Chrome `--screenshot`(**`--disable-gpu` 필수** — 없으면 캔버스가 비어 찍힌다. 창 높이를 아주 크게(2000+) 잡아도 물방울이 안 찍힐 때가 있다). ⚠ headless 에선 `requestAnimationFrame`이 안 돌아 물방울이 정지 화면으로 찍히고, iframe 안 캔버스는 비어 보인다(실제 브라우저 문제 아님). 그래서 첫 장면을 바로 그리게 해 두었다.
 
@@ -490,4 +491,7 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
 19. **three.js 3D 애니메이션 + Vercel 배포** (요청: "three.js를 통해서 … 애니메이션 넣어줘 그리고 github.io 말고 vercel로 배포해줘")
    - 추가: `site/drop3d.js`, `site/vendor/`(three 0.187 + LICENSE), `site/vercel.json`(캐시 헤더), `site/.vercelignore`, `site/.gitignore`. 수정: `site/index.html`(`window.aideDrop` 다리, `.stage3d` CSS, importmap). 삭제: `.github/workflows/pages.yml`. GitHub Pages 끔, 저장소 홈페이지 링크·README 주소를 Vercel 로.
    - 검증: puppeteer + SwiftShader 로 첫 화면·⌥ 누른 상태·스크롤 상태 캡처, 3D 켜짐 확인, 오류는 Release 없음 404 하나뿐. 배포 주소 200, `/.env.local` 404 확인. 실제 GPU 에서의 부드러움(초당 프레임)·사파리·휴대폰 실기기는 미확인(소프트웨어 렌더링은 7fps).
+20. **스크롤하면 입자가 모양을 바꾸며 설명** (요청: "글로 설명하지 말고 스크롤 하면 입자 같은 것들이 뭉치고 풀어지며 형체를 바꾸면서 인터렉티브하게")
+   - 추가: `site/story3d.js`. 수정: `site/drop3d.js`(이야기 연결, 물방울 숨기기), `site/index.html`(`#call`·`#do`·`#features` 섹션 → `#story` 10장면 + CSS + 영어 문구, 메뉴 링크 `#story`). 설치·필요한 것·FAQ 유리판은 그대로.
+   - 검증: puppeteer + SwiftShader 로 10장면 각각, 옮겨 가는 중간, 영어 전환(글자 모양 다시 만듦), 휴대폰(390×844) 캡처 확인, 페이지 오류 없음. 영어 문구에 `it's` 아포스트로피가 따옴표로 바뀌어 JS 가 깨질 뻔한 것 고침(json.dumps 로 다시 씀). 실제 GPU 부드러움·터치 기기 실사용은 미확인. Vercel 배포.
 

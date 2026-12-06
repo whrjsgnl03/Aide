@@ -186,6 +186,31 @@
   footer { padding: 36px 0 48px; color: var(--faint); font-size: 13px; }
   footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
 
+
+  /* ── 스크롤 이야기 (입자) ── */
+  #story { padding: 18px 0; }
+  .chaps { max-width: 1080px; width: calc(100% - 48px); margin: 0 auto; display: grid; gap: 28px; }
+  .chap .num { display: block; font: 600 12px/1 -apple-system, sans-serif; letter-spacing: .25em; color: var(--faint); margin-bottom: 14px; }
+  .chap h2 { font-size: clamp(30px, 4.4vw, 56px); line-height: 1.12; margin: 0 0 14px; }
+  .chap p { margin: 0; color: var(--soft); font-size: 18px; max-width: 26em; }
+  .rail, .hint { display: none; }
+  .three-on #story { height: calc(10 * 85vh + 100vh); padding: 0; }
+  .three-on .story-pin { position: sticky; top: 0; height: 100vh; overflow: hidden; }
+  .three-on .chaps { display: block; position: absolute; inset: 0; width: auto; max-width: none; margin: 0; }
+  .three-on .chap { position: absolute; left: max(24px, calc(50vw - 516px)); top: 50%; width: min(460px, 40vw);
+                    opacity: 0; transform: translateY(-38%); filter: blur(8px); pointer-events: none;
+                    transition: opacity .55s ease, transform .7s cubic-bezier(.2,.8,.2,1), filter .55s; }
+  .three-on .chap.on { opacity: 1; transform: translateY(-50%); filter: none; }
+  .three-on .rail { display: flex; flex-direction: column; gap: 10px; position: absolute; right: max(20px, calc(50vw - 560px)); top: 50%; transform: translateY(-50%); }
+  .rail i { width: 6px; height: 6px; border-radius: 50%; background: rgba(255,255,255,.22); transition: all .35s; }
+  .rail i.on { height: 22px; border-radius: 3px; background: linear-gradient(var(--teal), var(--violet), var(--pink)); box-shadow: 0 0 12px rgba(143,120,245,.8); }
+  .three-on .hint { display: block; position: absolute; left: 0; right: 0; bottom: 28px; text-align: center; font-size: 13px; color: var(--faint); letter-spacing: .02em; }
+  @media (max-width: 860px) {
+    .three-on .chap { left: 24px; right: 24px; width: auto; top: auto; bottom: 64px; text-align: center; transform: translateY(20px); }
+    .three-on .chap.on { transform: none; }
+    .three-on .chap p { margin: 0 auto; font-size: 16px; }
+    .three-on .rail { right: 12px; }
+  }
   @media (max-width: 860px) {
     .hero, .install, .twocol { grid-template-columns: 1fr; }
     .hero { padding-top: 28px; }
@@ -214,7 +239,7 @@
 <nav class="glass">
     <a class="brand" href="#"><img src="assets/icon-512.png" alt="">Aide</a>
     <div class="navlinks">
-      <a href="#do" data-t="nav.do">할 수 있는 일</a>
+      <a href="#story" data-t="nav.do">할 수 있는 일</a>
       <a href="#install" data-t="nav.install">설치</a>
       <a href="#faq" data-t="nav.faq">자주 묻는 질문</a>
       <a href="https://github.com/whrjsgnl03/Aide">GitHub</a>
@@ -243,48 +268,24 @@
   </header>
 </div>
 
-<section id="call"><div class="glass panel">
-  <h2 data-t="call.title">부르는 방법은 세 가지</h2>
-  <p class="sub" data-t="call.sub">어떤 앱을 보고 있든 그 자리에서 바로 불러요. 앱을 열거나 창을 바꿀 필요가 없어요.</p>
-  <div class="ways">
-    <div class="way"><div class="keys"><kbd>⌥</kbd><span data-t="call.hold" style="font-size:15px;color:var(--soft)">길게</span></div>
-      <h3 data-t="call.1t">누르고 말하기</h3><p data-t="call.1p">Option 을 누른 채 말하고 떼면 질문이 가요.</p></div>
-    <div class="way"><div class="keys"><kbd>⌥</kbd><kbd>⌘</kbd></div>
-      <h3 data-t="call.2t">글로 묻기</h3><p data-t="call.2p">대화 창이 열려요. 한 번 더 누르면 닫혀요.</p></div>
-    <div class="way"><div class="keys"><span class="say" data-t="call.wake">“하이 에이드”</span></div>
-      <h3 data-t="call.3t">이름 부르기</h3><p data-t="call.3p">손을 안 대고 불러요. 원할 때만 켜요(기본은 꺼짐).</p></div>
+<section id="story">
+  <div class="story-pin">
+    <div class="chaps">
+      <div class="chap"><span class="num">01</span><h2 data-t="s.0t">부를 때만 나타나요</h2><p data-t="s.0p">평소엔 메뉴바에 조용히 있어요. 어떤 앱을 보고 있든 그 자리에서 불러요.</p></div>
+      <div class="chap"><span class="num">02</span><h2 data-t="s.1t">⌥ 길게 누르고 말하기</h2><p data-t="s.1p">떼면 질문이 가요. ⌥⌘ 를 누르면 글로 물어요.</p></div>
+      <div class="chap"><span class="num">03</span><h2 data-t="s.2t">“하이 에이드”라고 불러도 돼요</h2><p data-t="s.2p">손을 안 대고 불러요. 원할 때만 켜요.</p></div>
+      <div class="chap"><span class="num">04</span><h2 data-t="s.3t">목소리는 맥 안에서 글이 돼요</h2><p data-t="s.3p">답은 소리로 읽어 줘요. 오프라인 목소리가 들어 있어요.</p></div>
+      <div class="chap"><span class="num">05</span><h2 data-t="s.4t">보고 있는 화면을 같이 봐요</h2><p data-t="s.4p">“이거 뭐야?”가 그냥 통해요.</p></div>
+      <div class="chap"><span class="num">06</span><h2 data-t="s.5t">대신 클릭하고 입력해요</h2><p data-t="s.5p">내 마우스와 키보드는 그대로. 뒤에서 조용히 해요.</p></div>
+      <div class="chap"><span class="num">07</span><h2 data-t="s.6t">Chrome은 글로 바로 읽어요</h2><p data-t="s.6p">로그인된 내 Chrome 그대로, 화면 사진 없이 훨씬 빠르게.</p></div>
+      <div class="chap"><span class="num">08</span><h2 data-t="s.7t">화면에 그려서 알려 줘요</h2><p data-t="s.7p">동그라미, 화살표, 번호로 “여기예요”.</p></div>
+      <div class="chap"><span class="num">09</span><h2 data-t="s.8t">쓰던 AI 구독 그대로</h2><p data-t="s.8p">Claude · Codex · Antigravity — API 키도 추가 요금도 없어요.</p></div>
+      <div class="chap"><span class="num">10</span><h2 data-t="s.9t">이제 불러 보세요</h2><p data-t="s.9p">설치는 2분이면 돼요 ↓</p></div>
+    </div>
+    <div class="rail" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="hint" data-t="s.hint">입자를 건드려 보세요 · 누르면 터져요</div>
   </div>
-</div></section>
-
-<section id="do"><div class="glass panel">
-  <h2 data-t="do.title">이런 걸 시켜 보세요</h2>
-  <p class="sub" data-t="do.sub">묻기만 하는 게 아니라, 보고 있는 화면에서 직접 해 줘요.</p>
-  <div class="talk">
-    <div class="turn"><div class="you" data-t="do.1q">“지금 보고 있는 이 페이지 세 줄로 요약해 줘.”</div>
-      <div class="aide" data-t="do.1a"><b>Chrome 탭을 바로 읽고</b> 핵심만 소리로 읽어 줘요.<small>Chrome 확장 · 화면 사진 없이 빠르게</small></div></div>
-    <div class="turn"><div class="you" data-t="do.2q">“설정 버튼이 어디 있어?”</div>
-      <div class="aide" data-t="do.2a">그 자리에 <b>빨간 동그라미를 그려서</b> 알려 줘요.<small>화면 위에 직접 그리기</small></div></div>
-    <div class="turn"><div class="you" data-t="do.3q">“다운로드 폴더 사진들 날짜순으로 이름 바꿔 줘.”</div>
-      <div class="aide" data-t="do.3a"><b>파일을 정리하고</b> 한 일을 짧게 말해요.<small>파일·폴더·터미널 작업</small></div></div>
-    <div class="turn"><div class="you" data-t="do.4q">“이 양식 내 정보로 채워 줘.”</div>
-      <div class="aide" data-t="do.4a"><b>뒤에서 대신 입력해요.</b> 제출처럼 되돌릴 수 없는 일은 꼭 먼저 물어봐요.<small>마우스를 뺏지 않는 화면 조작</small></div></div>
-  </div>
-</div></section>
-
-<section id="features"><div class="glass panel">
-  <h2 data-t="f.title">작지만 꽤 많이 해요</h2>
-  <p class="sub" data-t="f.sub">메뉴바에 조용히 있다가, 부를 때만 물방울이 떠요.</p>
-  <div class="features">
-    <div class="feat"><h3 data-t="f.1t">쓰던 AI 그대로</h3><p data-t="f.1p">Claude Code, OpenAI Codex, Google Antigravity 중 이미 구독한 걸 써요. API 키도, 추가 요금도 없어요. 메뉴에서 언제든 바꿔요.</p></div>
-    <div class="feat"><h3 data-t="f.2t">화면을 봐요</h3><p data-t="f.2p">질문할 때 보고 있던 창을 같이 보내서 “이거 뭐야?”가 그냥 통해요.</p></div>
-    <div class="feat"><h3 data-t="f.3t">대신 눌러요</h3><p data-t="f.3p">앱을 뒤에서 클릭하고 입력해요. 내 마우스와 키보드는 그대로 쓸 수 있어요.</p></div>
-    <div class="feat"><h3 data-t="f.4t">Chrome은 훨씬 빠르게</h3><p data-t="f.4p">확장을 깔면 웹페이지를 사진 대신 글로 바로 읽고 눌러요. 로그인된 내 Chrome 그대로요.</p></div>
-    <div class="feat"><h3 data-t="f.5t">화면에 그려서 설명해요</h3><p data-t="f.5p">동그라미, 화살표, 번호를 화면 위에 바로 그리거나 그림판에 도식을 그려요.</p></div>
-    <div class="feat"><h3 data-t="f.6t">소리로 읽어 줘요</h3><p data-t="f.6p">앱 안에 들어 있는 오프라인 목소리(Supertonic 3)로 바로 읽어요. 맥 목소리나 Gemini·OpenAI 목소리도 골라요.</p></div>
-    <div class="feat"><h3 data-t="f.7t">한국어 / English</h3><p data-t="f.7p">메뉴, AI의 답, 음성 인식, 목소리까지 한 번에 바뀌어요.</p></div>
-    <div class="feat"><h3 data-t="f.8t">알아서 업데이트</h3><p data-t="f.8p">새 버전이 나오면 쉬고 있을 때 설치해요. 같은 서명이 아니면 설치하지 않아요.</p></div>
-  </div>
-</div></section>
+</section>
 
 <section id="install"><div class="glass panel install">
   <div>
@@ -353,6 +354,17 @@
 <script>
 /* ───────── 글자 (한국어 / English) ───────── */
 const EN = {
+  "s.0t": "Only there when you call", "s.0p": "Quiet in the menu bar until you need it — call it from any app.",
+  "s.1t": "Hold ⌥ and talk", "s.1p": "Let go and it's sent. Press ⌥⌘ to type instead.",
+  "s.2t": "Or just say “Hey Aide”", "s.2p": "Hands-free. Only if you turn it on.",
+  "s.3t": "Your voice stays on your Mac", "s.3p": "Answers are read aloud, with a built-in offline voice.",
+  "s.4t": "It sees what you see", "s.4p": "“What is this?” just works.",
+  "s.5t": "It clicks and types for you", "s.5p": "Your mouse and keyboard stay yours. It works quietly in the background.",
+  "s.6t": "Reads Chrome as text", "s.6p": "Your own logged-in Chrome — much faster than screenshots.",
+  "s.7t": "Draws on your screen to explain", "s.7p": "Circles, arrows and numbers that say “right here”.",
+  "s.8t": "Runs on the AI you already pay for", "s.8p": "Claude · Codex · Antigravity — no API keys, no extra cost.",
+  "s.9t": "Now give it a call", "s.9p": "Setup takes two minutes ↓",
+  "s.hint": "Touch the particles · click to burst",
   "nav.do": "What it does", "nav.install": "Install", "nav.faq": "FAQ",
   "hero.title": "Talk.<br><span class=\"shine\">Your Mac does it.</span>",
   "hero.lede": "Hold ⌥ and talk. Aide sees your screen, answers, and clicks and types for you — a voice assistant for Mac that runs on the AI subscription you already have.",
