@@ -5,6 +5,7 @@ format = "UDZO"
 files = [app]
 symlinks = {"Applications": "/Applications"}
 background = defines["bg"]
+icon = defines["icon"]                      # 열었을 때 디스크 아이콘
 window_rect = ((200, 140), (660, 420))      # background.py 의 W, H 와 같게
 icon_size = 128
 text_size = 13

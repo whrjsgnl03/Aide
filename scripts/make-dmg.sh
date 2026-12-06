@@ -23,6 +23,8 @@ tiffutil -cathidpicheck "$BG/background.png" "$BG/background@2x.png" -out "$BG/b
 mkdir -p dist
 OUT="dist/Aide.dmg"
 rm -f "$OUT"
-"$VENV/bin/dmgbuild" -s scripts/dmg/settings.py -D app="$APP" -D bg="$BG/background.tiff" "Aide" "$OUT" >/dev/null
+"$VENV/bin/dmgbuild" -s scripts/dmg/settings.py -D app="$APP" -D bg="$BG/background.tiff" -D icon=Resources/AppIcon.icns "Aide" "$OUT" >/dev/null
+# .dmg 파일 자체에도 Aide 아이콘 (Finder·바탕화면에서 보이는 모양)
+osascript -l JavaScript -e 'ObjC.import("AppKit"); const a=$.NSProcessInfo.processInfo.arguments; const n=a.count; $.NSWorkspace.sharedWorkspace.setIconForFileOptions($.NSImage.alloc.initWithContentsOfFile(a.objectAtIndex(n-2)), a.objectAtIndex(n-1), 0)' Resources/AppIcon.icns "$PWD/$OUT" >/dev/null
 rm -rf "$APP"
 echo "DMG 완료: $OUT ($(du -h "$OUT" | cut -f1))"

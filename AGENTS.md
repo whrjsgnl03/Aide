@@ -395,3 +395,7 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
    - 왜 dmgbuild: AppleScript로 Finder를 조작하면 창이 뜨고 포커스를 뺏는다(§3-3). dmgbuild는 .DS_Store를 직접 쓴다.
    - 검증: DMG 마운트 → `.background.tiff`, `.DS_Store`, Aide.app, Applications 확인, 서명 통과. 배경+아이콘 합성 미리보기로 모양 확인. 실제 Finder 창 모습은 사용자 확인.
    - 주의: Finder가 다크 모드면 아이콘 이름이 흰 글자라 밝은 배경에서 잘 안 보일 수 있다.
+5. **DMG 아이콘** (요청: "dmg 파일 앱 프로필도 넣어줘")
+   - `scripts/dmg/settings.py`에 `icon` → 열었을 때 디스크 아이콘(`.VolumeIcon.icns`). `scripts/make-dmg.sh`에서 `NSWorkspace.setIcon`(osascript JXA)으로 `.dmg` 파일 자체에도 Aide 아이콘.
+   - 검증: DMG 안 `.VolumeIcon.icns` 확인, `NSWorkspace.iconForFile(dist/Aide.dmg)`가 Aide 아이콘을 돌려줌.
+   - 주의: 파일 아이콘은 확장 속성(리소스 포크)에 저장된다 → 웹 업로드·메신저로 보내면 받는 쪽에선 일반 DMG 모양으로 보일 수 있다(열면 디스크 아이콘·배경은 그대로).
