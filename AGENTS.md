@@ -469,3 +469,4 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
    - 추가: `AideCore/Updates.swift`, `Tests/AideCoreTests/UpdatesTests.swift`(5개), `Aide/Updater.swift`, `VERSION`(1.0.0), `scripts/release.sh`. 수정: `Settings`(`autoUpdate`), `MenuBarController`(업데이트 확인·새 버전 설치·자동으로 업데이트·버전 표시), `AppDelegate`(시작·활동 기록·다시 켜도 되는지), `build-app.sh`(버전), README 두 개(업데이트 항목, 새 버전 올리는 법).
    - 왜 Sparkle 안 씀: 따로 서명 키·appcast 호스팅이 필요하고 이미 GitHub Releases·자체 서명 인증서가 있어서 그걸로 충분.
    - 검증: 테스트 257개 통과. **실제 끝까지 시험**: 임시 폴더에 1.0.0 개발용 앱 → 가짜 1.0.1 Release(file://) → 10초 만에 받기·서명 확인 통과·바꿔 끼우기·다시 켜짐(버전 1.0.1 확인). **다른 서명(ad-hoc) 1.0.2는 "서명이 지금 앱과 달라서 설치하지 않았어요"로 거부**, 버전 그대로. 시험 뒤 개발용 설정·파일·마운트 정리. 설치된 앱(1.0.0, 인증서 서명 확인)에 반영·재시작. GitHub 에 아직 Release 가 없어 실제 GitHub 경로(404 → 조용히 넘어감)만 확인, 진짜 Release 로는 아직 안 해 봄.
+16. **DMG 다시 만듦**: 업데이트 기능 포함 (`dist/Aide.dmg` 372MB, 버전 1.0.0, Aide Self Sign 인증서 서명·검증 통과).
