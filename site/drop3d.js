@@ -202,7 +202,9 @@ function start() {
     time += dt * (reduce ? 0.3 : 1);
 
     // 2D 스크립트가 보낸 상태
-    const drive = bridge.drive, level = bridge.level;
+    const st = story ? story.update(dt, time, energy) : null;   // 스크롤 이야기: 물방울이 해설자가 된다
+    const drive = bridge.drive, level = Math.max(bridge.level, st ? st.speak * st.w : 0);
+    if (st && st.click && st.w > 0.5) bridge.taps.push({ angle: Math.PI * 0.75, strength: 2.2 });
     while (bridge.taps.length) {
       const t = bridge.taps.shift();
       const dir = new THREE.Vector3(Math.cos(t.angle), -Math.sin(t.angle), 0.6).normalize();
@@ -229,13 +231,13 @@ function start() {
     const heroS = r.width * 0.33 * worldPerPx();
     const parkP = small ? toWorld(innerWidth * 0.5, vh * 0.55) : toWorld(innerWidth * 0.84, vh * 0.55);
     const parkS = heroS * (small ? 1.2 : 1.3);
-    const tp = heroP.lerp(parkP, k), ts = THREE.MathUtils.lerp(heroS, parkS, k) * (1 + lvl * 0.06);
+    let tp = heroP.lerp(parkP, k), ts = THREE.MathUtils.lerp(heroS, parkS, k);
+    if (st && st.w > 0) { tp = tp.lerp(st.pos, st.w); ts = THREE.MathUtils.lerp(ts, st.scale, st.w); }
+    ts *= 1 + lvl * 0.08;
     if (!cur.ready) { cur.p.copy(tp); cur.s = ts; cur.ready = true; }
-    const f = Math.min(1, dt * 6);
+    const f = Math.min(1, dt * (st && st.w > 0.5 ? st.follow : 6));
     cur.p.lerp(tp, f); cur.s += (ts - cur.s) * f;
-    const vis = story ? story.update(dt, time, energy) : 1;   // 입자 이야기 동안엔 물방울이 흩어져 사라진다
-    drop.position.copy(cur.p); drop.scale.setScalar(Math.max(0.0001, cur.s * vis));
-    drop.visible = vis > 0.01;
+    drop.position.copy(cur.p); drop.scale.setScalar(cur.s);
     const docH = Math.max(1, document.documentElement.scrollHeight - vh);
     bgU.uScroll.value = sy / docH;
 

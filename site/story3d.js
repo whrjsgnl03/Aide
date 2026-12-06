@@ -169,7 +169,7 @@ export function createStory({ scene, camera, renderer, small, reduce }) {
   let time = 0, pendingBurst = null;
   story.addEventListener("pointerdown", e => { const p = toPlane(e.clientX, e.clientY); if (p) pendingBurst = p; });
 
-  let seg = 0, active = -1;
+  let seg = 0, active = -1, pSmooth = 0;
   function setSegment(k) {
     if (k === seg) return;
     seg = k;
@@ -182,35 +182,115 @@ export function createStory({ scene, camera, renderer, small, reduce }) {
     const s = seg; seg = -1; setSegment(s);
   }
 
+  // ── 물방울 해설: 자막처럼 한 글자씩 + (켜면) 소리로 읽기. 그동안 물방울이 말하듯 출렁인다
+  let typing = false, typeTimer = 0, voiceOn = false, talking = false;
+  const voiceBtn = document.getElementById("voiceBtn");
+  const synth = window.speechSynthesis;
+  if (voiceBtn) {
+    if (!synth) voiceBtn.hidden = true;
+    voiceBtn.addEventListener("click", () => {
+      voiceOn = !voiceOn; voiceBtn.classList.toggle("on", voiceOn);
+      if (voiceOn && active >= 0) say(active); else synth?.cancel();
+    });
+  }
+  function say(i) {
+    if (!voiceOn || !synth) return;
+    const c = chaps[i]; synth.cancel();
+    const u = new SpeechSynthesisUtterance(c.querySelector("h2").textContent + ". " + c.querySelector("p").textContent.replace("↓", ""));
+    u.lang = lang === "ko" ? "ko-KR" : "en-US";
+    const v = synth.getVoices().find(v => v.lang.replace("_", "-").startsWith(lang === "ko" ? "ko" : "en"));
+    if (v) u.voice = v;
+    u.rate = 1.05;
+    u.onstart = () => talking = true; u.onend = u.onerror = () => talking = false;
+    synth.speak(u);
+  }
+  function narrate(i) {
+    clearInterval(typeTimer);
+    const p = chaps[i].querySelector("p"), text = p.textContent;
+    p.textContent = "";
+    const spans = [...text].map(ch => { const e = document.createElement("span"); e.className = "ch"; e.textContent = ch; p.append(e); return e; });
+    let n = 0; typing = true;
+    typeTimer = setInterval(() => {
+      for (let j = 0; j < 2 && n < spans.length; j++) spans[n++].classList.add("v");
+      if (n >= spans.length) { clearInterval(typeTimer); typing = false; }
+    }, 45);
+    say(i);
+  }
+
+  // ── 장면마다 물방울이 있을 자리 (모양 좌표, 반지름). null = 설명 글 옆에서 해설
+  const SC = small ? 0.72 : 1;
+  let clickAt = 0;
+  const pose = (i, t) => {
+    switch (ORDER[i]) {
+      case "drop":    return { a: [0, 0], s: 1.0 };                                          // 입자 구름 한가운데
+      case "option":  return { a: [1.5, 1.35 + Math.abs(Math.sin(t * 2.2)) * 0.15], s: 0.42 }; // 키 옆에서 콩콩
+      case "wake":    return { a: null, s: 0.5 };
+      case "voice":   return { a: [-2.05, 0], s: 0.55, loud: true };                         // 자기 목소리 막대 옆
+      case "eye":     return { a: [Math.sin(t * 0.8) * 0.12, Math.cos(t * 0.55) * 0.07], s: 0.34 }; // 눈동자가 됨
+      case "cursor":  return { a: [-0.525, 1.115], s: 0.3, click: true };                    // 커서 끝에서 클릭
+      case "browser": { const q = t * 0.45, line = Math.floor(q) % 4, f = q - Math.floor(q);  // 글줄을 따라 읽음
+                        return { a: [-1.45 + f * 1.85, [0.39, 0.07, -0.26, -0.59][line] + 0.16], s: 0.2 }; }
+      case "draw":    return { a: [0.525 + Math.cos(t * 1.4) * 1.05, 0.39 + Math.sin(t * 1.4) * 0.78], s: 0.22 }; // 동그라미를 그림
+      case "ais":     { const j = Math.floor(t / 1.6) % 3;                                    // AI 사이를 옮겨 다님
+                        return { a: [-2.05, [0.92, 0, -0.92][j]], s: 0.36 }; }
+      case "tear":    return { a: [0, -0.5], s: 1.02 };                                      // 물방울 모양을 채움
+    }
+    return { a: null, s: 0.5 };
+  };
+  const out = { w: 0, pos: new THREE.Vector3(), scale: 1, speak: 0, click: false, follow: 3 };
+  const toWorldPx = (x, y) => toPlane(x, y) || new THREE.Vector3();
+
   return {
     update(dt, t, energy) {
       time = t; U.uTime.value = t;
       relang(document.documentElement.lang === "ko" ? "ko" : "en");
       const vh = innerHeight, r = story.getBoundingClientRect();
       const span = Math.max(1, r.height - vh);
-      const p = THREE.MathUtils.clamp(-r.top / span, 0, 1) * (ORDER.length - 1);
+      const pTarget = THREE.MathUtils.clamp(-r.top / span, 0, 1) * (ORDER.length - 1);
+      pSmooth += (pTarget - pSmooth) * Math.min(1, dt * 2.2);       // 휙 내려도 천천히 따라감
+      if (Math.abs(pTarget - pSmooth) > 3) pSmooth = pTarget - Math.sign(pTarget - pSmooth) * 3;
+      const p = pSmooth;
       const k = Math.min(ORDER.length - 2, Math.floor(p)), f = p - k;
       setSegment(k);
-      const mix = THREE.MathUtils.smoothstep(f, 0.3, 0.85);
+      const mix = THREE.MathUtils.smoothstep(f, 0.4, 0.8);
       U.uMix.value = mix;
       const now = Math.round(k + mix);
+      const enter = THREE.MathUtils.clamp(1 - r.top / vh, 0, 1);
+      const exit = THREE.MathUtils.clamp((vh - r.bottom) / (vh * 0.7), 0, 1);
+      const alpha = THREE.MathUtils.smoothstep(enter, 0.25, 0.85) * (1 - exit);
       if (now !== active) {
         active = now;
         chaps.forEach((c, i) => c.classList.toggle("on", i === now));
         dots.forEach((d, i) => d.classList.toggle("on", i === now));
+        if (alpha > 0.3) narrate(now);
       }
-      const enter = THREE.MathUtils.clamp(1 - r.top / vh, 0, 1);
-      const exit = THREE.MathUtils.clamp((vh - r.bottom) / (vh * 0.7), 0, 1);
-      const alpha = THREE.MathUtils.smoothstep(enter, 0.25, 0.85) * (1 - exit);
       U.uAlpha.value = alpha;
-      U.uEnergy.value = energy;
-      U.uOffset.value.set(small ? 0 : 1.75, small ? 0.9 : 0, 0);
-      pts.scale.setScalar(small ? 0.72 : 1);
+      U.uEnergy.value = energy + (typing || talking ? 0.12 : 0);
+      const off = new THREE.Vector3(small ? 0 : 1.75, small ? 0.9 : 0, 0);
+      U.uOffset.value.copy(off);
+      pts.scale.setScalar(SC);
       U.uSpin.value = reduce ? 0 : Math.sin(t * 0.25) * 0.25;
       U.uMouse.value.lerp(mouseTarget, Math.min(1, dt * 8));
-      if (pendingBurst) { U.uBurst.value.set(pendingBurst.x, pendingBurst.y, 0, t); pendingBurst = null; }
+      if (pendingBurst) { U.uBurst.value.set(pendingBurst.x / SC, pendingBurst.y / SC, 0, t); pendingBurst = null; }
       pts.visible = alpha > 0.001;
-      return 1 - THREE.MathUtils.smoothstep(enter, 0.15, 0.7) * (1 - exit);   // 물방울은 입자로 흩어지는 동안 사라진다
+
+      // 물방울 자리
+      const ps = pose(now, t);
+      if (ps.a) {
+        const sp = U.uSpin.value, x = ps.a[0], y = ps.a[1];
+        out.pos.set((x * Math.cos(sp) + off.x) * SC, (y + off.y) * SC, x * Math.sin(sp) * SC + 0.4);
+      } else {
+        const h = chaps[now].querySelector("h2").getBoundingClientRect();
+        out.pos.copy(small ? toWorldPx(innerWidth / 2, h.top - 70) : toWorldPx(h.left + 40, h.top - 96));
+      }
+      out.scale = ps.s * SC;
+      out.follow = ORDER[now] === "browser" || ORDER[now] === "draw" ? 9 : 3;
+      out.w = THREE.MathUtils.smoothstep(enter, 0.1, 0.6) * (1 - exit);
+      const chatter = 0.35 + 0.65 * Math.abs(Math.sin(t * 17) * Math.sin(t * 6.3 + 1));
+      out.speak = (typing || talking) ? chatter * (ps.loud ? 1 : 0.7) : (ps.loud ? 0.25 : 0);
+      out.click = false;
+      if (ps.click && t - clickAt > 1.4) { clickAt = t; out.click = true; }
+      return out;
     },
   };
 }

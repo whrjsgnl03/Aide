@@ -194,7 +194,14 @@
   .chap h2 { font-size: clamp(30px, 4.4vw, 56px); line-height: 1.12; margin: 0 0 14px; }
   .chap p { margin: 0; color: var(--soft); font-size: 18px; max-width: 26em; }
   .rail, .hint { display: none; }
-  .three-on #story { height: calc(10 * 85vh + 100vh); padding: 0; }
+  .three-on #story { height: calc(10 * 150vh + 100vh); padding: 0; }
+  .chap p .ch { opacity: 0; transition: opacity .25s; }
+  .chap p .ch.v { opacity: 1; }
+  .voicebtn { display: none; }
+  .three-on .voicebtn { display: inline-flex; align-items: center; gap: 8px; position: absolute; left: max(24px, calc(50vw - 516px)); bottom: 22px;
+                        padding: 9px 16px; border-radius: 999px; color: var(--soft); font: inherit; font-size: 13px; cursor: pointer; }
+  .voicebtn svg { width: 16px; height: 16px; }
+  .voicebtn.on { color: #fff; background: linear-gradient(140deg, rgba(84,204,219,.3), rgba(143,120,245,.32), rgba(245,133,194,.28)); }
   .three-on .story-pin { position: sticky; top: 0; height: 100vh; overflow: hidden; }
   .three-on .chaps { display: block; position: absolute; inset: 0; width: auto; max-width: none; margin: 0; }
   .three-on .chap { position: absolute; left: max(24px, calc(50vw - 516px)); top: 50%; width: min(460px, 40vw);
@@ -210,6 +217,8 @@
     .three-on .chap.on { transform: none; }
     .three-on .chap p { margin: 0 auto; font-size: 16px; }
     .three-on .rail { right: 12px; }
+    .three-on .voicebtn { left: 50%; transform: translateX(-50%); bottom: auto; top: 84px; }
+    .three-on .hint { display: none; }
   }
   @media (max-width: 860px) {
     .hero, .install, .twocol { grid-template-columns: 1fr; }
@@ -284,6 +293,7 @@
     </div>
     <div class="rail" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
     <div class="hint" data-t="s.hint">입자를 건드려 보세요 · 누르면 터져요</div>
+    <button class="voicebtn glass" id="voiceBtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg><span data-t="s.voice">소리로 듣기</span></button>
   </div>
 </section>
 
@@ -364,7 +374,7 @@ const EN = {
   "s.7t": "Draws on your screen to explain", "s.7p": "Circles, arrows and numbers that say “right here”.",
   "s.8t": "Runs on the AI you already pay for", "s.8p": "Claude · Codex · Antigravity — no API keys, no extra cost.",
   "s.9t": "Now give it a call", "s.9p": "Setup takes two minutes ↓",
-  "s.hint": "Touch the particles · click to burst",
+  "s.hint": "Touch the particles · click to burst", "s.voice": "Read aloud",
   "nav.do": "What it does", "nav.install": "Install", "nav.faq": "FAQ",
   "hero.title": "Talk.<br><span class=\"shine\">Your Mac does it.</span>",
   "hero.lede": "Hold ⌥ and talk. Aide sees your screen, answers, and clicks and types for you — a voice assistant for Mac that runs on the AI subscription you already have.",
