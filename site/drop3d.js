@@ -172,7 +172,7 @@ function start() {
         vec4 mv = modelViewMatrix * vec4(p, 1.0);
         gl_Position = projectionMatrix * mv;
         gl_PointSize = (1.2 + seed * 2.6) * uPx * (8.0 / -mv.z);
-        vC = color; vA = (0.25 + 0.55 * seed) * (0.6 + 0.5 * sin(uTime * (0.6 + seed) + seed * 40.0)) * (1.0 + uEnergy);
+        vC = color; vA = 0.45 * (0.25 + 0.55 * seed) * (0.6 + 0.5 * sin(uTime * (0.6 + seed) + seed * 40.0)) * (1.0 + uEnergy);
       }`,
     fragmentShader: `
       varying vec3 vC; varying float vA;
@@ -203,7 +203,7 @@ function start() {
 
     // 2D 스크립트가 보낸 상태
     const st = story ? story.update(dt, time, energy) : null;   // 스크롤 이야기: 물방울이 해설자가 된다
-    const drive = bridge.drive, level = Math.max(bridge.level, st ? st.speak * st.w : 0);
+    const drive = bridge.drive, level = Math.max(bridge.level, st ? (st.speak + st.absorb * 0.5) * st.w : 0);
     if (st && st.click && st.w > 0.5) bridge.taps.push({ angle: Math.PI * 0.75, strength: 2.2 });
     while (bridge.taps.length) {
       const t = bridge.taps.shift();
@@ -232,12 +232,13 @@ function start() {
     const parkP = small ? toWorld(innerWidth * 0.5, vh * 0.55) : toWorld(innerWidth * 0.84, vh * 0.55);
     const parkS = heroS * (small ? 1.2 : 1.3);
     let tp = heroP.lerp(parkP, k), ts = THREE.MathUtils.lerp(heroS, parkS, k);
-    if (st && st.w > 0) { tp = tp.lerp(st.pos, st.w); ts = THREE.MathUtils.lerp(ts, st.scale, st.w); }
+    if (st && st.w > 0) { tp = tp.lerp(st.pos, st.w); ts = THREE.MathUtils.lerp(ts, st.scale * (1 + st.absorb * 0.35), st.w); }
     ts *= 1 + lvl * 0.08;
     if (!cur.ready) { cur.p.copy(tp); cur.s = ts; cur.ready = true; }
     const f = Math.min(1, dt * (st && st.w > 0.5 ? st.follow : 6));
     cur.p.lerp(tp, f); cur.s += (ts - cur.s) * f;
     drop.position.copy(cur.p); drop.scale.setScalar(cur.s);
+    if (story) story.setDrop(cur.p, cur.s, st ? st.w * (1 - st.absorb) : 0);   // 구슬들이 물방울 자리를 알고 반응한다
     const docH = Math.max(1, document.documentElement.scrollHeight - vh);
     bgU.uScroll.value = sy / docH;
 
