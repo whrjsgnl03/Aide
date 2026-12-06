@@ -44,6 +44,8 @@ struct OrbView: View {
     let state: OrbState
     @ObservedObject var model: OrbModel
     var size: CGFloat = 96
+    /// 누르면 (대화 창 열기). 물방울 안의 끌기 동작이 바깥 Button 을 막아서 여기서 직접 부른다.
+    var onTap: (() -> Void)? = nil
 
     @State private var hover = false
     @State private var tilt: CGSize = .zero
@@ -69,6 +71,7 @@ struct OrbView: View {
                     // 누른 자리를 세게 톡 → 그 지점부터 여러 모드가 각자 빠르기로 울리다 잦아든다
                     model.pendingTaps.append((atan2(Double(e.location.y - size / 2), Double(e.location.x - size / 2)), 1.8))
                     pokedAt = Date.timeIntervalSinceReferenceDate
+                    if let onTap { DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { onTap() } }   // 튀는 모습을 잠깐 보여 준 뒤
                 })
         } else {
             legacyBody
@@ -132,6 +135,7 @@ struct OrbView: View {
             bounce = 0.86
             pokedAt = Date.timeIntervalSinceReferenceDate
             withAnimation(.spring(response: 0.3, dampingFraction: 0.35)) { bounce = 1 }
+            onTap?()
         })
     }
 
@@ -406,10 +410,11 @@ struct VoiceView: View {
 
     var body: some View {
         VStack(spacing: 6) {
-            Button(action: onTap) {
-                OrbView(provider: provider(), state: state, model: orb).contentShape(Circle())
-            }
-            .buttonStyle(.plain)
+            OrbView(provider: provider(), state: state, model: orb, onTap: onTap)
+                .contentShape(Circle())
+                .accessibilityElement()
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction { onTap() }
             .help(L("눌러서 대화 창 열기", "Click to open the chat window"))
             .accessibilityLabel(L("\(provider().title) 대화 창 열기", "Open \(provider().title) chat window"))
             if let caption {

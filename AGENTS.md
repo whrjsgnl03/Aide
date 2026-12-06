@@ -356,6 +356,7 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
 - **재시작 시 `--chrome-mcp` 도우미까지 죽이지 마라**: `pgrep -f "Applications/Aide.app/Contents/MacOS/Aide"`는 CLI가 띄운 `--chrome-mcp` 프로세스도 잡는다 → 경로 끝이 `MacOS/Aide`인 본체 PID만 골라 종료한다 (§7.2).
 - **Apple 온디바이스 `SFSpeechRecognizer`는 약 2초 침묵 뒤 `formattedString`을 새 문장으로 초기화한다**: 호출어 뒤 잠깐 쉬고 질문하면 앞의 `"하이에이드"`가 사라지므로, 호출 이후 접두사가 없어진 문장을 버리지 말고 새 세그먼트 질문으로 받아야 한다.
 - **옛 DMG 볼륨이 마운트돼 있으면 새 DMG는 `/Volumes/Aide 1`로 붙는다.** `/Volumes/Aide/...`를 가정하고 새 플래그로 실행했다가 옛 앱이 통째로 켜진 적이 있다 → 시험 전 `/Volumes/Aide*`를 모두 떼고, 마운트 경로는 `hdiutil attach` 출력에서 읽어라.
+- **물방울 안에 제스처(끌기 등)를 넣으면 바깥 `Button`이 눌리지 않는다**: 물방울을 끌어 옮기는 `DragGesture`를 넣은 뒤 "누르면 대화 창" 기능이 조용히 사라졌고 사용자가 나중에 발견했다 → 대화 창 열기는 `OrbView(onTap:)`에서 탭 제스처로 직접 부른다. 물방울 제스처를 고칠 때 누르면 대화 창이 열리는지 꼭 확인하라.
 - **사용자가 "잘 작동해"라고 하면 시험을 멈춰라.** 확인용 화면 캡처를 반복하다 사용자가 짜증을 내며 중단시킨 적이 있다. 시각 확인이 꼭 필요하지 않으면 테스트 통과 + 짧은 보고로 끝낸다.
 - **화면 위 그림을 물방울 자동 숨김(`bubble.onHidden`)에 묶지 마라**: 답 완료 몇 초 뒤 물방울이 숨겨지면서 사용자가 보고 있던 화면 그림까지 사라지는 사고가 있었다 → `✕ 그림 지우기` 버튼·`Esc`·새 질문으로만 닫는다.
 
@@ -427,3 +428,7 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
    - 수정: `PromptBuilder`(영어 지시문·그리기 안내·질문 머리말), `Ack`, `NewConversationCommand`, `ConversationStore`(새 대화 제목), `SessionController`·`BackendFactory`·`Agy/Codex`(안내·오류 문구, 백엔드 지시문), `VoicePicker`(언어별 목소리), `RemoteVoice`(OpenAI 음성 지시), `WakeWord`(영어 변형 추가), 앱 쪽 `MenuBarController`(언어 메뉴 + 전 메뉴 번역), `ChatView`, `Orb`, `Drawing`, `Keychain`, `Permissions`, `Connections`, `AppDelegate`, `ChromeHub`(설치 안내), `SpeechInput`·`WakeWordListener`(인식기 로캘을 언어 따라), `SystemSpeaker`(맥 목소리·로컬 음성 조각 길이 ko 25 / en 60자), `SupertonicService`(언어 태그, `--tts-test` 언어 인자).
    - 검증: 테스트 252개 통과. 개발용 앱에서 `--tts-test` 영어(3.35s 소리를 0.61s에)·한국어 합성 성공. 개발용 앱을 영어 설정으로 백그라운드 실행 → 정상 실행 확인 후 종료(설정 되돌림).
    - 미확인: 메뉴·대화 창 영어 화면을 눈으로 보지 않음, 영어 음성 인식·호출어 실사용, 영어 소리 품질. 설치된 앱에는 아직 미반영.
+8. **물방울을 누르면 대화 창이 다시 열리게** (요청: "물방울 누르면 원래 텍스트 대화창 나왔었는데 … 누락")
+   - 원인: `41e4166`(물방울 끌어 옮기기)에서 `LiquidOrb`에 `DragGesture`가 들어가면서 바깥 `VoiceView`의 `Button(action: onTap)`이 눌리지 않게 됨. 누르면 튀는 효과(SpatialTapGesture)만 남았다.
+   - 수정: `Sources/Aide/Orb.swift` — `OrbView`에 `onTap` 추가, 탭 제스처 끝에서 0.12초 뒤 호출(튀는 모습을 보여 준 뒤 대화 창). `VoiceView`의 Button 제거, 손쉬운 사용 버튼 동작은 `accessibilityAction`으로 유지.
+   - 검증: 빌드·테스트 252개 통과. 실제 클릭은 시험 안 함(물방울은 답하는 중에만 떠서 자동 클릭 시험이 번거롭고, 사용자가 반복 화면 시험을 싫어함). 설치된 앱에는 아직 미반영.
