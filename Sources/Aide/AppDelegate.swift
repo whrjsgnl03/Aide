@@ -7,6 +7,7 @@ import AideCore
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let hotkey = HotkeyMonitor()
     private let speech = SpeechInput()
+    private let wake = WakeWordListener()
     private let speaker = SystemSpeaker()
     private var session: SessionController!
     private var bubble: BubblePanel!
@@ -110,6 +111,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ note: Notification) {
         AideLog.write("app: 종료")
+        wake.stop()
         session?.shutdown()
     }
 
@@ -195,7 +197,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         bubble.shouldStay = { [weak self] in self?.speaker.isSpeaking ?? false }
         bubble.onHidden = { [weak self] in
             AideLog.write("window: 창 숨김 (상태 \(String(describing: self?.session.phase)), 텍스트 창 \(self?.session.textMode ?? false))")
-            self?.drawing.clearScreen()
         }
         bubble.onLayout = { [weak self] in self?.drawing.repositionBoard() }
         drawing.bubbleFrame = { [weak self] in self?.bubble.isVisible == true ? self?.bubble.frame : nil }
@@ -214,6 +215,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu = MenuBarController(session: session, connections: connections, notify: { [weak self] in self?.notify($0) })
         menu.notifyVoiceChanged = { [weak self] in self?.speaker.warmUpIfLocal(); self?.speaker.warmAcks() }
         menu.onProviderPicked = { [weak self] p in self?.switchProvider(p) }
+        menu.onWakeWordToggled = { [weak self] on in
+            if on { self?.wake.start() } else { self?.wake.stop() }
+        }
+
+        wake.onTriggered = { [weak self] initial in self?.wakeTriggered(initial: initial) }
+        wake.onPartialQuestion = { [weak self] q in self?.session.partialTranscript(q) }
+        wake.onSubmit = { [weak self] q in self?.wakeSubmitted(q) }
+        wake.onCancelled = { [weak self] in self?.wakeCancelled() }
+        wake.onLevel = { [weak self] l in self?.orb.setLevel(l) }
+        wake.shouldMute = { [weak self] in
+            guard let self else { return true }
+            return self.speaker.isSpeaking || self.session.isBusy
+        }
 
         session.objectWillChange
             .receive(on: DispatchQueue.main)
@@ -223,7 +237,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         speech.onPartial = { [weak self] text in self?.session.partialTranscript(text) }
         hotkey.onHoldBegan = { [weak self] in self?.holdBegan() }
         hotkey.onHoldEnded = { [weak self] in self?.holdEnded() }
-        hotkey.onHoldCancelled = { [weak self] in self?.speech.cancel(); self?.session.cancelListening() }
+        hotkey.onHoldCancelled = { [weak self] in
+            self?.speech.cancel()
+            self?.session.cancelListening()
+            self?.wake.resume()
+        }
         hotkey.onEscape = { [weak self] in self?.escape() }
         // ⌥⌘: 누르는 순간 창을 띄우고, 떼면 키보드를 주고, 다른 키와 섞이면(다른 앱 단축키) 바로 닫는다
         hotkey.onComboPressed = { [weak self] in self?.comboPressed() }
@@ -233,6 +251,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         hotkey.onComboCancelled = { [weak self] in self?.comboCancelled() }
         hotkey.start()
+
+        let env = ProcessInfo.processInfo.environment
+        let automatedTest = env["AIDE_ASK"] != nil || env["AIDE_TEXTVIEW"] != nil
+            || env["AIDE_TYPE"] != nil || env["AIDE_NOWAKE"] != nil || env["AIDE_WAKE_AUDIO"] != nil
+        if AideSettings.wakeWordEnabled && !automatedTest {
+            wake.start()
+            // 처음 실행 시 권한 허용 창에 답한 뒤 자동으로 켜지도록 재시도
+            for delay in [3.0, 8.0] {
+                DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+                    guard let self, AideSettings.wakeWordEnabled, !self.wake.isRunning else { return }
+                    self.wake.start()
+                }
+            }
+        }
 
         session.warmUp()
         speaker.warmUpIfLocal()
@@ -260,6 +292,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         if ProcessInfo.processInfo.environment["AIDE_TYPE"] != nil {
             DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.startTyping() }
+        }
+        if let audioPath = ProcessInfo.processInfo.environment["AIDE_WAKE_AUDIO"] {
+            let dryRun = ProcessInfo.processInfo.environment["AIDE_WAKE_DRYRUN"] != nil
+            wake.logTranscripts = true
+            let origTriggered = wake.onTriggered
+            let origSubmitted = wake.onSubmit
+            let origCancelled = wake.onCancelled
+            wake.onTriggered = { initial in
+                NSLog("AIDE wake-triggered initial=%@", initial)
+                if !dryRun { origTriggered?(initial) }
+            }
+            wake.onSubmit = { q in
+                NSLog("AIDE wake-submitted question=%@", q)
+                if !dryRun { origSubmitted?(q) }
+            }
+            wake.onCancelled = {
+                NSLog("AIDE wake-cancelled")
+                if !dryRun { origCancelled?() }
+            }
+            let delay = Double(ProcessInfo.processInfo.environment["AIDE_DELAY"] ?? "0.5") ?? 0.5
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+                self?.wake.testWithAudioFile(URL(fileURLWithPath: audioPath))
+            }
+            return
         }
         guard let q = ProcessInfo.processInfo.environment["AIDE_ASK"] else { return }
         session.$phase.sink { [weak self] p in NSLog("AIDE phase=\(p) answer=\(self?.session.answerText ?? "")") }.store(in: &bag)
@@ -327,6 +383,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func startTyping(takeFocus: Bool = true) {
         holdToken += 1
+        wake.cancelCapture()
         speech.cancel()
         typingContext = (Self.frontTarget(), NSWorkspace.shared.frontmostApplication)
         grab.start(pid: typingContext.target.pid, windowId: typingContext.target.windowId)
@@ -360,10 +417,50 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func escape() {
+        if wake.isCapturing {
+            wake.cancelCapture()
+            session.cancelListening()
+            return
+        }
         if session.isBusy { session.escapePressed(); return }
         // 텍스트 모드 창은 그 창에 키보드가 있을 때만 Esc 로 닫는다 (다른 앱에서 누른 Esc 로 닫히지 않게)
         if session.textMode, bubble.isKeyWindow { closeTextMode(); return }
+        if drawing.hasDrawings { drawing.clearAll(); return }
         session.escapePressed()
+    }
+
+    // MARK: 음성 호출어 ("하이 에이드")
+
+    private func wakeTriggered(initial: String) {
+        holdTarget = Self.frontTarget()
+        grab.start(pid: holdTarget.pid, windowId: holdTarget.windowId)
+        AideLog.write("wake: 호출어 감지 (초기 질문 \"\(initial)\")")
+        holdToken += 1
+        if !session.textMode { finishTypingFocus() }
+        NSSound(named: "Tink")?.play()
+        session.listeningStarted()
+        if !initial.isEmpty { session.partialTranscript(initial) }
+        speaker.prepare()
+        bubble.show()
+    }
+
+    private func wakeSubmitted(_ text: String) {
+        let target = holdTarget
+        wake.setMuted(true)
+        AideLog.write("wake: 질문 전송 \"\(text)\"")
+        grab.take { [weak self] shot in
+            guard let self else { return }
+            self.session.finalTranscript(text, frontApp: target.app, windowTitle: target.title,
+                                         pid: target.pid, windowId: target.windowId, screenshot: shot)
+            if self.session.isBusy, AideSettings.speakAnswers {
+                self.speaker.acknowledge(Ack.phrase(self.ackCount)); self.ackCount += 1
+            }
+        }
+    }
+
+    private func wakeCancelled() {
+        AideLog.write("wake: 말 없음 → 조용히 닫기")
+        session.cancelListening()
     }
 
     // MARK: 음성 (⌥ 길게)
@@ -376,27 +473,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         grab.start(pid: holdTarget.pid, windowId: holdTarget.windowId)   // 말하는 동안 화면을 미리 찍는다
         AideLog.write("hotkey: Option 길게 누름 (마이크 권한 \(Permissions.microphone), 음성 인식 권한 \(Permissions.speech))")
         holdToken += 1
+        wake.suspend()
         if !session.textMode { finishTypingFocus() }
         NSSound(named: "Tink")?.play()
         if !Permissions.microphone || !Permissions.speech, let notice = Permissions.missingNotice {
-            session.showError(notice); bubble.show(); return
+            session.showError(notice); bubble.show(); wake.resume(); return
         }
         session.listeningStarted()
         speaker.prepare()
         do { try speech.start() } catch {
             session.showError(error.localizedDescription)
+            wake.resume()
         }
         bubble.show()
     }
 
     private func holdEnded() {
-        guard session.phase == .listening else { return }   // 권한 오류 등으로 안 듣고 있었으면 그대로 둔다
+        guard session.phase == .listening else { wake.resume(); return }   // 권한 오류 등으로 안 듣고 있었으면 그대로 둔다
         let target = holdTarget
         let token = holdToken
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.releaseTail) { [weak self] in
-            guard let self, token == self.holdToken, self.session.phase == .listening else { return }
+            guard let self, token == self.holdToken, self.session.phase == .listening else { self?.wake.resume(); return }
             self.speech.finish { [weak self] text in
                 guard let self else { return }
+                self.wake.resume()
                 self.grab.take { shot in
                     self.session.finalTranscript(text, frontApp: target.app, windowTitle: target.title,
                                                  pid: target.pid, windowId: target.windowId, screenshot: shot)

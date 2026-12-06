@@ -10,7 +10,7 @@
 
 Aide는 사용자가 직접 만든 **macOS 메뉴바 음성 비서**다. "자비스" 같은 걸 원해서 시작했다.
 
-- **⌥ Option을 0.4초 길게 누른 채 말하고 떼면**, AI가 듣고 답한다(소리로도 읽어 준다).
+- **⌥ Option을 0.4초 길게 누른 채 말하고 떼거나, "하이 에이드"라고 부르면**, AI가 듣고 답한다(소리로도 읽어 준다).
 - **⌥⌘(Option+Command)를 누르면** 텍스트 채팅 창이 열린다. 한 번 더 누르면 닫힌다.
 - AI는 사용자의 **구독형 CLI**를 쓴다 (API 키 과금 없이):
   - **Claude Code** (`claude`) / **OpenAI Codex** (`codex`) / **Google Antigravity** (`agy`)
@@ -51,6 +51,7 @@ Aide는 사용자가 직접 만든 **macOS 메뉴바 음성 비서**다. "자비
 6. **비밀 정보를 커밋하거나 외부로 보내지 마라.** API 키, 토큰, `~/.claude.json` 백업, `chrome-token` 파일.
 7. 사용자가 로그인된 Chrome 프로필을 **cua의 `--grant existing-profile`로 붙이는 방식은 쓰지 않기로 했다** (§9 참고). 되돌려 놓은 상태다.
 8. 설치 후에는 **실행 중인 Aide를 직접 재시작**하라. 안 하면 사용자는 옛 빌드를 쓰게 된다 (§7).
+9. **작업을 마칠 때마다 반드시 `AGENTS.md`를 업데이트하라.** 무엇을 왜 바꿨는지, 수정한 파일·동작 변화·검증 결과·새 교훈을 빠짐없이 기록한다(`CLAUDE.md`·`GEMINI.md`가 이 문서를 가리키므로 여기만 최신으로 유지하면 Claude·Codex·Gemini 모두 공유한다).
 
 ---
 
@@ -60,7 +61,7 @@ Aide는 사용자가 직접 만든 **macOS 메뉴바 음성 비서**다. "자비
 - AppKit + SwiftUI. `LSUIElement` 메뉴바 앱 (Dock 아이콘 없음).
 - 음성 인식: `SFSpeechRecognizer` ko-KR, 기기 내 인식. 오디오: `AVAudioEngine`(듣는 동안만 생성, 끝나면 버림).
 - 음성 출력(TTS): 맥 기본 목소리 / OpenAI TTS / **Gemini TTS(스트리밍)** / 로컬 Supertonic.
-- 테스트: **swift-testing** (`import Testing`, `@Test`, `#expect`). 현재 **223개 테스트, 51개 스위트**.
+- 테스트: **swift-testing** (`import Testing`, `@Test`, `#expect`). 현재 **243개 테스트, 54개 스위트**.
 - 서명: 로그인 키체인의 자체 서명 인증서 **"Aide Self Sign"** → 다시 빌드해도 macOS 권한(손쉬운 사용·마이크 등)이 유지된다.
 
 ---
@@ -98,7 +99,7 @@ Aide는 사용자가 직접 만든 **macOS 메뉴바 음성 비서**다. "자비
 | `Draw.swift` | AI 답 안의 `<draw>{JSON}</draw>` 추출 → 화면 위/칠판에 그리기 |
 | `Ack.swift` | "네, 볼게요" 같은 즉시 짧은 대답 문구·타이밍 |
 | `GeminiTTS.swift`, `LocalTTS.swift`, `RemoteVoice.swift`, `VoicePicker.swift`, `VoiceKeys.swift` | 목소리 관련 |
-| `OptionHoldDetector.swift`, `ComboTapDetector.swift` | ⌥ 길게 누르기 / ⌥⌘ 감지 (순수 로직, 테스트 있음) |
+| `OptionHoldDetector.swift`, `ComboTapDetector.swift`, `WakeWord.swift` | ⌥ 길게 누르기 / ⌥⌘ 감지 / "하이 에이드" 호출어·VAD·질문 수집 상태 머신 (순수 로직, 테스트 있음) |
 | `Environment.swift` | **CLI 실행 환경 정리**: `ANTHROPIC_*`, `OPENAI_*`, `GEMINI_*`, `MONOROUTER_*`, `LITELLM_*`, `CLAUDE_CODE_*`, `CMUX_*` 제거 → CLI가 API 키가 아니라 **구독**으로 돈다 |
 | `ToolKind.swift` | 도구 이름 → "보는 중(look)" / "조작 중(act)" 분류 (상태 표시용) |
 | `LineProcess.swift`, `TurnTracker.swift`, `SpokenText.swift`, `NewConversationCommand.swift` | 보조 |
@@ -115,7 +116,7 @@ Aide는 사용자가 직접 만든 **macOS 메뉴바 음성 비서**다. "자비
 | `LogoGlyph.swift` | 설치된 Claude.app / Gemini.app / ChatGPT.app 아이콘에서 **진짜 로고만 오려 냄** |
 | `ChromeHub.swift` | Chrome 확장 ↔ MCP 도우미 사이 **WebSocket 통로**, 확장 설치기, AGY 전역 설정 등록 |
 | `SystemSpeaker.swift`, `GeminiStreamPlayer.swift`, `SupertonicService.swift` | 음성 출력, 말소리 크기 측정 |
-| `SpeechInput.swift` | 마이크 받아쓰기 (블루투스 통화모드 전환 시 다시 연결) |
+| `SpeechInput.swift`, `WakeWordListener.swift`, `AudioDevicePicker.swift` | 마이크 받아쓰기(⌥ 길게) / "하이 에이드" 상시 대기(VAD + 블루투스 음질 보호용 내장 마이크 선택) |
 | `MenuBarController.swift` | 메뉴: AI 선택·모델·effort, 도구 모드, 목소리, 음성 API 키, AI 연결 테스트, Chrome 확장, 권한 |
 | `Keychain.swift` | 키 저장/읽기 — **`/usr/bin/security` CLI로만** (§9) |
 | `Connections.swift` | CLI 연결 테스트, cua-driver 설치, `CuaSession.end()` |
@@ -157,9 +158,13 @@ scripts/build-app.sh             # 정식: ~/Applications/Aide.app 에 설치 (�
 ```
 
 ### 7.2 설치 후 반드시 재시작
+> 주의: `pgrep -f ".../Aide"`만 쓰면 CLI가 띄운 `Aide --chrome-mcp` 도우미까지 잡힌다. 반드시 끝이 `MacOS/Aide`로 끝나는 **본체 프로세스만** 종료한다.
 ```bash
-P=$(pgrep -f "Applications/Aide.app/Contents/MacOS/Aide"); kill -TERM $P
-until ! pgrep -f "Applications/Aide.app/Contents/MacOS/Aide" >/dev/null; do sleep 0.5; done
+P=$(ps -ax -o pid,command | awk '/Applications\/Aide\.app\/Contents\/MacOS\/Aide$/ {print $1}')
+if [ -n "$P" ]; then
+  kill -TERM $P
+  for i in $(seq 1 20); do ps -p $P >/dev/null 2>&1 || break; sleep 0.25; done
+fi
 open ~/Applications/Aide.app
 ```
 
@@ -183,6 +188,7 @@ open ~/Applications/Aide.app
 | `AIDE_ASK2="질문"` | 중단 뒤 두 번째 질문 |
 | `AIDE_TEXTVIEW="…"` | 텍스트 창으로 열기 |
 | `AIDE_TYPE=1` | 입력칸 포커스 시험 |
+| `AIDE_WAKE_AUDIO="경로"` | 오디오 파일을 실제 `WakeWordListener` + 온디바이스 `SFSpeechRecognizer` 로 주입 (`AIDE_WAKE_DRYRUN=1` 이면 AI 호출 생략) |
 
 예시 (답 소리 끄고, Claude로 시험):
 ```bash
@@ -248,7 +254,12 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
 - **확인 안 된 것**: Codex·AGY로 aide-chrome 사용, 사용자의 실제 Chrome(직접 로드)에서의 자동 다시 불러오기, 사용자가 아직 확장을 설치했는지.
 
 ### 8.4 그리기 기능
-AI가 답 안에 `<draw>{"target":"screen"|"board","shapes":[…]}</draw>`를 쓰면 Aide가 화면 위(화면 좌표) 또는 720×440 칠판에 그린다. 이 부분은 글로 보이거나 소리로 읽히지 않는다. 도형: arrow, circle, box, highlight, text, number, line.
+- AI가 답 안에 `<draw>{"target":"screen"|"board","shapes":[…]}</draw>`를 쓰면 Aide가 화면 위(화면 좌표, 배경 없는 투명 오버레이) 또는 720×440 칠판에 그린다. 이 부분은 글로 보이거나 소리로 읽히지 않는다. 도형: arrow, circle, box, highlight, text, number, line.
+- **자동으로 사라지지 않음**: 음성 물방울이 답 완료 후 자동 숨김(`bubble.onHidden`)되어도 화면 위 그림은 유지된다.
+- **닫는 법**:
+  - `screen`: 오른쪽 위 작은 floating 버튼 **`✕ 그림 지우기`**(`ScreenDrawDismissView`, non-activating `NSPanel`, `.statusBar + 1` — 그림 자체는 `ignoresMouseEvents = true`라 뒤 앱 클릭 통과)
+  - `board`: 칠판 창 오른쪽 위 `✕` 버튼
+  - 공통: **`Esc`** 키(듣기/작업/텍스트 입력 중이 아닐 때) 또는 새 질문 시작(`onClearDrawings`).
 
 ### 8.5 물방울(음성 모드 로고) — 사용자가 많이 다듬은 부분
 - **Liquid Glass(`glassEffect`, `NSGlassEffectView`)는 non-activating 패널에서 회색 덩어리로 그려진다.** 쓰지 마라.
@@ -269,6 +280,25 @@ AI가 답 안에 `<draw>{"target":"screen"|"board","shapes":[…]}</draw>`를 �
 - MonoRouter 설정: `~/.monorouter.env`.
 - 말소리 크기: AVAudioPlayer 미터 / Gemini 엔진 탭 (물방울 출렁임에 씀). 맥 목소리는 측정 불가.
 - 이어폰을 기본 마이크로 쓰게 해 달라는 요청이 있었다. Aide를 켜 두기만 해도 음질이 나빠지던 문제(블루투스 통화모드) → 마이크를 듣는 동안만 연다.
+
+### 8.7 "하이 에이드" 음성 호출어 (Wake Word) — 최신 기능
+- **사용 흐름**:
+  - **한 번에 말하기**: `"하이 에이드, 지금 화면 설명해줘"` → 호출어 감지 즉시 `Tink` 알림음·물방울 표시·앞 창 스크린샷 촬영 시작 → 말끝 침묵 `1.4초` 뒤 호출어를 뗀 질문만 자동 전송.
+  - **불러서 말하기**: `"하이 에이드"` → 알림음·물방울 표시 → 잠깐 쉬고 질문하면 `1.4초` 뒤 자동 전송. `6초` 동안 말이 없으면 오류 없이 조용히 닫힘 (`Esc`로 즉시 취소).
+  - 메뉴바 › **`"하이 에이드" 자동 호출`** 로 언제든 끄고 켤 수 있다 (`AideSettings.wakeWordEnabled`, 기본 `true`). 켜 둔 동안은 macOS 특성상 상단 주황색 마이크 표시등이 뜬다.
+- **핵심 로직 (`Sources/AideCore/WakeWord.swift`)**:
+  - `WakeWordMatcher`: `하이/헤이/하위` + `에이드/에이트/에이든/에이도/에이즈/에이디/에잇/애이드/예이드/웨이드/레이드/헤이드`, `아이` + 핵심 변형, 영어 `Hi/Hey/High Aide/Aid` 지원. **앞뒤 단어 경계 + 호격 조사(`야/아`)만 허용**해 `"하이웨이 드라이브"`·`"하이에이드가"`·`"에이드 마시고 싶어"` 오탐 차단. 여러 번 나오면 마지막 호출어 뒤만 질문으로 사용. `contextualStrings` 힌트 제공.
+  - `WakeSessionStateMachine`: 시간 주입식 상태 머신 (`silenceSubmitDelay = 1.4s`, `emptyTimeout = 6.0s`, `maxCaptureDuration = 25s`, `cooldown = 1.0s`, `triggerGrace = 0.3s`, `speechLevelThreshold = 0.015`).
+    - **중요**: Apple 온디바이스 `SFSpeechRecognizer`는 약 2초 침묵 뒤 `bestTranscription.formattedString`을 `"하이에이드"` 없이 새 문장으로 초기화한다. 호출 이후 `WakeWordMatcher.match`와 `stripLooseWakePrefix`(조사·오인식 접두사 제거)가 모두 `nil`이면 세그먼트 초기화로 판단해 `stripWakeWord = false`로 전환하고 원문 전체를 질문으로 받는다.
+  - `VoiceActivityGate`: 적응형 바닥 소음 VAD (`minThreshold = 0.012`, `floorMultiplier = 2.5`, `idleSilenceStop = 1.8s`, `maxIdleRecognitionAge = 40s`). 무음일 때는 음성 인식기를 꺼 두고(CPU 절약), 연속 소리 시 60초 제한 전에 40초마다 재활용.
+- **오디오·블루투스·충돌 방지 (`WakeWordListener.swift`, `AudioDevicePicker.swift`)**:
+  - 오디오 탭은 RMS 계산과 PCM 복사만 수행하고 직렬 `feedQueue`로 넘겨 최근 `0.85초` 프리롤 버퍼를 유지 → 말소리 감지 시 프리롤과 함께 온디바이스 `SFSpeechAudioBufferRecognitionRequest`에 순서대로 주입(앞음절 유실 방지).
+  - `AudioDevicePicker.builtInFallbackIfBluetooth()`: 기본 입력이 블루투스(`Bluetooth`/`BluetoothLE`)면 `engine.start()` 전에 `inputNode.audioUnit`을 내장 마이크(`kAudioOutputUnitProperty_CurrentDevice`)로 고정해 AirPods 등이 통화 모드(HFP)로 음질 저하되는 것을 막는다. 기본 입력 변경·오디오 구성 변경·잠자기 해제 시 자동 재연결.
+  - ⌥ 길게 누르기 시작 시 `wake.suspend()`로 마이크 양보, 종료/취소 시 `wake.resume()`. AI 작업 중·TTS 재생 중에는 `shouldMute`로 자동 음소거(종료 후 `0.35초` 잔향 대기 뒤 해제). 자동 테스트 환경변수(`AIDE_ASK`, `AIDE_TEXTVIEW`, `AIDE_TYPE`, `AIDE_NOWAKE`, `AIDE_WAKE_AUDIO`) 설정 시 일반 상시 대기를 자동 비활성화.
+- **검증 상태**:
+  - 단위 테스트 20개 (`WakeWordTests.swift`) + `Aide Dev`에서 `AIDE_WAKE_AUDIO` + `say -v Yuna`로 실제 온디바이스 한국어 ASR 검증 완료(한 호흡, 1.2초/2.5초/3.5초 쉬고 질문, 일반 문장 오탐 0건, 5~6초 무음 취소).
+  - 실제 사용자 목소리에서도 정식 `Aide.app`으로 15~25초 긴 질문까지 정상 인식·전송 확인 (`aide.log`).
+  - **미확인**: AirPods 등 블루투스 이어폰을 실제 연결한 상태에서 내장 마이크 자동 전환 동작.
 
 ---
 
@@ -304,6 +334,9 @@ AI가 답 안에 `<draw>{"target":"screen"|"board","shapes":[…]}</draw>`를 �
 - 매 빌드마다 macOS 권한 초기화 → 자체 서명 인증서.
 - 화면 캡처에 창 뒤 배경이 안 찍힘 → `screencapture -R`로 창 영역만.
 - 시험용 앱을 반복 실행하면서 foreground 동작으로 사용자의 Chrome을 여러 번 앞으로 띄운 적이 있다 → **반복 재시도 루프에 foreground 동작을 넣지 마라.**
+- **재시작 시 `--chrome-mcp` 도우미까지 죽이지 마라**: `pgrep -f "Applications/Aide.app/Contents/MacOS/Aide"`는 CLI가 띄운 `--chrome-mcp` 프로세스도 잡는다 → 경로 끝이 `MacOS/Aide`인 본체 PID만 골라 종료한다 (§7.2).
+- **Apple 온디바이스 `SFSpeechRecognizer`는 약 2초 침묵 뒤 `formattedString`을 새 문장으로 초기화한다**: 호출어 뒤 잠깐 쉬고 질문하면 앞의 `"하이에이드"`가 사라지므로, 호출 이후 접두사가 없어진 문장을 버리지 말고 새 세그먼트 질문으로 받아야 한다.
+- **화면 위 그림을 물방울 자동 숨김(`bubble.onHidden`)에 묶지 마라**: 답 완료 몇 초 뒤 물방울이 숨겨지면서 사용자가 보고 있던 화면 그림까지 사라지는 사고가 있었다 → `✕ 그림 지우기` 버튼·`Esc`·새 질문으로만 닫는다.
 
 ---
 
@@ -322,3 +355,22 @@ AI가 답 안에 `<draw>{"target":"screen"|"board","shapes":[…]}</draw>`를 �
 - 사용자가 원하면 커밋한다(지금까지 기능마다 커밋해 왔다). 메시지는 영어 한 줄 요약 + 필요하면 본문.
 - 사용 중인 AI의 공동 작성자 표기를 끝에 붙인다 (예: `Co-Authored-By: Claude … <noreply@anthropic.com>`).
 - `.config-backup-*/`, `build.noindex/`, `.build/` 는 커밋하지 않는다(.gitignore 처리됨).
+
+---
+
+## 14. 작업 이력 (매 작업 후 여기에 추가)
+
+### 2026-12-06 (Gemini 4 Neon)
+1. **"하이 에이드" 음성 자동 호출 기능 추가**
+   - 추가 파일: `Sources/AideCore/WakeWord.swift`, `Sources/Aide/WakeWordListener.swift`, `Sources/Aide/AudioDevicePicker.swift`, `Tests/AideCoreTests/WakeWordTests.swift`
+   - 수정 파일: `Sources/AideCore/Settings.swift` (`wakeWordEnabled`), `Sources/Aide/AppDelegate.swift` (호출어 연결·옵션 홀드 양보·TTS/작업 중 음소거·`Esc`/`⌥⌘` 취소·`AIDE_WAKE_AUDIO` 테스트 훅), `Sources/Aide/MenuBarController.swift` (`"하이 에이드" 자동 호출` 토글)
+   - 구현 내용: 온디바이스 `SFSpeechRecognizer(ko-KR)` + 적응형 VAD + 0.85초 프리롤 + 블루투스 음질 보호(기본 입력이 블루투스일 때 내장 마이크 사용) + 한 호흡/두 단계 호출 지원.
+   - 검증: 단위 테스트 통과, `Aide Dev` + `say -v Yuna` 실제 온디바이스 ASR 검증, 정식 `~/Applications/Aide.app` 설치·재시작 확인.
+2. **호출어 뒤 쉬고 질문할 때 인식이 무시되던 버그 수정**
+   - 원인: Apple 온디바이스 `SFSpeechRecognizer`가 `"하이에이드"` 뒤 약 2초 쉬면 `formattedString`을 `"하이에이드"` 없는 새 문장으로 초기화하는데, 기존 상태 머신이 호출어 접두사가 없는 문장을 버려서 5초 타임아웃으로 닫힘 (`aide.log` + `Aide Dev` 2.5초/3.5초 휴지 테스트로 재현 확인).
+   - 수정: `WakeWord.swift`에 `stripLooseWakePrefix` 및 세그먼트 초기화 감지(`stripWakeWord = false` 전환) 추가, 대기 시간 조정(`emptyTimeout` 5→6초, `silenceSubmitDelay` 1.2→1.4초, `speechLevelThreshold` 0.025→0.015), `WakeWordListener.swift` 수집 중 종료 로그 보강, `WakeWordTests.swift`에 2초 휴지·`'하'` 시작 질문·접두사 변형 테스트 추가 (243개 / 54개 스위트 통과).
+   - 검증: `Aide Dev` 2.5초/3.5초 휴지 실제 ASR 재검증 통과 + 정식 앱 실사용에서 16~25초 긴 질문까지 정상 전송 확인.
+3. **화면 위 그림(`target: "screen"`)이 몇 초 뒤 자동으로 사라지던 버그 수정**
+   - 원인: 답 완료 6초 뒤 음성 물방울이 숨겨질 때 `AppDelegate`의 `bubble.onHidden`이 `drawing.clearScreen()`을 호출해 화면 그림까지 지워 버림.
+   - 수정: `AppDelegate.swift`에서 `bubble.onHidden`의 `clearScreen()` 제거 및 `Esc`로 그림 지우기 추가; `Drawing.swift`에 `hasDrawings`와 화면 오른쪽 위 non-activating **`✕ 그림 지우기`** 버튼(`ScreenDrawDismissView`, `dismissPanel`) 추가.
+   - 검증: 단위 테스트 243개 통과, 정식 `~/Applications/Aide.app` 빌드·설치·재시작 확인 (PID `33998`). 실제 그림 + `✕ 그림 지우기` 버튼 시각 배치는 사용자 확인 필요.

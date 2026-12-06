@@ -10,6 +10,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     private let connections: Connections
     private let notify: (String) -> Void
     var notifyVoiceChanged: (() -> Void)?
+    var onWakeWordToggled: ((Bool) -> Void)?
 
     init(session: SessionController, connections: Connections, notify: @escaping (String) -> Void) {
         self.session = session
@@ -80,6 +81,8 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         fast.representedObject = false
         fast.state = AideSettings.fullTools ? .off : .on
         menu.addItem(.separator())
+        let wake = add(menu, "\"하이 에이드\" 자동 호출", #selector(toggleWakeWord))
+        wake.state = AideSettings.wakeWordEnabled ? .on : .off
         let speak = add(menu, "답 읽어 주기", #selector(toggleSpeak))
         speak.state = AideSettings.speakAnswers ? .on : .off
         let voiceItem = NSMenuItem(title: "목소리", action: nil, keyEquivalent: "")
@@ -308,6 +311,10 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     @objc private func pickGeminiTTSModel(_ s: NSMenuItem) {
         UserDefaults.standard.set(s.representedObject as? String, forKey: "geminiTTSModel")
         preview.stop(); preview.speak("이 모델로 읽어 드릴게요.")
+    }
+    @objc private func toggleWakeWord() {
+        AideSettings.wakeWordEnabled.toggle()
+        onWakeWordToggled?(AideSettings.wakeWordEnabled)
     }
     @objc private func toggleSpeak() { AideSettings.speakAnswers.toggle() }
     @objc private func pickVoice(_ s: NSMenuItem) {

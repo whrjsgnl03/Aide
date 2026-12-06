@@ -76,6 +76,11 @@ public enum AideSettings {
         get { d.object(forKey: "speakAnswers") as? Bool ?? true }
         set { d.set(newValue, forKey: "speakAnswers") }
     }
+    /// "하이 에이드" 호출어로 자동 깨우기 (기본 켜짐)
+    public static var wakeWordEnabled: Bool {
+        get { d.object(forKey: "wakeWordEnabled") as? Bool ?? true }
+        set { d.set(newValue, forKey: "wakeWordEnabled") }
+    }
     /// 도구: true = 스킬·브라우저·웹·셸 등 전부, false = 빠르게(화면 조작만)
     public static var fullTools: Bool {
         get { d.object(forKey: "fullTools") as? Bool ?? true }

@@ -18,9 +18,12 @@ final class DrawingController {
     private let screenModel = DrawingModel()
     private let boardModel = DrawingModel()
     private var overlays: [NSWindow] = []
+    private var dismissPanel: NSPanel?
     private var board: NSPanel?
     /// 그림판 창을 띄울 위치 계산용 (말풍선 위)
     var bubbleFrame: () -> NSRect? = { nil }
+    /// 화면이나 그림판에 표시 중인 그림이 있는지
+    var hasDrawings: Bool { !screenModel.shapes.isEmpty || !boardModel.shapes.isEmpty }
 
     static let boardSize = CGSize(width: 720, height: 440)
 
@@ -29,8 +32,10 @@ final class DrawingController {
         if cmd.clear { model.shapes.removeAll() }
         model.shapes += cmd.shapes.map { PlacedShape(shape: $0) }
         switch cmd.target {
-        case .screen: showOverlays()
-        case .board: showBoard()
+        case .screen:
+            if screenModel.shapes.isEmpty { clearScreen() } else { showOverlays() }
+        case .board:
+            if boardModel.shapes.isEmpty { board?.orderOut(nil) } else { showBoard() }
         }
     }
 
@@ -43,6 +48,7 @@ final class DrawingController {
     func clearScreen() {
         screenModel.shapes.removeAll()
         overlays.forEach { $0.orderOut(nil) }
+        dismissPanel?.orderOut(nil)
     }
 
     // MARK: 화면 위 투명 막 (클릭은 통과)
@@ -66,6 +72,33 @@ final class DrawingController {
             }
         }
         overlays.forEach { $0.orderFrontRegardless() }
+        showDismissButton()
+    }
+
+    /// 화면 위 그림을 사용자가 원할 때 직접 닫을 수 있는 작은 버튼 (자동으로 사라지지 않는다)
+    private func showDismissButton() {
+        if dismissPanel == nil {
+            let host = NSHostingView(rootView: ScreenDrawDismissView { [weak self] in
+                self?.clearScreen()
+            })
+            let size = host.fittingSize
+            let p = NSPanel(contentRect: NSRect(origin: .zero, size: size),
+                            styleMask: [.nonactivatingPanel, .borderless], backing: .buffered, defer: false)
+            p.isOpaque = false
+            p.backgroundColor = .clear
+            p.hasShadow = true
+            p.level = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 1)
+            p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
+            p.hidesOnDeactivate = false
+            p.contentView = host
+            dismissPanel = p
+        }
+        guard let p = dismissPanel else { return }
+        let screen = NSScreen.screens.first ?? NSScreen.main
+        if let vf = screen?.visibleFrame {
+            p.setFrameOrigin(NSPoint(x: vf.maxX - p.frame.width - 16, y: vf.maxY - p.frame.height - 16))
+        }
+        p.orderFrontRegardless()
     }
 
     // MARK: 그림판
@@ -121,6 +154,25 @@ struct CanvasView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .allowsHitTesting(false)
+    }
+}
+
+struct ScreenDrawDismissView: View {
+    var onClose: () -> Void
+
+    var body: some View {
+        Button(action: onClose) {
+            HStack(spacing: 5) {
+                Image(systemName: "xmark").font(.system(size: 10, weight: .bold))
+                Text("그림 지우기").font(.system(size: 12, weight: .medium))
+            }
+            .foregroundStyle(.primary)
+            .padding(.horizontal, 12).padding(.vertical, 6)
+            .background(.ultraThinMaterial, in: Capsule())
+            .overlay(Capsule().strokeBorder(.white.opacity(0.18)))
+        }
+        .buttonStyle(.plain)
+        .help("화면 그림 지우기 (Esc)")
     }
 }
 
