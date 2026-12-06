@@ -6,7 +6,9 @@ let package = Package(
     platforms: [.macOS(.v13)],
     targets: [
         .target(name: "AideCore"),
-        .executableTarget(name: "Aide", dependencies: ["AideCore"]),
+        // 내장 로컬 음성(Supertonic)용 ONNX Runtime C API 헤더 (라이브러리는 앱 Frameworks 에서 실행 중 불러온다)
+        .target(name: "COnnxRuntime"),
+        .executableTarget(name: "Aide", dependencies: ["AideCore", "COnnxRuntime"]),
         .testTarget(name: "AideCoreTests", dependencies: ["AideCore"], resources: [.copy("Fixtures")])
     ]
 )

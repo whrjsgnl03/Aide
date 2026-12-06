@@ -13,6 +13,7 @@ DEV=0; NOINSTALL=0
 NAME=Aide; BUNDLE_ID=com.chogunhwy.Aide
 if [ $DEV = 1 ]; then NAME="Aide Dev"; BUNDLE_ID=com.chogunhwy.Aide.dev; fi
 
+scripts/fetch-supertonic.sh   # 내장 로컬 음성 (이미 받았으면 건너뜀)
 swift build -c release
 
 LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
@@ -21,7 +22,13 @@ mkdir -p build.noindex
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp .build/release/Aide "$APP/Contents/MacOS/Aide"
-cp Resources/aide_supertonic.py "$APP/Contents/Resources/"   # 로컬 음성 도우미
+# 내장 로컬 음성: ONNX Runtime 엔진 + Supertonic 3 모델 (+ 라이선스)
+mkdir -p "$APP/Contents/Frameworks"
+cp build.noindex/vendor/libonnxruntime.dylib "$APP/Contents/Frameworks/"
+cp -R build.noindex/vendor/Supertonic "$APP/Contents/Resources/"
+mkdir -p "$APP/Contents/Resources/Licenses"
+cp build.noindex/vendor/licenses/* "$APP/Contents/Resources/Licenses/"
+cp build.noindex/vendor/Supertonic/LICENSE "$APP/Contents/Resources/Licenses/Supertonic3-model-OpenRAIL-M.txt"
 cp Resources/AppIcon.icns Resources/MenuIcon.png Resources/MenuIcon@2x.png "$APP/Contents/Resources/"   # 앱·메뉴바 아이콘
 cp -R Resources/ChromeExtension "$APP/Contents/Resources/"   # Chrome 확장 (메뉴에서 설치)
 sips -s format png -z 128 128 Resources/AppIcon.icns --out "$APP/Contents/Resources/ChromeExtension/icon128.png" >/dev/null

@@ -70,12 +70,12 @@ Aide는 사용자가 직접 만든 **macOS 메뉴바 음성 비서**다. "자비
 
 ```
 ~/Developer/Aide
-├── Package.swift                 타깃: AideCore(로직, 테스트 대상) / Aide(앱) / AideCoreTests
+├── Package.swift                 타깃: AideCore(로직, 테스트 대상) / COnnxRuntime(ONNX Runtime C 헤더만) / Aide(앱) / AideCoreTests
 ├── AGENTS.md                     ← 이 문서 (CLAUDE.md, GEMINI.md 는 여기를 가리킨다)
 ├── scripts/build-app.sh          빌드·서명·설치 (--dev 면 개발용)
+├── scripts/fetch-supertonic.sh   내장 음성 재료 받기 → build.noindex/vendor (git 에 안 넣음, 빌드 때 자동)
 ├── Resources/
 │   ├── AppIcon.icns, MenuIcon*.png
-│   ├── aide_supertonic.py        로컬 TTS 도우미
 │   ├── ChromeExtension/          Chrome 확장 원본 (manifest.json, background.js)
 │   └── logo/                     로고 컨셉·원본
 ├── Sources/AideCore/             UI 없는 로직 (전부 테스트 가능하게)
@@ -156,6 +156,8 @@ swift test                       # 전체 테스트 (반드시 통과시킬 것)
 scripts/build-app.sh --dev       # 개발용: build.noindex/Aide Dev.app (번들 com.chogunhwy.Aide.dev, 설치 안 함)
 scripts/build-app.sh             # 정식: ~/Applications/Aide.app 에 설치 (번들 com.chogunhwy.Aide)
 scripts/build-app.sh --no-install  # 정식 Aide.app 을 build.noindex/ 에만 만듦 (설치 안 함)
+"build.noindex/Aide Dev.app/Contents/MacOS/Aide" --tts-test "글" out.wav F1   # 내장 음성만 시험 (3회 속도 출력)
+                                 #   ⚠ 이 플래그가 없는 옛 빌드에 주면 앱이 그냥 켜진다 → 새 빌드에만 쓸 것
 scripts/make-dmg.sh              # 배포용 dist/Aide.dmg (배경·화살표 설치 창). 설치된 앱·Finder 안 건드림
                                  #   배경: scripts/dmg/background.py, 창 배치: scripts/dmg/settings.py (dmgbuild, build.noindex/.dmgvenv 에 자동 설치)
 ```
@@ -283,6 +285,10 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
 - Gemini 키: 키체인 서비스 `aide-gemini-key`, 계정 `aide`. OpenAI 키도 메뉴에서 입력 가능.
 - MonoRouter 설정: `~/.monorouter.env`.
 - 말소리 크기: AVAudioPlayer 미터 / Gemini 엔진 탭 (물방울 출렁임에 씀). 맥 목소리는 측정 불가.
+- **로컬 Supertonic 3은 앱에 내장**(2026-12-06~): 파이썬 없음. `SupertonicService.swift`의 `SupertonicEngine`이 ONNX Runtime C API를 `dlopen`(Contents/Frameworks/libonnxruntime.dylib)으로 불러 4개 모델(duration_predictor → text_encoder → vector_estimator 8단계 → vocoder)을 직접 돌린다. 흐름은 공식 Swift 예제(github supertone-inc/supertonic/swift)를 옮긴 것. 글 다듬기는 `AideCore/LocalTTS.swift`의 `SupertonicText`(파이썬판과 결과 동일 확인).
+  - 재료: ONNX Runtime 1.32.0(Microsoft NuGet, MIT), 모델 HF `Supertone/supertonic-3` 리비전 `724fb5ab…`(파이썬 1.3.1과 같은 파일, OpenRAIL-M). 라이선스는 Contents/Resources/Licenses. **OpenRAIL-M 은 재배포 시 라이선스·사용 제한을 함께 전달해야 한다** — 지우지 말 것.
+  - 앱·DMG 용량이 커진 이유(앱 ≈430MB, DMG ≈370MB). Microsoft의 onnxruntime-swift-package-manager 저장소는 사라져서 쓰지 않는다.
+  - 속도(M 시리즈): 엔진 준비 ~0.2s, 5초 분량 문장 ~0.75s (파이썬판 ~0.9s).
 - 이어폰을 기본 마이크로 쓰게 해 달라는 요청이 있었다. Aide를 켜 두기만 해도 음질이 나빠지던 문제(블루투스 통화모드) → 마이크를 듣는 동안만 연다.
 
 ### 8.7 "하이 에이드" 음성 호출어 (Wake Word) — 최신 기능
@@ -324,6 +330,7 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
 | 설정 백업 | `~/Developer/Aide/.config-backup-20261206-164918/` |
 | CuaDriver.app | 사용자가 **전체 디스크 접근** 권한을 줌 (cua 브라우저 시도 때). 지금은 꼭 필요하지 않다 |
 | 사용자 Chrome | 사용자가 `chrome://inspect/#remote-debugging`의 **원격 디버깅 허용**을 켰다. aide-chrome 에는 필요 없으니 꺼도 된다(보안상 끄는 걸 권장) |
+| 예전 파이썬 로컬 음성 | `~/Library/Application Support/Aide/supertonic/venv`(169MB), `~/.cache/supertonic3`(385MB) — 내장 후 안 쓴다. 사용자 허락 없이 지우지 말 것 |
 | 정리했던 것 | TEK_Damon 제거, Codex 관련 백그라운드 프로세스 정리 (Claude·AGY는 건드리지 않음) |
 
 ---
@@ -340,6 +347,7 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
 - 시험용 앱을 반복 실행하면서 foreground 동작으로 사용자의 Chrome을 여러 번 앞으로 띄운 적이 있다 → **반복 재시도 루프에 foreground 동작을 넣지 마라.**
 - **재시작 시 `--chrome-mcp` 도우미까지 죽이지 마라**: `pgrep -f "Applications/Aide.app/Contents/MacOS/Aide"`는 CLI가 띄운 `--chrome-mcp` 프로세스도 잡는다 → 경로 끝이 `MacOS/Aide`인 본체 PID만 골라 종료한다 (§7.2).
 - **Apple 온디바이스 `SFSpeechRecognizer`는 약 2초 침묵 뒤 `formattedString`을 새 문장으로 초기화한다**: 호출어 뒤 잠깐 쉬고 질문하면 앞의 `"하이에이드"`가 사라지므로, 호출 이후 접두사가 없어진 문장을 버리지 말고 새 세그먼트 질문으로 받아야 한다.
+- **옛 DMG 볼륨이 마운트돼 있으면 새 DMG는 `/Volumes/Aide 1`로 붙는다.** `/Volumes/Aide/...`를 가정하고 새 플래그로 실행했다가 옛 앱이 통째로 켜진 적이 있다 → 시험 전 `/Volumes/Aide*`를 모두 떼고, 마운트 경로는 `hdiutil attach` 출력에서 읽어라.
 - **사용자가 "잘 작동해"라고 하면 시험을 멈춰라.** 확인용 화면 캡처를 반복하다 사용자가 짜증을 내며 중단시킨 적이 있다. 시각 확인이 꼭 필요하지 않으면 테스트 통과 + 짧은 보고로 끝낸다.
 - **화면 위 그림을 물방울 자동 숨김(`bubble.onHidden`)에 묶지 마라**: 답 완료 몇 초 뒤 물방울이 숨겨지면서 사용자가 보고 있던 화면 그림까지 사라지는 사고가 있었다 → `✕ 그림 지우기` 버튼·`Esc`·새 질문으로만 닫는다.
 
@@ -351,6 +359,7 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
 2. **사용자 Chrome에 확장 설치 확인** 후 실제 사용 점검, Codex·AGY로 aide-chrome 시험.
 3. 배포 개선: DMG는 arm64 전용·자체 서명이라 다른 맥에서 Gatekeeper 경고가 뜬다. 유니버설 빌드, Developer ID 서명·공증은 아직 안 함.
 4. effort 자동 선택, 실시간 음성 모델 — 제안만 했음.
+5. 내장 음성 빌드를 설치된 Aide에 반영 (§12-1과 같이). 예전 파이썬 음성 파일 정리는 사용자에게 물어볼 것(§10).
 
 ---
 
@@ -399,3 +408,8 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
    - `scripts/dmg/settings.py`에 `icon` → 열었을 때 디스크 아이콘(`.VolumeIcon.icns`). `scripts/make-dmg.sh`에서 `NSWorkspace.setIcon`(osascript JXA)으로 `.dmg` 파일 자체에도 Aide 아이콘.
    - 검증: DMG 안 `.VolumeIcon.icns` 확인, `NSWorkspace.iconForFile(dist/Aide.dmg)`가 Aide 아이콘을 돌려줌.
    - 주의: 파일 아이콘은 확장 속성(리소스 포크)에 저장된다 → 웹 업로드·메신저로 보내면 받는 쪽에선 일반 DMG 모양으로 보일 수 있다(열면 디스크 아이콘·배경은 그대로).
+6. **Supertonic 로컬 음성을 앱에 내장** (요청: "그냥 이 슈퍼토닉을 내장시킬 수는 없어?" → "DMG에 넣자")
+   - 추가: `Sources/COnnxRuntime/`(C 헤더·modulemap), `scripts/fetch-supertonic.sh`. 다시 씀: `Sources/Aide/SupertonicService.swift`(파이썬 도우미 → Swift 엔진 + `--tts-test`), `Sources/AideCore/LocalTTS.swift`(`SupertonicText` 전처리·문장 나누기, 설치 스크립트 제거). 수정: `Package.swift`, `main.swift`, `MenuBarController.swift`("로컬 음성 설치하기" 메뉴 제거), `scripts/build-app.sh`(엔진·모델·라이선스 복사). 삭제: `Resources/aide_supertonic.py`.
+   - 왜: 다른 사람에게 줄 때 python3·설치 과정 없이 바로 자연스러운 한국어 목소리가 나오게. 사용자가 DMG에 통째로 넣는 쪽을 골랐다.
+   - 검증: 테스트 245개 통과. 모델 4개가 파이썬판 캐시와 바이트 동일. 전처리 결과 파이썬판과 동일. 같은 문장에서 길이 4.95s vs 5.02s, 음량 비슷(RMS 1530 vs 1636). DMG를 마운트해 그 안의 앱으로 `--tts-test` 성공(2.2s 소리를 0.34s에). `codesign --verify --deep` 통과.
+   - 미확인: 귀로 듣는 품질 확인, 실제 앱 안에서 대화 중 읽기(SystemSpeaker 쪽 코드는 그대로라 같은 경로), 다른 맥. 설치된 `~/Applications/Aide.app`에는 아직 안 넣음.

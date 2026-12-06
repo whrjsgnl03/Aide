@@ -10,23 +10,31 @@ import Testing
     @Test func voices() {
         #expect(LocalTTS.voices == ["F1", "F2", "F3", "F4", "F5", "M1", "M2", "M3", "M4", "M5"])
     }
-    @Test func requestLine() throws {
-        let line = LocalTTS.requestLine(id: 7, text: "안녕", voice: "F1")
-        let obj = try JSONSerialization.jsonObject(with: Data(line.utf8)) as! [String: Any]
-        #expect(obj["id"] as? Int == 7 && obj["text"] as? String == "안녕" && obj["voice"] as? String == "F1")
-        #expect(!line.contains("\n"))
+    @Test func preprocessWrapsKoreanAndDecomposesHangul() throws {
+        let t = try SupertonicText.preprocess("안녕하세요", lang: "ko")
+        #expect(t.hasPrefix("<ko>") && t.hasSuffix("</ko>"))
+        #expect(t.contains("."))                       // 끝 문장부호가 없으면 마침표
+        #expect(!t.unicodeScalars.contains { (0xAC00...0xD7A3).contains($0.value) })   // NFKD 로 자모 분해 (완성형 음절 없음)
+        #expect(t.unicodeScalars.count > "<ko>안녕하세요.</ko>".unicodeScalars.count)
     }
-    @Test func parsesResponses() {
-        #expect(LocalTTS.parse(#"{"ready": true, "voices": ["F1"]}"#) == .ready)
-        #expect(LocalTTS.parse(#"{"id": 3, "path": "/tmp/3.wav", "ms": 400}"#) == .audio(id: 3, path: "/tmp/3.wav"))
-        #expect(LocalTTS.parse(#"{"id": 4, "error": "boom"}"#) == .failed(id: 4, message: "boom"))
-        #expect(LocalTTS.parse("Fetching 26 files") == .other)
+    @Test func preprocessCleansSymbolsAndEmoji() throws {
+        let t = try SupertonicText.preprocess("좋아요 😀  —  [테스트]   ok?", lang: "ko")
+        #expect(!t.contains("😀") && !t.contains("[") && !t.contains("—") && !t.contains("  "))
+        #expect(t.hasSuffix("?</ko>"))
     }
-    @Test func setupCommandPinsVersionAndDownloadsModel() {
-        let cmd = LocalTTS.setupScript(python: "/usr/bin/python3", dir: "/A/supertonic")
-        #expect(cmd.contains("-m venv '/A/supertonic/venv'"))
-        #expect(cmd.contains("supertonic==1.3.1"))
-        #expect(cmd.contains("TTS()"))   // 모델을 미리 받아 둔다
+    @Test func unknownLanguageThrows() {
+        #expect(throws: (any Error).self) { try SupertonicText.preprocess("hi", lang: "xx") }
+    }
+    @Test func chunksLongKoreanText() {
+        let long = Array(repeating: "이것은 꽤 긴 문장입니다.", count: 20).joined(separator: " ")
+        let chunks = SupertonicText.chunks(long, maxLength: 120)
+        #expect(chunks.count > 1)
+        #expect(chunks.allSatisfy { $0.count <= 120 })
+        #expect(SupertonicText.chunks("짧아요.", maxLength: 120) == ["짧아요."])
+    }
+    @Test func bundledModelLayout() {
+        #expect(LocalTTS.onnxFiles == ["duration_predictor.onnx", "text_encoder.onnx", "vector_estimator.onnx", "vocoder.onnx"])
+        #expect(LocalTTS.defaultSteps == 8 && abs(LocalTTS.defaultSpeed - 1.05) < 0.0001)
     }
 }
 

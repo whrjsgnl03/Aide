@@ -132,7 +132,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         gm.isEnabled = hasGemini
         voices.addItem(gm)
         voices.addItem(.separator())
-        voices.addItem(header("로컬 음성 · Supertonic 3 (무료·오프라인·약 0.5초)"))
+        voices.addItem(header("로컬 음성 · Supertonic 3 (앱에 내장·무료·오프라인)"))
         if LocalTTS.isInstalled {
             for name in LocalTTS.voices {
                 let choice = VoiceChoice.local(voice: name)
@@ -141,10 +141,8 @@ final class MenuBarController: NSObject, NSMenuDelegate {
                 i.representedObject = choice.id
                 i.state = saved == choice ? .on : .off
             }
-        } else if LocalTTSInstaller.running {
-            voices.addItem(header("설치 중… (몇 분 걸려요)"))
         } else {
-            add(voices, "로컬 음성 설치하기… (한 번만, 몇 분)", #selector(installLocalTTS))
+            voices.addItem(header("이 빌드에는 로컬 음성이 없어요 (scripts/fetch-supertonic.sh)"))
         }
         voices.addItem(.separator())
         let keys = NSMenuItem(title: "음성 API 키", action: nil, keyEquivalent: "")
@@ -269,10 +267,6 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         guard let raw = s.representedObject as? String, let p = Provider(rawValue: raw) else { return }
         AideSettings.setCustomPath(nil, for: p)
         if p == AideSettings.provider { session.replaceBackendFactory { BackendFactory.make(p) } }
-    }
-    @objc private func installLocalTTS() {
-        notify("로컬 음성을 설치하는 중… (몇 분 걸려요, 다른 일 하셔도 돼요)")
-        LocalTTSInstaller.install { [weak self] _, message in self?.notify(message) }
     }
 
     // MARK: actions
