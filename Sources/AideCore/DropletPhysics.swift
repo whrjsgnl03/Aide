@@ -13,12 +13,12 @@ public struct DropletPhysics {
     /// 2번 모드(타원 출렁임) 진동수 [rad/s] — 약 1.1Hz
     public var omega2 = 2 * Double.pi * 1.1
     /// 2번 모드 감쇠율 [1/s] — 약 1.4초면 1/e 로
-    public var beta2 = 0.7
+    public var beta2 = 0.45
 
     private var c = [Double](repeating: 0, count: 7), s = [Double](repeating: 0, count: 7)
     private var vc = [Double](repeating: 0, count: 7), vs = [Double](repeating: 0, count: 7)
     private var rng = SystemRandomNumberGenerator()
-    static let limit = 0.16          // 모드 하나가 넘지 않을 크기 (모양이 깨지지 않게)
+    static let limit = 0.26          // 모드 하나가 넘지 않을 크기 (모양이 깨지지 않게)
 
     public init() {}
 
@@ -58,16 +58,17 @@ public struct DropletPhysics {
                 c[i] += vc[i] * d
                 s[i] += vs[i] * d
             }
-            c[i] = max(-Self.limit, min(Self.limit, c[i]))
-            s[i] = max(-Self.limit, min(Self.limit, s[i]))
+            // 부드럽게 한계를 둔다 (딱 잘리면 출렁임이 멈칫해 보인다)
+            c[i] = Self.limit * tanh(c[i] / Self.limit)
+            s[i] = Self.limit * tanh(s[i] / Self.limit)
         }
     }
 
     /// θ 방향의 반지름 (1 = 기본)
     public func radius(at th: Double) -> Double {
-        var r = 1.0
-        for (i, n) in Self.modes.enumerated() { r += c[i] * cos(Double(n) * th) + s[i] * sin(Double(n) * th) }
-        return r
+        var w = 0.0
+        for (i, n) in Self.modes.enumerated() { w += c[i] * cos(Double(n) * th) + s[i] * sin(Double(n) * th) }
+        return 1 + 0.32 * tanh(w / 0.32)      // 아무리 세도 ±32% 안에서 둥글게
     }
 
     public var energy: Double { Self.modes.indices.reduce(0) { $0 + modeEnergy(Self.modes[$1]) } }

@@ -189,14 +189,14 @@ struct LiquidOrb: View {
     /// 상태별로 물방울을 흔드는 세기 (공기·목소리·말소리) — 실제 모양은 물리 계산이 만든다
     private func motion(_ t: Double) -> (drive: Double, squash: CGFloat, logoTilt: Double) {
         let speaking = state == .speaking || (state == .idle && model.isSpeaking())
-        // 측정값: drive 1.4 → 평균 일그러짐 약 3.5%, 2.6 → 약 6%, 3.4 → 약 8% (반지름 대비)
-        var drive = 2.0, tilt = 0.0
+        // 측정값(반지름 대비 평균 일그러짐): drive 6 → 약 10%, 9 → 약 12%, 12 → 약 14% — 세게 출렁이는 물
+        var drive = 6.0, tilt = 0.0
         switch state {
-        case .listening: drive = 2.0 + Double(model.level) * 5
-        case .thinking: drive = 3.4; tilt = sin(t * 1.2) * 0.12
-        case .working: drive = 4.5; tilt = sin(t * 2) * 0.15
-        case .error: drive = 1.8
-        default: if speaking { drive = 2.0 + Double(model.outputLevel()) * 5 }
+        case .listening: drive = 6.0 + Double(model.level) * 8
+        case .thinking: drive = 9.0; tilt = sin(t * 1.2) * 0.12
+        case .working: drive = 12.0; tilt = sin(t * 2) * 0.15
+        case .error: drive = 7.0
+        default: if speaking { drive = 6.0 + Double(model.outputLevel()) * 8 }
         }
         // 로고는 타원 출렁임(2번 모드)을 따라 같이 눌린다
         let squash = CGFloat(model.physics.cosCoef(2)) * 2
@@ -212,7 +212,7 @@ struct LiquidOrb: View {
         // 끌어서 옮기면 반대쪽으로 쏠린다 (관성)
         let v = model.dragVelocity
         let speed = (v.dx * v.dx + v.dy * v.dy).squareRoot()
-        if speed > 30 { model.physics.push(angle: atan2(Double(v.dy), Double(-v.dx)), strength: min(0.6, Double(speed) / 3000) * dt * 8) }
+        if speed > 30 { model.physics.push(angle: atan2(Double(v.dy), Double(-v.dx)), strength: min(1.2, Double(speed) / 1500) * dt * 8) }
         if dt > 0 { model.physics.step(dt: dt, drive: drive) }
         return model.physics
     }

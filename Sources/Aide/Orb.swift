@@ -51,14 +51,14 @@ struct OrbView: View {
                 .onContinuousHover { phase in
                     if case .active(let p) = phase, !hover {
                         // 마우스가 닿은 곳을 살짝 톡 (물방울이 손끝에 반응)
-                        model.pendingTaps.append((atan2(Double(p.y - size / 2), Double(p.x - size / 2)), 0.35))
+                        model.pendingTaps.append((atan2(Double(p.y - size / 2), Double(p.x - size / 2)), 0.7))
                         hover = true
                     }
                     if case .ended = phase { hover = false }
                 }
                 .simultaneousGesture(SpatialTapGesture().onEnded { e in
                     // 누른 자리를 세게 톡 → 그 지점부터 여러 모드가 각자 빠르기로 울리다 잦아든다
-                    model.pendingTaps.append((atan2(Double(e.location.y - size / 2), Double(e.location.x - size / 2)), 1.0))
+                    model.pendingTaps.append((atan2(Double(e.location.y - size / 2), Double(e.location.x - size / 2)), 1.8))
                     pokedAt = Date.timeIntervalSinceReferenceDate
                 })
         } else {
