@@ -155,6 +155,8 @@ swift build                      # 빠른 컴파일 확인
 swift test                       # 전체 테스트 (반드시 통과시킬 것)
 scripts/build-app.sh --dev       # 개발용: build.noindex/Aide Dev.app (번들 com.chogunhwy.Aide.dev, 설치 안 함)
 scripts/build-app.sh             # 정식: ~/Applications/Aide.app 에 설치 (번들 com.chogunhwy.Aide)
+scripts/build-app.sh --no-install  # 정식 Aide.app 을 build.noindex/ 에만 만듦 (설치 안 함)
+scripts/make-dmg.sh              # 배포용 dist/Aide-<버전>.dmg (Aide.app + Applications 바로가기). 설치된 앱은 안 건드림
 ```
 
 ### 7.2 설치 후 반드시 재시작
@@ -269,7 +271,8 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
   - 진동수 Rayleigh: `ω_n² ∝ n(n−1)(n+2)` (기준 ω₂ = 2π·1.1 rad/s)
   - 감쇠 Lamb: `β_n ∝ (n−1)(2n+1)` (기준 β₂ = 0.45/s)
   - 모드별·전체 한계는 tanh로 부드럽게 (모드 ±0.26, 전체 ±32%).
-  - 상태별 흔드는 세기(drive): 평소 6(≈10% 일그러짐), 듣기 6+마이크×8, 생각 9(≈12%), 조작 12(≈14%), 말하기 6+출력음량×8.
+  - 상태별 흔드는 세기(drive): 평소 6(≈10% 일그러짐), 듣기 `min(24, 2.5 + 마이크×30)`(조용하면 ≈6%, 크게 말하면 ≈25%), 생각 9(≈12%), 조작 12(≈14%), 말하기 6+출력음량×8.
+  - 마이크 소리가 갑자기 커지면(음절 시작, 직전 대비 +0.18 이상) `OrbModel.setLevel`이 무작위 각도로 tap(세기 `상승폭×4.5`, 최대 2.2). 대기 중 tap은 최근 4개만 남긴다.
   - 누르면 그 각도로 tap(1.8), 마우스가 닿으면 tap(0.7), 끌어서 옮기면 반대쪽으로 push.
 - 사용자 반응 이력: "조잡하다" → 물방울 → "더 인터렉티브" → "더 복잡하게" → "진짜 물 파동 자료로" → "**강하게 출렁이게**"(현재).
 - `OrbModel.pointer` 클로저는 창이 만들어지기 전에도 불린다 → `bubble`/`session`이 nil일 수 있음(실제로 시작 즉시 죽는 버그가 있었다).
@@ -336,16 +339,16 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
 - 시험용 앱을 반복 실행하면서 foreground 동작으로 사용자의 Chrome을 여러 번 앞으로 띄운 적이 있다 → **반복 재시도 루프에 foreground 동작을 넣지 마라.**
 - **재시작 시 `--chrome-mcp` 도우미까지 죽이지 마라**: `pgrep -f "Applications/Aide.app/Contents/MacOS/Aide"`는 CLI가 띄운 `--chrome-mcp` 프로세스도 잡는다 → 경로 끝이 `MacOS/Aide`인 본체 PID만 골라 종료한다 (§7.2).
 - **Apple 온디바이스 `SFSpeechRecognizer`는 약 2초 침묵 뒤 `formattedString`을 새 문장으로 초기화한다**: 호출어 뒤 잠깐 쉬고 질문하면 앞의 `"하이에이드"`가 사라지므로, 호출 이후 접두사가 없어진 문장을 버리지 말고 새 세그먼트 질문으로 받아야 한다.
+- **사용자가 "잘 작동해"라고 하면 시험을 멈춰라.** 확인용 화면 캡처를 반복하다 사용자가 짜증을 내며 중단시킨 적이 있다. 시각 확인이 꼭 필요하지 않으면 테스트 통과 + 짧은 보고로 끝낸다.
 - **화면 위 그림을 물방울 자동 숨김(`bubble.onHidden`)에 묶지 마라**: 답 완료 몇 초 뒤 물방울이 숨겨지면서 사용자가 보고 있던 화면 그림까지 사라지는 사고가 있었다 → `✕ 그림 지우기` 버튼·`Esc`·새 질문으로만 닫는다.
 
 ---
 
 ## 12. 남은 일 / 아이디어
 
-1. **마이크 음량에 따라 물방울 출렁임이 크게 변하게** — 요청받고 시작 전에 다른 일로 넘어감.
-   현재 듣기 상태 drive = `6 + level×8`. `SpeechInput.onLevel` → `OrbModel.setLevel`(0.6/0.4 평활). 소리 클 때 더 확실히 보이게(예: 음절 시작마다 tap, drive 범위 확대) 하면 된다.
+1. **마이크 음량 물방울 변경을 설치된 Aide에 반영** — 코드·커밋·DMG에는 들어갔지만 `~/Applications/Aide.app`에는 아직 설치 안 함(사용자에게 물었고 답 대기).
 2. **사용자 Chrome에 확장 설치 확인** 후 실제 사용 점검, Codex·AGY로 aide-chrome 시험.
-3. 다른 맥에서 쓰기 위한 패키징(zip/README, 유니버설 빌드) — 제안만 했음.
+3. 배포 개선: DMG는 arm64 전용·자체 서명이라 다른 맥에서 Gatekeeper 경고가 뜬다. 유니버설 빌드, Developer ID 서명·공증은 아직 안 함.
 4. effort 자동 선택, 실시간 음성 모델 — 제안만 했음.
 
 ---
@@ -374,3 +377,14 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
    - 원인: 답 완료 6초 뒤 음성 물방울이 숨겨질 때 `AppDelegate`의 `bubble.onHidden`이 `drawing.clearScreen()`을 호출해 화면 그림까지 지워 버림.
    - 수정: `AppDelegate.swift`에서 `bubble.onHidden`의 `clearScreen()` 제거 및 `Esc`로 그림 지우기 추가; `Drawing.swift`에 `hasDrawings`와 화면 오른쪽 위 non-activating **`✕ 그림 지우기`** 버튼(`ScreenDrawDismissView`, `dismissPanel`) 추가.
    - 검증: 단위 테스트 243개 통과, 정식 `~/Applications/Aide.app` 빌드·설치·재시작 확인 (PID `33998`). 실제 그림 + `✕ 그림 지우기` 버튼 시각 배치는 사용자 확인 필요.
+
+### 2026-12-06 (Claude Opus 5.5)
+1. **Antigravity 작업 커밋** (`e75662c`): "하이 에이드" 호출어·그림 유지 변경을 `swift test` 243개 통과 확인 후 커밋.
+2. **마이크 음량에 따라 물방울이 출렁이게**
+   - 수정: `Sources/Aide/LiquidOrb.swift` (듣기 drive `6+level×8` → `min(24, 2.5+level×30)`), `Sources/Aide/Orb.swift` (`setLevel`에서 급상승 감지 시 tap).
+   - 왜: 말할 때 출렁임 차이가 잘 안 보였다(사용자 요청 "마이크 음량에 따라서 출렁임이 변하게").
+   - 검증: 테스트 243개 통과. `AIDE_WAKE_AUDIO`로 시각 확인하려다 사용자가 "잘 작동해"라며 중단 → 화면 확인은 안 함. 설치된 앱에는 아직 미반영(§12-1).
+3. **DMG 만들기**
+   - 추가: `scripts/make-dmg.sh`, `scripts/build-app.sh --no-install` 옵션, `.gitignore`에 `dist/`.
+   - 결과: `dist/Aide-1.0.dmg` (1.8MB). 마운트해서 내용(Aide.app + Applications 바로가기)과 `codesign --verify --deep --strict` 통과 확인. 다른 맥 실설치는 미확인.
+   - 주의: 자체 서명이라 다른 맥에서는 우클릭 › 열기 필요. arm64 전용. 상대방은 cua-driver와 CLI(최소 하나 로그인) 필요, 음성 API 키는 따로 입력.
