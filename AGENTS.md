@@ -432,3 +432,4 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
    - 원인: `41e4166`(물방울 끌어 옮기기)에서 `LiquidOrb`에 `DragGesture`가 들어가면서 바깥 `VoiceView`의 `Button(action: onTap)`이 눌리지 않게 됨. 누르면 튀는 효과(SpatialTapGesture)만 남았다.
    - 수정: `Sources/Aide/Orb.swift` — `OrbView`에 `onTap` 추가, 탭 제스처 끝에서 0.12초 뒤 호출(튀는 모습을 보여 준 뒤 대화 창). `VoiceView`의 Button 제거, 손쉬운 사용 버튼 동작은 `accessibilityAction`으로 유지.
    - 검증: 빌드·테스트 252개 통과. 실제 클릭은 시험 안 함(물방울은 답하는 중에만 떠서 자동 클릭 시험이 번거롭고, 사용자가 반복 화면 시험을 싫어함). 설치된 앱에는 아직 미반영.
+9. **DMG 다시 만듦** (`dist/Aide.dmg`, 370MB): 내장 음성 + 언어 선택 + 물방울 클릭 수정까지 포함. 마운트해 확인: 새 영어 문구가 실행 파일에 있음, 그 안의 앱으로 영어 `--tts-test` 성공, 서명 통과.
