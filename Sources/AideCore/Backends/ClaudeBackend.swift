@@ -20,7 +20,7 @@ public final class ClaudeBackend: AgentBackend {
     }
 
     static func mcpConfig(cuaDriverPath: String) -> String {
-        let cfg: [String: Any] = ["mcpServers": ["cua": ["command": cuaDriverPath, "args": ["mcp"]]]]
+        let cfg: [String: Any] = ["mcpServers": ["cua": ["command": cuaDriverPath, "args": ["mcp", "--grant", "existing-profile"]]]]
         let data = try! JSONSerialization.data(withJSONObject: cfg)
         return String(data: data, encoding: .utf8)!
     }

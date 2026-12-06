@@ -71,7 +71,7 @@ public final class CodexBackend: AgentBackend {
     func arguments() -> [String] {
         var a = ["app-server",
                  "-c", "mcp_servers.cua.command=\"\(cuaDriverPath)\"",
-                 "-c", "mcp_servers.cua.args=[\"mcp\"]",
+                 "-c", "mcp_servers.cua.args=[\"mcp\", \"--grant\", \"existing-profile\"]",
                  "-c", "model_reasoning_effort=\"\(effort)\""]
         let cfg = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".codex/config.toml")
         if let text = try? String(contentsOf: cfg, encoding: .utf8) {
