@@ -1,13 +1,15 @@
 #!/bin/bash
 # Aide.app 을 만들고 ~/Applications 에 설치한다.
+#   --no-install : 정식 Aide.app 을 build.noindex/ 에만 만든다 (DMG 만들기용)
 #   --dev : 테스트용 "Aide Dev.app" 을 build.noindex/ 에만 만든다 (설치 안 함, 설정도 따로)
 # 서명: 키체인의 "Aide Self Sign" 인증서가 있으면 그걸로 서명한다 → 다시 빌드해도 권한 유지.
 #       없으면 ad-hoc 서명 (빌드마다 손쉬운 사용/마이크 권한을 다시 켜야 함).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-DEV=0
+DEV=0; NOINSTALL=0
 [ "${1:-}" = "--dev" ] && DEV=1
+[ "${1:-}" = "--no-install" ] && NOINSTALL=1   # 정식 앱을 build.noindex/Aide.app 에만 만든다 (DMG 용)
 NAME=Aide; BUNDLE_ID=com.chogunhwy.Aide
 if [ $DEV = 1 ]; then NAME="Aide Dev"; BUNDLE_ID=com.chogunhwy.Aide.dev; fi
 
@@ -57,6 +59,11 @@ fi
 
 if [ $DEV = 1 ]; then
   echo "테스트용 빌드 완료: $APP"
+  exit 0
+fi
+
+if [ $NOINSTALL = 1 ]; then
+  echo "빌드 완료(설치 안 함): $APP"
   exit 0
 fi
 

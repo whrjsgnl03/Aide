@@ -192,7 +192,7 @@ struct LiquidOrb: View {
         // 측정값(반지름 대비 평균 일그러짐): drive 6 → 약 10%, 9 → 약 12%, 12 → 약 14% — 세게 출렁이는 물
         var drive = 6.0, tilt = 0.0
         switch state {
-        case .listening: drive = 6.0 + Double(model.level) * 8
+        case .listening: drive = min(24, 2.5 + Double(model.level) * 30)   // 조용하면 잔잔(약 6%), 크게 말하면 거세게(최대 약 25%)
         case .thinking: drive = 9.0; tilt = sin(t * 1.2) * 0.12
         case .working: drive = 12.0; tilt = sin(t * 2) * 0.15
         case .error: drive = 7.0

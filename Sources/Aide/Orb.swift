@@ -25,7 +25,16 @@ final class OrbModel: ObservableObject {
 
     /// 오디오 스레드에서 와도 되게 메인으로 넘긴다. 부드럽게 따라가도록 섞는다.
     func setLevel(_ v: CGFloat) {
-        DispatchQueue.main.async { self.level = self.level * 0.6 + min(1, v) * 0.4 }
+        DispatchQueue.main.async {
+            let new = min(1, v)
+            // 말이 갑자기 커지면(음절 시작) 물방울을 톡 친다 — 세게 말할수록 크게 튄다
+            let rise = new - self.level
+            if rise > 0.18 {
+                self.pendingTaps.append((Double.random(in: 0..<(2 * .pi)), min(2.2, Double(rise) * 4.5)))
+                if self.pendingTaps.count > 4 { self.pendingTaps.removeFirst(self.pendingTaps.count - 4) }
+            }
+            self.level = self.level * 0.6 + new * 0.4
+        }
     }
 }
 
