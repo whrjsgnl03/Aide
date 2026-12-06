@@ -19,11 +19,3 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
----
-
-This license covers Aide's own source code. Third-party parts keep their own
-licenses: the ONNX Runtime headers in Sources/COnnxRuntime (Microsoft, MIT),
-the Supertonic 3 voice model bundled in builds (BigScience Open RAIL-M, with
-use restrictions), and code adapted from Supertonic's Swift example (MIT).
-See README.md › Credits and licenses.
