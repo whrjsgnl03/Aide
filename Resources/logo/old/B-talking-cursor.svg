@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="#1C1B1A"/>
+  <path d="M286 286 H690 A84 84 0 0 1 774 370 V566 A84 84 0 0 1 690 650 H452 L348 736 L364 650 H286 A84 84 0 0 1 202 566 V370 A84 84 0 0 1 286 286 Z"
+        fill="none" stroke="#F5F1E8" stroke-width="30" stroke-linejoin="round"/>
+  <g fill="#F5F1E8"><circle cx="372" cy="468" r="26"/><circle cx="458" cy="468" r="26"/><circle cx="544" cy="468" r="26"/></g>
+  <!-- 커서: 말풍선 오른쪽 아래 모서리에 걸쳐 들어간다 (숯색 테두리로 선을 끊어 깔끔하게) -->
+  <path d="M640 520 L640 812 L708 750 L756 848 L806 826 L758 728 L850 724 Z"
+        fill="#FFD60A" stroke="#1C1B1A" stroke-width="26" stroke-linejoin="round" paint-order="stroke"/>
+</svg>

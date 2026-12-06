@@ -23,10 +23,23 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         refresh()
     }
 
+    /// 메뉴바 아이콘 (A + 음파, 흑백 템플릿 — 다크/라이트 모드에 맞춰 색이 바뀐다)
+    private static let menuIcon: NSImage? = {
+        guard let img = Bundle.main.image(forResource: "MenuIcon") else { return nil }
+        img.isTemplate = true
+        img.size = NSSize(width: 18, height: 18)
+        return img
+    }()
+
     func refresh() {
         let failing: Bool = { if case .error = session.phase { return true }; return false }()
-        let name = failing ? "waveform.badge.exclamationmark" : "waveform"
-        item.button?.image = NSImage(systemSymbolName: name, accessibilityDescription: "Aide")
+        if failing {
+            item.button?.image = NSImage(systemSymbolName: "exclamationmark.triangle", accessibilityDescription: "Aide 오류")
+        } else if let icon = Self.menuIcon {
+            item.button?.image = icon
+        } else {
+            item.button?.image = NSImage(systemSymbolName: "waveform", accessibilityDescription: "Aide")
+        }
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {

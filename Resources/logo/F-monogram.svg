@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="metal" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FAFBFC"/><stop offset="0.5" stop-color="#C9CED6"/><stop offset="1" stop-color="#7E858F"/>
+    </linearGradient>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="#08090A"/>
+  <!-- A 의 두 다리 -->
+  <path d="M512 236 L300 780" stroke="url(#metal)" stroke-width="76" stroke-linecap="round"/>
+  <path d="M512 236 L724 780" stroke="url(#metal)" stroke-width="76" stroke-linecap="round"/>
+  <!-- 가로획 대신 음파 -->
+  <g fill="#FAFBFC">
+    <rect x="418" y="568" width="22" height="52" rx="11"/>
+    <rect x="458" y="540" width="22" height="108" rx="11"/>
+    <rect x="501" y="520" width="22" height="148" rx="11"/>
+    <rect x="544" y="540" width="22" height="108" rx="11"/>
+    <rect x="584" y="568" width="22" height="52" rx="11"/>
+  </g>
+</svg>

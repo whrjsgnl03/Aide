@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="#1C1B1A"/>
+  <!-- 한 번에 그은 선: 말풍선 몸통을 돌다가 왼쪽 아래에서 꼬리를 만들고 끝난다 -->
+  <path d="M470 652 C330 640 246 556 254 452 C264 330 392 256 530 262 C676 268 780 350 776 462 C772 574 664 656 528 656 C500 656 484 655 470 652 L330 760 L388 626"
+        fill="none" stroke="#FFD60A" stroke-width="38" stroke-linecap="round" stroke-linejoin="round"/>
+  <g fill="#F5F1E8"><circle cx="415" cy="460" r="30"/><circle cx="515" cy="460" r="30"/><circle cx="615" cy="460" r="30"/></g>
+</svg>

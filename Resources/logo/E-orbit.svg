@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="#111214"/>
+  <!-- 바깥 고리: 위쪽이 열린 300도 원호 -->
+  <path d="M 389.4 255.8 A 280 280 0 1 0 634.6 255.8" fill="none" stroke="#EDEEF0" stroke-width="26" stroke-linecap="round"/>
+  <!-- 안쪽 고리: 얇게, 반대로 기운 원호 -->
+  <path d="M 668 512 A 156 156 0 1 0 512 668" fill="none" stroke="#EDEEF0" stroke-opacity="0.38" stroke-width="10" stroke-linecap="round"/>
+  <!-- 틈에 떠 있는 점: 커서/신호 -->
+  <circle cx="512" cy="232" r="30" fill="#FF6A2A"/>
+  <circle cx="512" cy="512" r="14" fill="#EDEEF0"/>
+</svg>

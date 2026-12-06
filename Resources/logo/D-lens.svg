@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <radialGradient id="glass" cx="40%" cy="34%" r="75%">
+      <stop offset="0" stop-color="#3A414B"/><stop offset="0.55" stop-color="#15181D"/><stop offset="1" stop-color="#050607"/>
+    </radialGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#8FE3FF"/><stop offset="0.5" stop-color="#C3A8FF"/><stop offset="1" stop-color="#FFC9A6"/>
+    </linearGradient>
+    <linearGradient id="wave" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0"/><stop offset="0.5" stop-color="#FFFFFF"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="spec" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.55"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="#0B0C0E"/>
+  <circle cx="512" cy="512" r="282" fill="url(#glass)"/>
+  <path d="M250 512 C300 512 320 512 350 512 C380 512 395 430 425 430 C455 430 470 610 512 610 C554 610 569 400 600 400 C630 400 645 512 675 512 C705 512 724 512 774 512"
+        fill="none" stroke="url(#wave)" stroke-width="14" stroke-linecap="round"/>
+  <ellipse cx="420" cy="360" rx="120" ry="62" fill="url(#spec)" transform="rotate(-28 420 360)"/>
+  <circle cx="512" cy="512" r="282" fill="none" stroke="url(#rim)" stroke-width="7"/>
+</svg>
