@@ -341,9 +341,10 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
 ### 8.11 웹사이트
 - 주소 **https://whrjsgnl03.github.io/Aide/** — `site/index.html` 한 장(+ `site/assets/` 아이콘·설정 도우미 그림). 빌드 도구 없음. `.github/workflows/pages.yml`이 `site/`가 바뀐 푸시마다 GitHub Pages로 올린다.
 - 다운로드 버튼은 브라우저에서 `api.github.com/repos/whrjsgnl03/Aide/releases/latest`를 읽어 `Aide.dmg` 주소·버전·크기를 채운다 → **새 Release를 올리면 사이트는 고칠 필요 없음.** Release가 없으면 "곧 공개"로 저장소를 가리킨다. DMG(370MB+)는 Pages 파일 한도(100MB) 때문에 사이트에 넣지 않는다.
+- 디자인(2026-12-07~): **검은 바탕 + 리퀴드 글래스**. 뒤에 물방울 색(청록·보라·분홍+파랑) 빛 4개가 천천히 떠다니고(`.aurora`, 고정 배경), 섹션마다 큰 유리판(`.glass.panel`: `backdrop-filter: blur+saturate`, 빛 받는 테두리 `::before`, 마우스 따라가는 반사광 `::after` + `--mx/--my`). Chromium 에서만 메뉴 막대·버튼·안내줄에 SVG 굴절 필터(`.lq` → `backdrop-filter: url(#liquid)`; 사파리·파이어폭스는 이 값을 못 읽어 블러가 통째로 빠지므로 JS로 Chromium 일 때만 붙인다). ⚠ `body`에 배경색을 주면 뒤의 빛 층(z-index 음수)을 덮는다 — 검정은 `html`에만.
 - 가운데 물방울은 앱과 같은 물리(n=2…8, Rayleigh·Lamb)로 캔버스에 그림. ⌥를 누르고 있으면(휴대폰은 물방울 길게 누르기) 듣는 흉내 + 예시 질문·답.
 - 한국어/English: 한국어는 HTML에, 영어는 스크립트의 `EN` 표에 (`data-t` 키). **글을 고치면 두 언어 다.** 설정 도우미 그림은 `--render-setup site/assets/setup-ko.png ko`/`en`으로 다시 만든다.
-- 확인 방법: `cd site && python3 -m http.server 8765` + headless Chrome `--screenshot`. ⚠ headless 에선 `requestAnimationFrame`이 안 돌아 물방울이 정지 화면으로 찍히고, iframe 안 캔버스는 비어 보인다(실제 브라우저 문제 아님). 그래서 첫 장면을 바로 그리게 해 두었다.
+- 확인 방법: `cd site && python3 -m http.server 8765` + headless Chrome `--screenshot`(**`--disable-gpu` 필수** — 없으면 캔버스가 비어 찍힌다. 창 높이를 아주 크게(2000+) 잡아도 물방울이 안 찍힐 때가 있다). ⚠ headless 에선 `requestAnimationFrame`이 안 돌아 물방울이 정지 화면으로 찍히고, iframe 안 캔버스는 비어 보인다(실제 브라우저 문제 아님). 그래서 첫 장면을 바로 그리게 해 두었다.
 
 ## 9. 보안·비밀 정보
 
@@ -481,4 +482,7 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
    - 추가: `site/index.html`, `site/assets/`(아이콘·파비콘·설정 도우미 그림 ko/en), `.github/workflows/pages.yml`. GitHub Pages 켬(build_type workflow). README 두 개에 사이트 주소·`site/` 폴더 설명.
    - 구성: 첫 화면(제목·다운로드·움직이는 물방울 ⌥ 체험) → 부르는 법 3가지 → 시킬 수 있는 일(대화 모양) → 기능 → 설치 4단계 + 도우미 그림 → 필요한 것·개인정보 → 자주 묻는 질문. 다크/라이트 자동, 휴대폰 화면 대응.
    - 검증: headless Chrome으로 데스크톱·좁은 화면 캡처 확인(물방울 정지 화면). 움직임·⌥ 체험·영어 전환은 실제 브라우저로 안 봄. Release가 없어 버튼은 지금 "곧 공개".
+18. **웹사이트를 검은 바탕 리퀴드 글래스로** (요청: "블랙 베이스에 리퀴드 글래스모피즘으로 만들어줘")
+   - `site/index.html` 스타일 전부 교체(구조·글은 그대로): 검정 고정 + 떠다니는 색 빛 + 잡음 결, 떠 있는 유리 메뉴 막대(스크롤 따라옴), 섹션 = 큰 유리판, 유리 다운로드 버튼·키캡·말풍선·설치 그림 액자, 마우스 반사광, Chromium 굴절 필터. 라이트 모드 없앰(항상 검정).
+   - 검증: headless Chrome(1280×800, 1280×2600, 600×1300) 캡처로 확인. 움직임(빛 흐름·반사광·굴절)은 실제 브라우저로 안 봄. 사파리에서 블러가 제대로 나오는지 미확인.
 

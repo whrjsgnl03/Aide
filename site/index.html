@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#000000">
 <title>Aide — 말하면, 맥이 해요</title>
 <meta name="description" content="맥 음성 비서. ⌥ 누르고 말하면 화면을 보고 대신 해 줘요. Voice assistant for Mac.">
 <meta property="og:title" content="Aide — 말하면, 맥이 해요">
@@ -11,147 +12,204 @@
 <link rel="icon" type="image/png" href="assets/favicon.png">
 <style>
   :root {
-    --bg: #f5f6fa; --ink: #14161c; --soft: #5b6070; --faint: #8a8f9c; --line: rgba(20,22,28,.09);
-    --panel: rgba(255,255,255,.72); --teal: #54ccdb; --violet: #8f78f5; --pink: #f585c2;
+    color-scheme: dark;
+    --ink: #f2f3f7; --soft: rgba(235,238,248,.66); --faint: rgba(235,238,248,.42);
+    --teal: #54ccdb; --violet: #8f78f5; --pink: #f585c2;
     --rim: linear-gradient(120deg, var(--teal), var(--violet) 55%, var(--pink));
-  }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg: #0c0d11; --ink: #ececf2; --soft: #a4a8b6; --faint: #757a88; --line: rgba(255,255,255,.09); --panel: rgba(28,30,38,.72); }
+    --glass: linear-gradient(140deg, rgba(255,255,255,.11), rgba(255,255,255,.035) 38%, rgba(255,255,255,.02) 62%, rgba(255,255,255,.07));
+    --edge: rgba(255,255,255,.14);
   }
   * { box-sizing: border-box; }
-  html { scroll-behavior: smooth; }
+  html { scroll-behavior: smooth; background: #000; }
   body {
-    margin: 0; background: var(--bg); color: var(--ink);
+    margin: 0; color: var(--ink); overflow-x: hidden;
     font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Segoe UI", sans-serif;
     -webkit-font-smoothing: antialiased; word-break: keep-all;
   }
-  body::before {   /* 은은한 빛 번짐 (DMG 배경과 같은 색) */
-    content: ""; position: fixed; inset: -20vmax; z-index: -1; pointer-events: none;
-    background:
-      radial-gradient(40vmax 30vmax at 18% 12%, color-mix(in srgb, var(--teal) 22%, transparent), transparent 70%),
-      radial-gradient(38vmax 32vmax at 85% 18%, color-mix(in srgb, var(--violet) 20%, transparent), transparent 70%),
-      radial-gradient(36vmax 28vmax at 70% 90%, color-mix(in srgb, var(--pink) 16%, transparent), transparent 70%);
-  }
   a { color: inherit; }
+  ::selection { background: rgba(143,120,245,.45); }
+
+  /* ── 검은 바탕 뒤를 떠다니는 물방울 색 빛 (유리가 이걸 흐려서 비춘다) ── */
+  .aurora { position: fixed; inset: 0; z-index: -2; overflow: hidden; pointer-events: none; }
+  .aurora i { position: absolute; border-radius: 50%; filter: blur(70px); opacity: .55; will-change: transform; }
+  .aurora i:nth-child(1) { width: 46vmax; height: 46vmax; left: -12vmax; top: -14vmax; background: radial-gradient(circle, var(--teal), transparent 65%); animation: drift1 26s ease-in-out infinite alternate; }
+  .aurora i:nth-child(2) { width: 52vmax; height: 52vmax; right: -16vmax; top: 8vmax; background: radial-gradient(circle, var(--violet), transparent 65%); animation: drift2 32s ease-in-out infinite alternate; }
+  .aurora i:nth-child(3) { width: 40vmax; height: 40vmax; left: 20vmax; bottom: -18vmax; background: radial-gradient(circle, var(--pink), transparent 65%); opacity: .4; animation: drift3 29s ease-in-out infinite alternate; }
+  .aurora i:nth-child(4) { width: 24vmax; height: 24vmax; left: 45vw; top: 35vh; background: radial-gradient(circle, #4f6bff, transparent 65%); opacity: .3; animation: drift1 22s ease-in-out infinite alternate-reverse; }
+  @keyframes drift1 { to { transform: translate(18vw, 22vh) scale(1.15); } }
+  @keyframes drift2 { to { transform: translate(-22vw, 30vh) scale(.9); } }
+  @keyframes drift3 { to { transform: translate(14vw, -26vh) scale(1.2); } }
+  .grain { position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: .07; mix-blend-mode: overlay;
+           background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+
+  /* ── 유리 ── */
+  .glass {
+    position: relative; isolation: isolate;
+    background: var(--glass);
+    -webkit-backdrop-filter: blur(26px) saturate(190%) brightness(1.05);
+    backdrop-filter: blur(26px) saturate(190%) brightness(1.05);
+    border: 1px solid var(--edge);
+    box-shadow:
+      inset 0 1px 0 rgba(255,255,255,.28),          /* 위 가장자리 반사 */
+      inset 0 -1px 0 rgba(255,255,255,.06),
+      inset 0 0 0 1px rgba(255,255,255,.02),
+      inset 0 18px 40px -20px rgba(255,255,255,.12), /* 위쪽 두께감 */
+      0 30px 80px -20px rgba(0,0,0,.7);
+  }
+  .glass::before {   /* 빛을 받는 테두리: 위·왼쪽은 밝게, 아래는 희미하게 */
+    content: ""; position: absolute; inset: -1px; border-radius: inherit; padding: 1px; pointer-events: none; z-index: 1;
+    background: linear-gradient(160deg, rgba(255,255,255,.55), rgba(255,255,255,.06) 30%, rgba(255,255,255,0) 60%, rgba(255,255,255,.22));
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+  }
+  .glass::after {    /* 마우스를 따라 움직이는 물 같은 반사광 */
+    content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: -1;
+    background: radial-gradient(420px circle at var(--mx, 30%) var(--my, -10%), rgba(255,255,255,.10), transparent 60%);
+    transition: opacity .3s; 
+  }
+  .lq { -webkit-backdrop-filter: url(#liquid) blur(14px) saturate(190%); backdrop-filter: url(#liquid) blur(14px) saturate(190%); }
+
   .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
 
-  nav { display: flex; align-items: center; justify-content: space-between; padding: 20px 0; }
-  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; text-decoration: none; }
-  .brand img { width: 32px; height: 32px; }
+  nav.glass {
+    position: sticky; top: 14px; z-index: 10; margin: 14px auto 0; max-width: 1032px;
+    display: flex; align-items: center; justify-content: space-between; padding: 10px 12px 10px 18px; border-radius: 999px;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 17px; text-decoration: none; }
+  .brand img { width: 28px; height: 28px; }
   .navlinks { display: flex; gap: 22px; align-items: center; font-size: 14px; color: var(--soft); }
-  .navlinks a { text-decoration: none; }
+  .navlinks a { text-decoration: none; transition: color .2s; }
   .navlinks a:hover { color: var(--ink); }
-  .lang { border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 999px;
-          padding: 5px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+  .lang { border: 1px solid var(--edge); background: rgba(255,255,255,.08); color: var(--ink); border-radius: 999px;
+          padding: 6px 14px; font: inherit; font-size: 13px; cursor: pointer; box-shadow: inset 0 1px 0 rgba(255,255,255,.2); }
+  .lang:hover { background: rgba(255,255,255,.14); }
 
   /* 첫 화면 */
-  .hero { display: grid; grid-template-columns: 1.05fr .95fr; gap: 40px; align-items: center; padding: 48px 0 72px; }
-  h1 { font-size: clamp(40px, 6vw, 64px); line-height: 1.08; letter-spacing: -.02em; margin: 0 0 18px; }
+  .hero { display: grid; grid-template-columns: 1.05fr .95fr; gap: 40px; align-items: center; padding: 72px 0 80px; }
+  h1 { font-size: clamp(42px, 6.4vw, 72px); line-height: 1.05; letter-spacing: -.03em; margin: 0 0 20px; font-weight: 750; }
   h1 .shine { background: var(--rim); -webkit-background-clip: text; background-clip: text; color: transparent; }
-  .lede { font-size: 19px; color: var(--soft); margin: 0 0 30px; max-width: 30em; }
-  .cta { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
+  .lede { font-size: 19px; color: var(--soft); margin: 0 0 32px; max-width: 30em; }
+  .cta { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; }
   .download {
-    position: relative; display: inline-flex; align-items: center; gap: 12px; padding: 15px 26px; border-radius: 16px;
-    background: #111318; color: #fff; text-decoration: none; font-weight: 650; font-size: 17px;
-    box-shadow: 0 10px 30px rgba(17,19,24,.25); transition: transform .15s ease, box-shadow .15s ease;
+    display: inline-flex; align-items: center; gap: 12px; padding: 16px 28px; border-radius: 999px;
+    color: #fff; text-decoration: none; font-weight: 650; font-size: 17px;
+    background: linear-gradient(140deg, rgba(84,204,219,.28), rgba(143,120,245,.26) 50%, rgba(245,133,194,.24));
+    transition: transform .2s cubic-bezier(.2,.8,.2,1.2), box-shadow .2s;
   }
-  .download::before {   /* 아이콘 유리 테두리처럼 무지갯빛 테두리 */
-    content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.5px; background: var(--rim);
-    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-    -webkit-mask-composite: xor; mask-composite: exclude;
-  }
-  .download:hover { transform: translateY(-2px); box-shadow: 0 14px 36px rgba(17,19,24,.32); }
+  .download.glass { box-shadow: inset 0 1px 0 rgba(255,255,255,.45), inset 0 -10px 24px -12px rgba(143,120,245,.6), 0 18px 50px -12px rgba(143,120,245,.55); }
+  .download:hover { transform: translateY(-2px) scale(1.02); }
+  .download:active { transform: scale(.98); }
   .download svg { width: 20px; height: 20px; }
-  .download.soon { background: #2a2d35; cursor: default; }
-  .download .meta { font-weight: 500; font-size: 13px; opacity: .65; }
-  .ghost { color: var(--soft); font-size: 15px; text-decoration: none; border-bottom: 1px solid var(--line); padding-bottom: 2px; }
+  .download.soon { background: linear-gradient(140deg, rgba(255,255,255,.10), rgba(255,255,255,.04)); }
+  .download .meta { font-weight: 500; font-size: 13px; opacity: .7; }
+  .ghost { color: var(--soft); font-size: 15px; text-decoration: none; border-bottom: 1px solid rgba(255,255,255,.18); padding-bottom: 2px; }
   .ghost:hover { color: var(--ink); }
-  .fine { margin-top: 16px; font-size: 13px; color: var(--faint); }
+  .fine { margin-top: 18px; font-size: 13px; color: var(--faint); }
 
   .stage { position: relative; display: flex; flex-direction: column; align-items: center; }
-  #drop { width: min(420px, 82vw); aspect-ratio: 1; touch-action: none; cursor: pointer; }
+  #drop { width: min(440px, 82vw); aspect-ratio: 1; touch-action: none; cursor: pointer; }
   .caption {
-    min-height: 46px; margin-top: 4px; padding: 10px 18px; border-radius: 999px; background: var(--panel);
-    border: 1px solid var(--line); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    min-height: 46px; margin-top: 4px; padding: 11px 20px; border-radius: 999px;
     font-size: 15px; color: var(--soft); text-align: center; max-width: 92%; transition: color .2s;
   }
   .caption.live { color: var(--ink); }
   kbd {
-    display: inline-block; min-width: 1.9em; padding: 1px 8px; border-radius: 7px; border: 1px solid var(--line);
-    border-bottom-width: 3px; background: var(--panel); font: 600 .92em/1.5 -apple-system, sans-serif; text-align: center; color: var(--ink);
+    display: inline-block; min-width: 2em; padding: 2px 9px; border-radius: 9px; text-align: center; color: var(--ink);
+    font: 600 .92em/1.5 -apple-system, sans-serif;
+    background: linear-gradient(180deg, rgba(255,255,255,.18), rgba(255,255,255,.05));
+    border: 1px solid rgba(255,255,255,.16);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.4), 0 3px 0 rgba(255,255,255,.06), 0 6px 14px rgba(0,0,0,.5);
+    transition: transform .08s, box-shadow .08s;
   }
-  kbd.down { border-bottom-width: 1px; transform: translateY(2px); background: color-mix(in srgb, var(--violet) 18%, var(--panel)); }
+  kbd.down { transform: translateY(2px); box-shadow: inset 0 1px 0 rgba(255,255,255,.3), 0 1px 0 rgba(255,255,255,.06), 0 0 18px rgba(143,120,245,.7);
+             background: linear-gradient(180deg, rgba(143,120,245,.55), rgba(143,120,245,.2)); }
 
-  section { padding: 64px 0; border-top: 1px solid var(--line); }
-  h2 { font-size: clamp(28px, 3.6vw, 38px); letter-spacing: -.015em; line-height: 1.2; margin: 0 0 12px; }
+  /* 섹션 = 큰 유리판 */
+  section { padding: 18px 0; }
+  .panel { max-width: 1080px; width: calc(100% - 48px); padding: 56px; border-radius: 36px; margin: 0 auto; }
+  h2 { font-size: clamp(28px, 3.6vw, 40px); letter-spacing: -.02em; line-height: 1.2; margin: 0 0 12px; font-weight: 720; }
   .sub { color: var(--soft); margin: 0 0 36px; font-size: 17px; max-width: 36em; }
 
-  /* 부르는 법: 키 세 줄 */
   .ways { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; }
-  .way .keys { font-size: 22px; margin-bottom: 12px; display: flex; gap: 6px; align-items: center; }
-  .way .keys .say { font-size: 19px; font-weight: 650; }
+  .way .keys { font-size: 22px; margin-bottom: 14px; display: flex; gap: 8px; align-items: center; min-height: 40px; }
+  .way .keys .say { font-size: 19px; font-weight: 650; background: var(--rim); -webkit-background-clip: text; background-clip: text; color: transparent; }
   .way h3 { margin: 0 0 4px; font-size: 17px; }
   .way p { margin: 0; color: var(--soft); font-size: 15px; }
 
-  /* 이런 걸 시켜요: 대화처럼 */
-  .talk { display: grid; gap: 14px; max-width: 760px; }
+  .talk { display: grid; gap: 14px; max-width: 800px; }
   .turn { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; }
-  .you, .aide { padding: 13px 17px; border-radius: 18px; font-size: 15.5px; }
-  .you { background: var(--panel); border: 1px solid var(--line); border-bottom-left-radius: 6px; }
-  .aide { background: #111318; color: #e9eaf0; border-bottom-right-radius: 6px; position: relative; }
+  .you, .aide { padding: 14px 18px; border-radius: 22px; font-size: 15.5px; }
+  .you { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.10); border-bottom-left-radius: 8px;
+         box-shadow: inset 0 1px 0 rgba(255,255,255,.14); }
+  .aide { background: linear-gradient(140deg, rgba(84,204,219,.16), rgba(143,120,245,.18) 60%, rgba(245,133,194,.14));
+          border: 1px solid rgba(255,255,255,.14); border-bottom-right-radius: 8px; color: rgba(240,241,248,.86);
+          box-shadow: inset 0 1px 0 rgba(255,255,255,.25), 0 12px 30px -12px rgba(143,120,245,.45); }
   .aide b { color: #fff; }
-  .aide small { display: block; color: #9ea3b3; font-size: 12.5px; margin-top: 4px; }
+  .aide small { display: block; color: var(--faint); font-size: 12.5px; margin-top: 4px; }
 
-  /* 기능 목록 */
   .features { display: grid; grid-template-columns: repeat(2, 1fr); gap: 30px 48px; }
-  .feat h3 { margin: 0 0 4px; font-size: 17px; display: flex; gap: 10px; align-items: baseline; }
-  .feat h3::before { content: ""; width: 10px; height: 10px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg);
-                     background: var(--rim); flex: none; position: relative; top: -1px; }
-  .feat p { margin: 0 0 0 20px; color: var(--soft); font-size: 15px; }
+  .feat h3 { margin: 0 0 4px; font-size: 17px; display: flex; gap: 12px; align-items: center; }
+  .feat h3::before { content: ""; width: 11px; height: 11px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg);
+                     background: var(--rim); flex: none; box-shadow: 0 0 12px rgba(143,120,245,.8); }
+  .feat p { margin: 0 0 0 23px; color: var(--soft); font-size: 15px; }
 
-  /* 설치 */
   .install { display: grid; grid-template-columns: 1fr 1.15fr; gap: 44px; align-items: center; }
   ol.steps { margin: 0; padding: 0; list-style: none; counter-reset: s; display: grid; gap: 20px; }
-  ol.steps li { counter-increment: s; display: grid; grid-template-columns: 34px 1fr; gap: 14px; }
-  ol.steps li::before { content: counter(s); width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
-                        font-weight: 700; font-size: 14px; color: #fff; background: var(--violet); }
+  ol.steps li { counter-increment: s; display: grid; grid-template-columns: 36px 1fr; gap: 14px; }
+  ol.steps li::before { content: counter(s); width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center;
+                        font-weight: 700; font-size: 14px; color: #fff; border: 1px solid rgba(255,255,255,.25);
+                        background: linear-gradient(140deg, rgba(84,204,219,.5), rgba(143,120,245,.55) 60%, rgba(245,133,194,.5));
+                        box-shadow: inset 0 1px 0 rgba(255,255,255,.5), 0 6px 16px -4px rgba(143,120,245,.7); }
   ol.steps b { display: block; font-size: 16px; }
   ol.steps span { color: var(--soft); font-size: 14.5px; }
-  .shot { width: 100%; border-radius: 14px; box-shadow: 0 24px 60px rgba(0,0,0,.25); border: 1px solid var(--line); }
-  .shotcap { font-size: 13px; color: var(--faint); margin-top: 10px; text-align: center; }
+  .shot { width: 100%; border-radius: 16px; display: block; }
+  .shotframe { padding: 10px; border-radius: 24px; }
+  .shotcap { font-size: 13px; color: var(--faint); margin-top: 12px; text-align: center; }
 
   .twocol { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; }
   ul.plain { margin: 0; padding-left: 18px; color: var(--soft); font-size: 15px; }
   ul.plain li { margin-bottom: 8px; }
+  ul.plain li::marker { color: var(--violet); }
   ul.plain b { color: var(--ink); }
 
-  details { border-bottom: 1px solid var(--line); padding: 14px 0; max-width: 760px; }
+  details { border-bottom: 1px solid rgba(255,255,255,.08); padding: 16px 0; max-width: 800px; }
+  details:last-of-type { border-bottom: 0; }
   summary { cursor: pointer; font-weight: 600; font-size: 16px; list-style: none; display: flex; justify-content: space-between; }
-  summary::after { content: "+"; color: var(--faint); font-weight: 400; }
-  details[open] summary::after { content: "–"; }
+  summary::-webkit-details-marker { display: none; }
+  summary::after { content: "+"; color: var(--faint); font-weight: 400; font-size: 20px; line-height: 1; transition: transform .2s; }
+  details[open] summary::after { transform: rotate(45deg); }
   details p { margin: 10px 0 0; color: var(--soft); font-size: 15px; }
 
-  .final { text-align: center; padding: 80px 0; }
+  .final { text-align: center; margin: 18px auto 0; }
   .final .cta { justify-content: center; }
-  footer { border-top: 1px solid var(--line); padding: 28px 0 40px; color: var(--faint); font-size: 13px; }
+  footer { padding: 36px 0 48px; color: var(--faint); font-size: 13px; }
   footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
 
-  [data-en] { }
   @media (max-width: 860px) {
     .hero, .install, .twocol { grid-template-columns: 1fr; }
-    .hero { padding-top: 16px; }
+    .hero { padding-top: 28px; }
     .stage { order: -1; }
     #drop { width: min(280px, 70vw); }
     .ways, .features { grid-template-columns: 1fr; }
     .turn { grid-template-columns: 1fr; }
     .navlinks a { display: none; }
+    nav.glass { width: calc(100% - 24px); }
+    .panel { width: calc(100% - 24px); padding: 32px 22px; border-radius: 28px; }
   }
-  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .aurora i { animation: none; } }
 </style>
 </head>
 <body>
-<div class="wrap">
-  <nav>
+<div class="aurora" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+<div class="grain" aria-hidden="true"></div>
+<!-- 액체 유리 굴절 (Chromium 에서만 backdrop-filter 로 씀) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <filter id="liquid" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+    <feTurbulence type="fractalNoise" baseFrequency="0.008 0.012" numOctaves="2" seed="7" result="n"/>
+    <feGaussianBlur in="n" stdDeviation="2" result="nb"/>
+    <feDisplacementMap in="SourceGraphic" in2="nb" scale="38" xChannelSelector="R" yChannelSelector="G"/>
+  </filter>
+</svg>
+<nav class="glass">
     <a class="brand" href="#"><img src="assets/icon-512.png" alt="">Aide</a>
     <div class="navlinks">
       <a href="#do" data-t="nav.do">할 수 있는 일</a>
@@ -160,14 +218,15 @@
       <a href="https://github.com/whrjsgnl03/Aide">GitHub</a>
       <button class="lang" id="lang" type="button">English</button>
     </div>
-  </nav>
+</nav>
+<div class="wrap">
 
   <header class="hero">
     <div>
       <h1 data-t="hero.title">말하면,<br><span class="shine">맥이 해요.</span></h1>
       <p class="lede" data-t="hero.lede">⌥ 를 누르고 말하면 Aide가 화면을 보고 답하고, 대신 클릭하고 입력해요. 이미 쓰고 있는 AI 구독으로 돌아가는 맥 음성 비서예요.</p>
       <div class="cta">
-        <a class="download dl" href="https://github.com/whrjsgnl03/Aide/releases/latest">
+        <a class="download dl glass" href="https://github.com/whrjsgnl03/Aide/releases/latest">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 19h16"/></svg>
           <span><span data-t="dl.label">Mac용 다운로드</span> <span class="meta dlmeta"></span></span>
         </a>
@@ -177,12 +236,12 @@
     </div>
     <div class="stage">
       <canvas id="drop" aria-label="Aide 물방울"></canvas>
-      <div class="caption" id="caption"></div>
+      <div class="caption glass" id="caption"></div>
     </div>
   </header>
 </div>
 
-<section id="call"><div class="wrap">
+<section id="call"><div class="glass panel">
   <h2 data-t="call.title">부르는 방법은 세 가지</h2>
   <p class="sub" data-t="call.sub">어떤 앱을 보고 있든 그 자리에서 바로 불러요. 앱을 열거나 창을 바꿀 필요가 없어요.</p>
   <div class="ways">
@@ -195,7 +254,7 @@
   </div>
 </div></section>
 
-<section id="do"><div class="wrap">
+<section id="do"><div class="glass panel">
   <h2 data-t="do.title">이런 걸 시켜 보세요</h2>
   <p class="sub" data-t="do.sub">묻기만 하는 게 아니라, 보고 있는 화면에서 직접 해 줘요.</p>
   <div class="talk">
@@ -210,7 +269,7 @@
   </div>
 </div></section>
 
-<section id="features"><div class="wrap">
+<section id="features"><div class="glass panel">
   <h2 data-t="f.title">작지만 꽤 많이 해요</h2>
   <p class="sub" data-t="f.sub">메뉴바에 조용히 있다가, 부를 때만 물방울이 떠요.</p>
   <div class="features">
@@ -225,7 +284,7 @@
   </div>
 </div></section>
 
-<section id="install"><div class="wrap install">
+<section id="install"><div class="glass panel install">
   <div>
     <h2 data-t="i.title">설치는 2분이면 돼요</h2>
     <p class="sub" data-t="i.sub">처음 켜면 설정 도우미가 하나씩 안내해요. 버튼만 누르면 돼요.</p>
@@ -237,12 +296,12 @@
     </ol>
   </div>
   <div>
-    <img class="shot" id="shot" src="assets/setup-ko.png" alt="Aide 설정 도우미 화면" loading="lazy">
+    <div class="shotframe glass"><img class="shot" id="shot" src="assets/setup-ko.png" alt="Aide 설정 도우미 화면" loading="lazy"></div>
     <div class="shotcap" data-t="i.cap">설정 도우미 — 단계를 끝낼수록 물방울이 차올라요</div>
   </div>
 </div></section>
 
-<section id="need"><div class="wrap twocol">
+<section id="need"><div class="glass panel twocol">
   <div>
     <h2 data-t="n.title">필요한 것</h2>
     <ul class="plain">
@@ -264,7 +323,7 @@
   </div>
 </div></section>
 
-<section id="faq"><div class="wrap">
+<section id="faq"><div class="glass panel">
   <h2 data-t="q.title">자주 묻는 질문</h2>
   <details><summary data-t="q.1q">정말 무료예요?</summary><p data-t="q.1a">Aide는 무료이고 코드도 공개돼 있어요(MIT). AI는 이미 내고 있는 Claude·ChatGPT·Google 구독을 그대로 써요. Gemini·OpenAI 목소리를 고르면 그 API 요금만 따로 들어요.</p></details>
   <details><summary data-t="q.2q">왜 처음에 “그래도 열기”를 눌러야 해요?</summary><p data-t="q.2a">개인이 만든 앱이라 아직 Apple 공증을 받지 않았어요. 앱 서명은 되어 있고, 코드는 GitHub에서 누구나 볼 수 있어요.</p></details>
@@ -273,11 +332,11 @@
   <details><summary data-t="q.5q">업데이트는 어떻게 해요?</summary><p data-t="q.5a">알아서 돼요. 새 버전이 나오면 알려 주고, Aide를 안 쓰고 있을 때 설치하고 다시 켜져요. 메뉴에서 끌 수도 있어요.</p></details>
 </div></section>
 
-<div class="final wrap">
+<div class="final glass panel">
   <h2 data-t="end.title">한번 불러 보세요.</h2>
   <p class="sub" style="margin:0 auto 28px" data-t="end.sub">⌥ 하나면 돼요.</p>
   <div class="cta">
-    <a class="download dl" href="https://github.com/whrjsgnl03/Aide/releases/latest">
+    <a class="download dl glass" href="https://github.com/whrjsgnl03/Aide/releases/latest">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 19h16"/></svg>
       <span><span data-t="dl.label">Mac용 다운로드</span> <span class="meta dlmeta"></span></span>
     </a>
@@ -526,6 +585,14 @@ const demo = {
 addEventListener("keydown", e => { if (e.key === "Alt" && !e.repeat) { e.preventDefault(); demo.start(); } });
 addEventListener("keyup", e => { if (e.key === "Alt") demo.stop(); });
 addEventListener("blur", () => demo.stop());
+
+document.addEventListener("pointermove", e => {
+  const g = e.target.closest && e.target.closest(".glass"); if (!g) return;
+  const r = g.getBoundingClientRect();
+  g.style.setProperty("--mx", (e.clientX - r.left) + "px"); g.style.setProperty("--my", (e.clientY - r.top) + "px");
+});
+if (navigator.userAgentData?.brands?.some(b => /Chrom/.test(b.brand)))
+  document.querySelectorAll("nav.glass, .download, .caption").forEach(el => el.classList.add("lq"));
 
 applyLang();
 </script>
