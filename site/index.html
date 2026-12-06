@@ -39,6 +39,8 @@
   @keyframes drift1 { to { transform: translate(18vw, 22vh) scale(1.15); } }
   @keyframes drift2 { to { transform: translate(-22vw, 30vh) scale(.9); } }
   @keyframes drift3 { to { transform: translate(14vw, -26vh) scale(1.2); } }
+  .stage3d { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: -2; pointer-events: none; display: block; }
+  .three-on .aurora { display: none; }
   .grain { position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: .07; mix-blend-mode: overlay;
            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
 
@@ -446,10 +448,13 @@ const omega = n => 2 * Math.PI * 1.1 * Math.sqrt(n * (n - 1) * (n + 2) / 8);
 const beta = n => 0.45 * (n - 1) * (2 * n + 1) / 5;
 const modes = N.map(n => ({ n, w: omega(n), b: beta(n), a: 0, va: 0, c: 0, vc: 0 }));
 let drive = 6, level = 0, pull = { ang: 0, k: 0 }, ring = -1;
+// 3D 물방울(drop3d.js)에 넘겨주는 상태. 3D 가 켜지면 use3D = true 가 되고 이 2D 그림은 쉰다.
+window.aideDrop = { get drive() { return drive; }, get level() { return level; }, taps: [], use3D: false };
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 function gauss() { let u = 0, v = 0; while (!u) u = Math.random(); while (!v) v = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
 function tap(angle, strength) {
+  if (window.aideDrop.taps.length < 12) window.aideDrop.taps.push({ angle, strength });
   for (const m of modes) { const k = strength / m.n; m.va += k * Math.cos(m.n * angle); m.vc += k * Math.sin(m.n * angle); }
 }
 function step(dt) {
@@ -474,6 +479,7 @@ addEventListener("resize", resize); resize();
 
 let last = performance.now(), looping = false;
 function frame(now) {
+  if (window.aideDrop.use3D) { ctx.clearRect(0, 0, canvas.width, canvas.height); return; }   // 3D 가 대신 그림
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   if (!reduce) step(dt);
   const dpr = Math.min(devicePixelRatio || 1, 2);
@@ -596,5 +602,7 @@ if (navigator.userAgentData?.brands?.some(b => /Chrom/.test(b.brand)))
 
 applyLang();
 </script>
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
+<script type="module" src="drop3d.js"></script>
 </body>
 </html>
