@@ -45,6 +45,9 @@ final class BubblePanel {
         panel.resignKey()
     }
 
+    /// 음성 모드(물방울)에서는 창 그림자를 끈다 — 투명한 가장자리에서 그림자가 계단처럼 깨진다
+    var windowShadow: Bool = true { didSet { panel.hasShadow = windowShadow; panel.invalidateShadow() } }
+
     func show() {
         hideWork?.cancel()
         layout()

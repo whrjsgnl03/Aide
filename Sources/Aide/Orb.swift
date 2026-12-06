@@ -31,7 +31,7 @@ struct OrbView: View {
     private var small: Bool { size < 40 }
 
     var body: some View {
-        if #available(macOS 26.0, *), !small, LogoGlyph.image(for: provider) != nil {
+        if !small, LogoGlyph.image(for: provider) != nil {
             LiquidOrb(provider: provider, state: effectiveState, model: model, size: size, pokedAt: pokedAt)
                 .scaleEffect(bounce)
                 .onContinuousHover { phase in

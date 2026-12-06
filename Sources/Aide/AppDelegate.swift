@@ -373,6 +373,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func refreshBubble() {
         menu.refresh()
+        if bubble.windowShadow != session.textMode { bubble.windowShadow = session.textMode }
         if !session.textMode { finishTypingFocus() }
         switch session.phase {
         case .hidden:

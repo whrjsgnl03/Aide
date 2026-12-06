@@ -1,10 +1,66 @@
 import SwiftUI
 import AideCore
 
-/// macOS 26 Liquid Glass 로 만든 물방울 로고.
-/// 큰 유리 물방울 위에 실제 AI 로고를 띄우고, 작은 물방울들이 상태에 따라 큰 물방울과 붙었다 떨어진다
-/// (GlassEffectContainer 안의 유리 조각은 가까워지면 물처럼 합쳐진다).
-@available(macOS 26.0, *)
+/// 물방울 하나: 표면장력처럼 느리고 큰 물결만 남긴 말랑한 닫힌 곡선.
+/// wobble = 가장자리 출렁임, squash = 눌림(+면 납작, -면 길쭉), phase = 시간.
+struct DropletShape: Shape {
+    var phase: Double
+    var wobble: CGFloat
+    var squash: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        let c = CGPoint(x: rect.midX, y: rect.midY)
+        let r = min(rect.width, rect.height) / 2
+        let n = 96
+        var pts: [CGPoint] = []
+        for i in 0..<n {
+            let th = Double(i) / Double(n) * 2 * .pi
+            // 큰 물결 두 개 + 아주 작은 물결 하나 (잔물결이 많으면 덩어리처럼 보인다)
+            let w = sin(2 * th + phase * 0.9) * 0.6 + sin(3 * th - phase * 1.3 + 0.8) * 0.3 + sin(4 * th + phase * 1.7 + 2) * 0.1
+            let rr = r * (1 + wobble * CGFloat(w))
+            // 눌림: 가로로 퍼지고 세로로 줄어든다 (넓이는 거의 그대로)
+            let sx = 1 + squash, sy = 1 / (1 + squash)
+            pts.append(CGPoint(x: c.x + CGFloat(cos(th)) * rr * sx, y: c.y + CGFloat(sin(th)) * rr * sy))
+        }
+        let mid = { (a: CGPoint, b: CGPoint) in CGPoint(x: (a.x + b.x) / 2, y: (a.y + b.y) / 2) }
+        var p = Path()
+        p.move(to: mid(pts[n - 1], pts[0]))
+        for i in 0..<n { p.addQuadCurve(to: mid(pts[i], pts[(i + 1) % n]), control: pts[i]) }
+        p.closeSubpath()
+        return p
+    }
+}
+
+/// 창 뒤 화면을 흐리게 비춰 보이는 판을 물방울 모양으로 오린다.
+/// (키보드를 받지 않는 창이라 Liquid Glass 는 회색으로 떨어진다 → 반투명 효과를 "항상 활성"으로 고정해 쓴다)
+struct DropletBlur: NSViewRepresentable {
+    var shape: DropletShape
+
+    func makeNSView(context: Context) -> NSVisualEffectView {
+        let v = NSVisualEffectView()
+        v.material = .hudWindow
+        v.blendingMode = .behindWindow
+        v.state = .active
+        v.wantsLayer = true
+        v.layer?.mask = CAShapeLayer()
+        v.alphaValue = 0.6   // 흐림을 덜 써서 뒤가 맑게 비친다
+        return v
+    }
+
+    func updateNSView(_ v: NSVisualEffectView, context: Context) {
+        guard let mask = v.layer?.mask as? CAShapeLayer else { return }
+        let b = v.bounds
+        // SwiftUI 좌표(위가 0) → 레이어 좌표(아래가 0)
+        var flip = CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: 0, ty: b.height)
+        let path = shape.path(in: b).cgPath.copy(using: &flip)
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        mask.frame = b
+        mask.path = path
+        CATransaction.commit()
+    }
+}
+
+/// 물방울: 뒤가 비치는 판 + 테두리 빛 + 위쪽 반사광 + 아래쪽에 비친 로고 색 + 로고
 struct LiquidOrb: View {
     let provider: Provider
     let state: OrbState
@@ -12,102 +68,98 @@ struct LiquidOrb: View {
     var size: CGFloat
     var pokedAt: Double
 
-    private var tint: Color {
+    private var accent: Color {
         switch state {
-        case .working: return Color.orange.opacity(0.35)
-        case .error: return Color.red.opacity(0.35)
-        default: return Color.black.opacity(0.18)   // 맑은 물방울 (살짝만 어둡게)
+        case .working: return .orange
+        case .error: return .red
+        default:
+            switch provider {
+            case .claude: return Color(red: 0.85, green: 0.47, blue: 0.34)
+            case .agy: return Color(red: 0.3, green: 0.55, blue: 1)
+            case .codex: return .white
+            }
         }
     }
 
     var body: some View {
         TimelineView(.animation) { tl in
             let t = tl.date.timeIntervalSinceReferenceDate
-            let main = size * 0.6
+            let m = motion(t)
+            let d = size * 0.7
+            let shape = DropletShape(phase: m.phase, wobble: m.wobble, squash: m.squash)
             ZStack {
-                // 유리 물방울들 (가까우면 합쳐진다)
-                GlassEffectContainer(spacing: size * 0.18) {
-                    ZStack {
-                        ForEach(0..<3, id: \.self) { i in
-                            let d = drop(i, t)
-                            Circle()
-                                .fill(Color.clear)
-                                .frame(width: d.size, height: d.size)
-                                .glassEffect(.clear.tint(tint), in: Circle())
-                                .offset(x: d.offset.width, y: d.offset.height)
-                        }
-                        Circle()
-                            .fill(Color.clear)
-                            .frame(width: main * breathe(t), height: main * breathe(t))
-                            .glassEffect(.clear.tint(tint).interactive(), in: Circle())
-                    }
-                    .frame(width: size, height: size)
-                }
-                // 로고는 유리 위에 (유리가 로고를 번지게 하지 않도록 컨테이너 밖)
+                DropletBlur(shape: shape).frame(width: d, height: d)
+                // 아래쪽에 비친 로고 색 (물방울 바닥이 빛을 모은다)
+                shape.fill(RadialGradient(colors: [accent.opacity(0.32), accent.opacity(0)],
+                                          center: UnitPoint(x: 0.55, y: 0.9), startRadius: 0, endRadius: d * 0.55))
+                    .frame(width: d, height: d)
+                // 테두리: 빛을 받는 위·왼쪽은 밝고, 반대쪽은 로고 색으로 살짝
+                shape.stroke(LinearGradient(colors: [.white.opacity(0.75), .white.opacity(0.08), accent.opacity(0.5)],
+                                            startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1.3)
+                    .frame(width: d, height: d)
+                // 가장자리 굴절 (물방울 테두리 안쪽이 살짝 어둡다)
+                shape.stroke(Color.black.opacity(0.16), lineWidth: 3).blur(radius: 3)
+                    .frame(width: d, height: d).clipShape(shape)
+                // 위쪽 반사광
+                Ellipse()
+                    .fill(LinearGradient(colors: [.white.opacity(0.55), .white.opacity(0)], startPoint: .top, endPoint: .bottom))
+                    .frame(width: d * 0.48, height: d * 0.2)
+                    .rotationEffect(.degrees(-24))
+                    .offset(x: -d * 0.14 + CGFloat(sin(t * 0.8)) * 1.5, y: -d * 0.27 + m.squash * d * 0.2)
+                    .blur(radius: 0.6)
                 if let glyph = LogoGlyph.image(for: provider) {
                     Image(nsImage: glyph).resizable().interpolation(.high)
-                        .frame(width: main * 0.48, height: main * 0.48)
-                        .rotationEffect(.radians(logoAngle(t)))
-                        .scaleEffect(breathe(t))
-                        .shadow(color: .black.opacity(0.4), radius: 2, y: 1)
+                        .frame(width: d * 0.44, height: d * 0.44)
+                        .scaleEffect(x: 1 + m.squash * 0.6, y: 1 / (1 + m.squash * 0.6))
+                        .rotationEffect(.radians(m.logoTilt))
+                        .shadow(color: .black.opacity(provider == .codex ? 0.55 : 0.25), radius: provider == .codex ? 3 : 2)   // 밝은 배경에서도 보이게
+                        .shadow(color: accent.opacity(0.4), radius: 6)
                         .allowsHitTesting(false)
                 }
             }
+            .frame(width: size, height: size)
+            .shadow(color: .black.opacity(0.18), radius: 5, y: 3)
         }
         .frame(width: size, height: size)
     }
-
-    /// 큰 물방울의 숨쉬기/맥박
-    private func breathe(_ t: Double) -> CGFloat {
-        var s: CGFloat
-        switch state {
-        case .idle: s = 1 + 0.015 * CGFloat(sin(t * 1.6))
-        case .listening: s = 1 + model.level * 0.16
-        case .thinking: s = 1 + 0.02 * CGFloat(sin(t * 3))
-        case .working: s = 1 + 0.03 * CGFloat(sin(t * 6))
-        case .speaking: s = 1 + 0.06 * CGFloat(abs(sin(t * 5.2)))
-        case .error: s = 1
-        }
-        if model.isSpeaking(), state == .idle { s = 1 + 0.06 * CGFloat(abs(sin(t * 5.2))) }
-        let since = t - pokedAt
-        if since >= 0 && since < 1.2 { s += 0.08 * CGFloat(exp(-since * 4) * cos(since * 18)) }   // 건드리면 출렁
-        return s
-    }
-
-    /// 작은 물방울 i 의 크기와 위치. 큰 물방울 반지름(0.3) 근처에 두어 가장자리에서 볼록 튀어나오게 한다
-    private func drop(_ i: Int, _ t: Double) -> (size: CGFloat, offset: CGSize) {
-        let base = Double(i) * 2 * .pi / 3
+    /// 상태별 물방울 움직임
+    private func motion(_ t: Double) -> (phase: Double, wobble: CGFloat, squash: CGFloat, logoTilt: Double) {
         let speaking = state == .speaking || (state == .idle && model.isSpeaking())
-        var angle = base + t * 0.25
-        var dist: CGFloat = size * 0.2                  // 큰 물방울 안쪽에 반쯤 묻혀 살짝만 볼록
-        var sz: CGFloat = size * 0.2
+        var phase = t * 0.6, wobble: CGFloat = 0.025, squash: CGFloat = 0.02 * CGFloat(sin(t * 1.4)), tilt = 0.0
         switch state {
         case .listening:
-            dist = size * (0.22 + model.level * 0.16)  // 목소리만큼 밖으로 튀어나온다
-            sz = size * (0.18 + model.level * 0.06)
-            angle = base + t * 0.6
-        case .thinking, .working:
-            let speed = state == .working ? 2.0 : 1.0
-            angle = base + t * speed
-            dist = size * (0.27 + 0.08 * CGFloat(sin(t * speed * 1.7 + Double(i) * 1.3)))   // 돌며 떨어졌다 붙는다
-            sz = size * 0.16
+            // 목소리만큼 위아래로 눌렸다 퍼진다 (탄성)
+            phase = t * 0.9
+            wobble = 0.03 + model.level * 0.05
+            squash = model.level * 0.16 * CGFloat(sin(t * 7)) + 0.03 * CGFloat(sin(t * 2))
+        case .thinking:
+            // 안에서 물이 천천히 도는 듯 모양이 굴러간다
+            phase = t * 1.6
+            wobble = 0.05
+            squash = 0.03 * CGFloat(sin(t * 1.8))
+            tilt = sin(t * 1.2) * 0.12
+        case .working:
+            phase = t * 2.6
+            wobble = 0.06
+            squash = 0.04 * CGFloat(sin(t * 3))
+            tilt = sin(t * 2) * 0.15
         case .error:
-            dist = size * 0.18
+            wobble = 0.02
+            squash = 0.04 * CGFloat(sin(t * 18)) * CGFloat(max(0, 1 - (t.truncatingRemainder(dividingBy: 2))))
         default:
             if speaking {
-                dist = size * (0.22 + 0.06 * CGFloat(abs(sin(t * 5.2 + Double(i)))))
-                sz = size * 0.18
+                phase = t * 1.1
+                wobble = 0.035
+                squash = 0.07 * CGFloat(sin(t * 6.5)) * CGFloat(abs(sin(t * 2.1)))   // 말하는 리듬
             }
         }
-        return (sz, CGSize(width: CGFloat(cos(angle)) * dist, height: CGFloat(sin(angle)) * dist))
-    }
-
-    private func logoAngle(_ t: Double) -> Double {
-        switch (provider, state) {
-        case (.agy, _): return sin(t * 1.3) * 0.08
-        case (_, .thinking): return t * 0.8
-        case (_, .working): return t * 1.8
-        default: return 0
+        // 건드리면 젤리처럼 떨리다가 가라앉는다
+        let since = t - pokedAt
+        if since >= 0 && since < 1.5 {
+            let k = CGFloat(exp(-since * 3.2))
+            squash += 0.14 * k * CGFloat(cos(since * 16))
+            wobble += 0.04 * k
         }
+        return (phase, wobble, squash, tilt)
     }
 }
