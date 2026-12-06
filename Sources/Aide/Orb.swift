@@ -22,21 +22,147 @@ struct OrbView: View {
     @ObservedObject var model: OrbModel
     var size: CGFloat = 76
 
+    @State private var hover = false
+    @State private var tilt: CGSize = .zero
+    @State private var bounce: CGFloat = 1
+
+    private var small: Bool { size < 40 }
+
     var body: some View {
         TimelineView(.animation) { tl in
             let t = tl.date.timeIntervalSinceReferenceDate
             let st = effectiveState
-            Canvas { ctx, sz in
-                let c = CGPoint(x: sz.width / 2, y: sz.height / 2)
-                drawHalo(&ctx, c, sz, t, st)
-                switch provider {
-                case .claude: drawClaude(&ctx, c, sz, t, st)
-                case .agy: drawGemini(&ctx, c, sz, t, st)
-                case .codex: drawCodex(&ctx, c, sz, t, st)
+            let m = motion(st, t)
+            ZStack {
+                Canvas { ctx, sz in
+                    let c = CGPoint(x: sz.width / 2, y: sz.height / 2)
+                    if small { drawDisc(&ctx, c, sz) } else { drawStage(&ctx, c, sz, t, st) }
+                    if LogoGlyph.image(for: provider) == nil {
+                        // 앱이 없으면 예전에 직접 그린 모양으로
+                        switch provider {
+                        case .claude: drawClaude(&ctx, c, sz, t, st)
+                        case .agy: drawGemini(&ctx, c, sz, t, st)
+                        case .codex: drawCodex(&ctx, c, sz, t, st)
+                        }
+                    }
+                }
+                if let glyph = LogoGlyph.image(for: provider) {
+                    Image(nsImage: glyph)
+                        .resizable().interpolation(.high)
+                        .frame(width: size * 0.52, height: size * 0.52)
+                        .overlay {
+                            // 생각·조작 중에는 로고 위로 빛줄기가 지나간다
+                            if !small && (st == .thinking || st == .working) {
+                                shimmer(t).mask(Image(nsImage: glyph).resizable().interpolation(.high))
+                            }
+                        }
+                        .scaleEffect(small ? 1 : 1 + m.pulse * 0.9)
+                        .rotationEffect(.radians(small ? 0 : glyphAngle(st, t, m.spin)))
+                        .shadow(color: haloColor(st).opacity(small ? 0 : 0.35 + Double(max(0, m.pulse)) * 2), radius: small ? 0 : 5 + max(0, m.pulse) * 14)
+                }
+            }
+            // 마우스를 올리면 그쪽으로 살짝 기울고 커진다, 누르면 튕긴다
+            .rotation3DEffect(.degrees(Double(tilt.height) * 14), axis: (x: 1, y: 0, z: 0))
+            .rotation3DEffect(.degrees(Double(-tilt.width) * 14), axis: (x: 0, y: 1, z: 0))
+            .scaleEffect((hover ? 1.08 : 1) * bounce)
+        }
+        .frame(width: size, height: size)
+        .onContinuousHover { phase in
+            guard !small else { return }
+            withAnimation(.spring(response: 0.35, dampingFraction: 0.6)) {
+                switch phase {
+                case .active(let p):
+                    hover = true
+                    tilt = CGSize(width: (p.x / size - 0.5) * 2, height: (p.y / size - 0.5) * 2)
+                case .ended:
+                    hover = false; tilt = .zero
                 }
             }
         }
-        .frame(width: size, height: size)
+        .simultaneousGesture(TapGesture().onEnded {
+            guard !small else { return }
+            bounce = 0.86
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.35)) { bounce = 1 }
+        })
+    }
+
+    /// 로고 회전: Claude 별빛·OpenAI 매듭은 돌고, Gemini 별은 반짝이듯 흔들린다
+    private func glyphAngle(_ st: OrbState, _ t: Double, _ spin: Double) -> Double {
+        switch provider {
+        case .agy:
+            return st == .thinking || st == .working ? sin(t * 2.2) * 0.35 + t * spin * 0.15 : sin(t * 1.3) * 0.06
+        default:
+            return t * spin
+        }
+    }
+
+    /// 빛줄기: 비스듬한 흰 띠가 로고를 가로질러 지나간다
+    private func shimmer(_ t: Double) -> some View {
+        let phase = CGFloat((t * 0.8).truncatingRemainder(dividingBy: 1))
+        return LinearGradient(stops: [
+            .init(color: .white.opacity(0), location: max(0, phase - 0.25)),
+            .init(color: .white.opacity(0.85), location: phase),
+            .init(color: .white.opacity(0), location: min(1, phase + 0.25)),
+        ], startPoint: .topLeading, endPoint: .bottomTrailing)
+    }
+
+    /// 작은 아이콘(목록·제목줄)용: 어두운 원판만
+    private func drawDisc(_ ctx: inout GraphicsContext, _ c: CGPoint, _ sz: CGSize) {
+        let r = sz.width * 0.48
+        ctx.fill(Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2)), with: .color(Color(white: 0.09)))
+    }
+
+    /// 무대: 은은한 빛무리 + 유리 원판 + 상태별 고리(듣기 물결, 생각 혜성, 조작 주황 호, 말하기 파동)
+    private func drawStage(_ ctx: inout GraphicsContext, _ c: CGPoint, _ sz: CGSize, _ t: Double, _ st: OrbState) {
+        let m = motion(st, t)
+        let r = sz.width * 0.40
+        let hc = haloColor(st)
+        // 빛무리 (상태가 활발할수록 크고 밝게)
+        let glow = 0.18 + Double(max(0, m.pulse)) * 1.4 + (st == .thinking || st == .working ? 0.12 : 0)
+        let gr = r * (1.25 + max(0, m.pulse) * 0.5)
+        ctx.fill(Path(ellipseIn: CGRect(x: c.x - gr, y: c.y - gr, width: gr * 2, height: gr * 2)),
+                 with: .radialGradient(Gradient(colors: [hc.opacity(min(0.6, glow)), hc.opacity(0)]), center: c, startRadius: r * 0.6, endRadius: gr))
+        // 유리 원판
+        ctx.fill(Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2)),
+                 with: .radialGradient(Gradient(colors: [Color(white: 0.2), Color(white: 0.06), Color(white: 0.02)]),
+                                       center: CGPoint(x: c.x - r * 0.3, y: c.y - r * 0.35), startRadius: 0, endRadius: r * 1.4))
+        ctx.stroke(Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2)),
+                   with: .color(.white.opacity(0.14)), lineWidth: 1)
+        switch st {
+        case .listening:
+            // 목소리 크기만큼 물결이 퍼진다
+            for k in 0..<3 {
+                let w = CGFloat((t * 1.2 + Double(k) / 3).truncatingRemainder(dividingBy: 1))
+                let rr = r * (1.02 + w * (0.25 + model.level * 0.35))
+                ctx.stroke(Path(ellipseIn: CGRect(x: c.x - rr, y: c.y - rr, width: rr * 2, height: rr * 2)),
+                           with: .color(hc.opacity(Double(1 - w) * (0.25 + Double(model.level) * 0.6))), lineWidth: 1.6)
+            }
+        case .thinking, .working:
+            // 혜성: 테두리를 따라 도는 빛
+            let speed = st == .working ? 3.2 : 1.6
+            let a = t * speed
+            var arc = Path()
+            arc.addArc(center: c, radius: r * 1.06, startAngle: .radians(a - 1.2), endAngle: .radians(a), clockwise: false)
+            ctx.stroke(arc, with: .linearGradient(Gradient(colors: [hc.opacity(0), hc.opacity(0.95)]),
+                                                  startPoint: CGPoint(x: c.x + cos(a - 1.2) * r, y: c.y + sin(a - 1.2) * r),
+                                                  endPoint: CGPoint(x: c.x + cos(a) * r, y: c.y + sin(a) * r)),
+                       style: StrokeStyle(lineWidth: 2.4, lineCap: .round))
+            let hp = CGPoint(x: c.x + cos(a) * r * 1.06, y: c.y + sin(a) * r * 1.06)
+            ctx.fill(Path(ellipseIn: CGRect(x: hp.x - 2.6, y: hp.y - 2.6, width: 5.2, height: 5.2)), with: .color(.white))
+        case .speaking:
+            // 말하듯 두 겹 파동
+            for k in 0..<2 {
+                let w = CGFloat((t * 1.6 + Double(k) * 0.5).truncatingRemainder(dividingBy: 1))
+                let rr = r * (1.02 + w * 0.32)
+                ctx.stroke(Path(ellipseIn: CGRect(x: c.x - rr, y: c.y - rr, width: rr * 2, height: rr * 2)),
+                           with: .color(hc.opacity(Double(1 - w) * 0.55)), lineWidth: 2)
+            }
+        case .error:
+            ctx.stroke(Path(ellipseIn: CGRect(x: c.x - r * 1.04, y: c.y - r * 1.04, width: r * 2.08, height: r * 2.08)),
+                       with: .color(.red.opacity(0.7)), lineWidth: 2)
+        case .idle:
+            break
+        }
     }
 
     private var effectiveState: OrbState {
@@ -65,7 +191,7 @@ struct OrbView: View {
         default:
             switch provider {
             case .claude: return Color(red: 0.85, green: 0.47, blue: 0.34)
-            case .agy: return Color(red: 0.45, green: 0.5, blue: 0.95)
+            case .agy: return Color(red: 0.26, green: 0.52, blue: 0.96)
             case .codex: return .white
             }
         }

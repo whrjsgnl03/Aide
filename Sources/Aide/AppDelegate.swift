@@ -189,7 +189,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         hotkey.onEscape = { [weak self] in self?.escape() }
         // ⌥⌘: 누르는 순간 창을 띄우고, 떼면 키보드를 주고, 다른 키와 섞이면(다른 앱 단축키) 바로 닫는다
         hotkey.onComboPressed = { [weak self] in self?.comboPressed() }
-        hotkey.onComboReleased = { [weak self] in self?.bubble.beginTyping() }
+        hotkey.onComboReleased = { [weak self] in
+            guard let self, !self.comboClosedWindow, self.session.textMode else { self?.comboClosedWindow = false; return }
+            self.bubble.beginTyping()
+        }
         hotkey.onComboCancelled = { [weak self] in self?.comboCancelled() }
         hotkey.start()
 
@@ -258,8 +261,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// 이번 ⌥⌘ 로 창을 새로 열었는지 (섞였을 때 되돌릴지)
     private var comboOpenedWindow = false
 
+    /// 이번 ⌥⌘ 가 열린 창을 닫은 경우 (손을 떼도 키보드를 주지 않는다)
+    private var comboClosedWindow = false
+
     private func comboPressed() {
-        comboOpenedWindow = !session.textMode
+        if session.textMode {
+            // 열려 있으면 한 번 더 눌러 닫는다
+            AideLog.write("window: ⌥⌘ 로 텍스트 창 닫기")
+            comboClosedWindow = true
+            comboOpenedWindow = false
+            closeTextMode()
+            return
+        }
+        comboClosedWindow = false
+        comboOpenedWindow = true
         startTyping(takeFocus: false)   // 키보드는 손을 뗄 때 준다 — 그 전에 다른 단축키 키가 Aide 로 오지 않게
     }
 
