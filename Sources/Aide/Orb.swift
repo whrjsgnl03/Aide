@@ -17,6 +17,11 @@ final class OrbModel: ObservableObject {
     /// 끌기 (물방울을 잡고 옮기기)
     var onDragChanged: (CGSize) -> Void = { _ in }
     var onDragEnded: () -> Void = {}
+    /// 물방울 진동 (프레임마다 이어서 계산)
+    var physics = DropletPhysics()
+    var physicsTime: Double?
+    /// 톡 칠 곳 (그리기 좌표 각도, 세기) — 다음 프레임에 반영
+    var pendingTaps: [(Double, Double)] = []
 
     /// 오디오 스레드에서 와도 되게 메인으로 넘긴다. 부드럽게 따라가도록 섞는다.
     func setLevel(_ v: CGFloat) {
@@ -44,13 +49,17 @@ struct OrbView: View {
             LiquidOrb(provider: provider, state: effectiveState, model: model, size: size, pokedAt: pokedAt)
                 .scaleEffect(bounce)
                 .onContinuousHover { phase in
-                    if case .active = phase, !hover { pokedAt = Date.timeIntervalSinceReferenceDate; hover = true }
+                    if case .active(let p) = phase, !hover {
+                        // 마우스가 닿은 곳을 살짝 톡 (물방울이 손끝에 반응)
+                        model.pendingTaps.append((atan2(Double(p.y - size / 2), Double(p.x - size / 2)), 0.35))
+                        hover = true
+                    }
                     if case .ended = phase { hover = false }
                 }
-                .simultaneousGesture(TapGesture().onEnded {
-                    bounce = 0.88
+                .simultaneousGesture(SpatialTapGesture().onEnded { e in
+                    // 누른 자리를 세게 톡 → 그 지점부터 여러 모드가 각자 빠르기로 울리다 잦아든다
+                    model.pendingTaps.append((atan2(Double(e.location.y - size / 2), Double(e.location.x - size / 2)), 1.0))
                     pokedAt = Date.timeIntervalSinceReferenceDate
-                    withAnimation(.spring(response: 0.3, dampingFraction: 0.4)) { bounce = 1 }
                 })
         } else {
             legacyBody

@@ -21,44 +21,22 @@ enum Noise {
     }
 }
 
-/// 물방울 하나. 가장자리 물결의 세기·방향이 잡음으로 계속 바뀌고(반복 없음),
-/// 무게중심이 흐르고, 가끔 혹이 가장자리를 따라 흘러간다.
+/// 물방울 하나: 테두리는 물리 계산(DropletPhysics)의 진동 모드 합. 마우스 쪽 끌림을 더한다.
 struct DropletShape: Shape {
-    var phase: Double                 // 시간(초) × 상태별 빠르기
-    var wobble: CGFloat               // 출렁임 전체 세기
-    var squash: CGFloat               // 눌림(+면 납작)
-    var pullAngle: Double = 0         // 끌려 나오는 방향
-    var pull: CGFloat = 0             // 끌림 세기
+    var physics: DropletPhysics
+    var pullAngle: Double = 0
+    var pull: CGFloat = 0
 
     func path(in rect: CGRect) -> Path {
         let c = CGPoint(x: rect.midX, y: rect.midY)
-        let r = min(rect.width, rect.height) / 2 * 0.92
-        let t = phase
-        // 물결 2~6번째 고리: 세기와 방향이 잡음으로 천천히 바뀐다
-        var amps: [Double] = [], phs: [Double] = []
-        for k in 2...6 {
-            amps.append(Noise.fbm(t * (0.18 + Double(k) * 0.05), k * 11) * (1.0 / Double(k - 1)))
-            phs.append(Noise.fbm(t * 0.12 + Double(k), k * 7 + 3) * .pi * 2 + t * (k % 2 == 0 ? 0.35 : -0.27))
-        }
-        // 무게중심이 흐른다 (물이 한쪽으로 쏠림)
-        let sloshA = Noise.fbm(t * 0.15, 91) * .pi * 2
-        let slosh = 0.6 + 0.4 * Noise.fbm(t * 0.4, 92)
-        // 가장자리를 따라 흘러가는 혹
-        let lumpA = t * 0.55 + Noise.fbm(t * 0.07, 93) * 4
-        let lumpS = max(0, Noise.fbm(t * 0.21, 94)) * 1.6
+        let r = min(rect.width, rect.height) / 2 * 0.9
         let n = 128
         var pts: [CGPoint] = []
         for i in 0..<n {
             let th = Double(i) / Double(n) * 2 * .pi
-            var w = 0.0
-            for (idx, k) in (2...6).enumerated() { w += amps[idx] * sin(Double(k) * th + phs[idx]) }
-            w += 0.35 * slosh * cos(th - sloshA)                         // 쏠린 쪽이 볼록
-            let dl = atan2(sin(th - lumpA), cos(th - lumpA))
-            w += lumpS * exp(-dl * dl / 0.18)                             // 흘러가는 혹 (가우시안)
             let facing = max(0, cos(th - pullAngle))
-            let rr = r * (1 + wobble * CGFloat(w) + pull * CGFloat(facing * facing * facing))
-            let sx = 1 + squash, sy = 1 / (1 + squash)
-            pts.append(CGPoint(x: c.x + CGFloat(cos(th)) * rr * sx, y: c.y + CGFloat(sin(th)) * rr * sy))
+            let rr = r * (CGFloat(physics.radius(at: th)) + pull * CGFloat(facing * facing * facing))
+            pts.append(CGPoint(x: c.x + CGFloat(cos(th)) * rr, y: c.y + CGFloat(sin(th)) * rr))
         }
         let mid = { (a: CGPoint, b: CGPoint) in CGPoint(x: (a.x + b.x) / 2, y: (a.y + b.y) / 2) }
         var p = Path()
@@ -125,7 +103,8 @@ struct LiquidOrb: View {
             let m = motion(t)
             let d = size * 0.7
             let pl = pointerPull(d)
-            let shape = DropletShape(phase: m.phase, wobble: m.wobble, squash: m.squash, pullAngle: pl.angle, pull: pl.strength)
+            let phys = stepPhysics(t, drive: m.drive)
+            let shape = DropletShape(physics: phys, pullAngle: pl.angle, pull: pl.strength)
             ZStack {
                 DropletBlur(shape: shape).frame(width: d, height: d)
                 // 아래쪽에 비친 로고 색 (물방울 바닥이 빛을 모은다)
@@ -197,12 +176,6 @@ struct LiquidOrb: View {
 
     /// 마우스가 가까우면 그쪽으로 볼록 끌려 나온다 (표면장력에 손가락이 닿은 느낌)
     private func pointerPull(_ d: CGFloat) -> (angle: Double, strength: CGFloat) {
-        // 끌어서 옮기는 중이면 움직이는 반대쪽으로 늘어난다
-        let v = model.dragVelocity
-        let speed = sqrt(v.dx * v.dx + v.dy * v.dy)
-        if speed > 30 {
-            return (atan2(Double(v.dy), Double(-v.dx)), min(0.22, speed / 4000))
-        }
         guard let p = model.pointer() else { return (0, 0) }
         let dist = sqrt(p.dx * p.dx + p.dy * p.dy)
         let reach: CGFloat = d * 2.2
@@ -213,46 +186,34 @@ struct LiquidOrb: View {
         // 화면 좌표(위가 +y) → 그리기 좌표(아래가 +y)
         return (atan2(Double(-p.dy), Double(p.dx)), strength)
     }
-    /// 상태별 물방울 움직임
-    private func motion(_ t: Double) -> (phase: Double, wobble: CGFloat, squash: CGFloat, logoTilt: Double) {
+    /// 상태별로 물방울을 흔드는 세기 (공기·목소리·말소리) — 실제 모양은 물리 계산이 만든다
+    private func motion(_ t: Double) -> (drive: Double, squash: CGFloat, logoTilt: Double) {
         let speaking = state == .speaking || (state == .idle && model.isSpeaking())
-        var phase = t * 0.8, wobble: CGFloat = 0.07, squash: CGFloat = 0.03 * CGFloat(Noise.fbm(t * 0.5, 800)), tilt = 0.0
+        // 측정값: drive 1.4 → 평균 일그러짐 약 3.5%, 2.6 → 약 6%, 3.4 → 약 8% (반지름 대비)
+        var drive = 2.0, tilt = 0.0
         switch state {
-        case .listening:
-            // 목소리만큼 위아래로 눌렸다 퍼진다 (탄성)
-            phase = t * 1.2
-            wobble = 0.07 + model.level * 0.08
-            squash = model.level * 0.16 * CGFloat(sin(t * 7)) + 0.03 * CGFloat(sin(t * 2))
-        case .thinking:
-            // 안에서 물이 천천히 도는 듯 모양이 굴러간다
-            phase = t * 1.8
-            wobble = 0.09
-            squash = 0.03 * CGFloat(sin(t * 1.8))
-            tilt = sin(t * 1.2) * 0.12
-        case .working:
-            phase = t * 2.8
-            wobble = 0.1
-            squash = 0.04 * CGFloat(sin(t * 3))
-            tilt = sin(t * 2) * 0.15
-        case .error:
-            wobble = 0.02
-            squash = 0.04 * CGFloat(sin(t * 18)) * CGFloat(max(0, 1 - (t.truncatingRemainder(dividingBy: 2))))
-        default:
-            if speaking {
-                phase = t * 1.3
-                let out = model.outputLevel()
-                wobble = 0.07 + out * 0.07
-                // 실제 소리가 크면 크게 눌렸다 퍼진다 (소리 크기를 못 재면 리듬으로)
-                squash = out > 0.01 ? out * 0.12 * CGFloat(sin(t * 9)) : 0.07 * CGFloat(sin(t * 6.5)) * CGFloat(abs(sin(t * 2.1)))
-            }
+        case .listening: drive = 2.0 + Double(model.level) * 5
+        case .thinking: drive = 3.4; tilt = sin(t * 1.2) * 0.12
+        case .working: drive = 4.5; tilt = sin(t * 2) * 0.15
+        case .error: drive = 1.8
+        default: if speaking { drive = 2.0 + Double(model.outputLevel()) * 5 }
         }
-        // 건드리면 젤리처럼 떨리다가 가라앉는다
-        let since = t - pokedAt
-        if since >= 0 && since < 1.5 {
-            let k = CGFloat(exp(-since * 3.2))
-            squash += 0.14 * k * CGFloat(cos(since * 16))
-            wobble += 0.04 * k
-        }
-        return (phase, wobble, squash, tilt)
+        // 로고는 타원 출렁임(2번 모드)을 따라 같이 눌린다
+        let squash = CGFloat(model.physics.cosCoef(2)) * 2
+        return (drive, squash, tilt)
+    }
+
+    /// 물리 한 걸음: 지난 프레임부터 흐른 시간만큼 진동을 계산한다
+    private func stepPhysics(_ t: Double, drive: Double) -> DropletPhysics {
+        let dt = model.physicsTime.map { max(0, min(0.05, t - $0)) } ?? 0
+        model.physicsTime = t
+        for (a, k) in model.pendingTaps { model.physics.tap(angle: a, strength: k) }
+        model.pendingTaps.removeAll()
+        // 끌어서 옮기면 반대쪽으로 쏠린다 (관성)
+        let v = model.dragVelocity
+        let speed = (v.dx * v.dx + v.dy * v.dy).squareRoot()
+        if speed > 30 { model.physics.push(angle: atan2(Double(v.dy), Double(-v.dx)), strength: min(0.6, Double(speed) / 3000) * dt * 8) }
+        if dt > 0 { model.physics.step(dt: dt, drive: drive) }
+        return model.physics
     }
 }
