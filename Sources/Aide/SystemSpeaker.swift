@@ -91,6 +91,17 @@ final class SystemSpeaker: NSObject, Speaker, AVAudioPlayerDelegate, AVSpeechSyn
         VoiceKeys.openAIConfig(userKey: Keychain.read(.openAI), mono: MonoRouterEnv.load())
     }
 
+    /// 지금 나가는 소리 크기 0…1 (맥 목소리는 잴 수 없어 0)
+    var outputLevel: CGFloat {
+        if let p = player, p.isPlaying {
+            p.updateMeters()
+            let db = p.averagePower(forChannel: 0)          // -160…0
+            return CGFloat(max(0, min(1, (db + 45) / 40)))
+        }
+        if gemini.isActive { return gemini.level }
+        return 0
+    }
+
     /// 읽는 중이거나 읽을 문장이 남아 있음
     var isSpeaking: Bool {
         synth.isSpeaking || playing || !queue.isEmpty || player?.isPlaying == true || gemini.isActive || geminiFallback
@@ -239,6 +250,7 @@ final class SystemSpeaker: NSObject, Speaker, AVAudioPlayerDelegate, AVSpeechSyn
             queue.removeFirst()
             playing = true
             player = p
+            p.isMeteringEnabled = true
             p.delegate = self
             p.play()
         } else if first.failed || first.data != nil {

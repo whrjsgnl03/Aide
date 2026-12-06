@@ -142,6 +142,39 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.conversations.update { $0.newRoom(provider: AideSettings.provider) }
         }
         orb.isSpeaking = { [weak self] in self?.speaker.isSpeaking ?? false }
+        orb.outputLevel = { [weak self] in self?.speaker.outputLevel ?? 0 }
+        orb.pointer = { [weak self] in
+            // 창이 만들어지기 전(첫 그리기)에도 불릴 수 있다
+            guard let self, let bubble = self.bubble as BubblePanel?, let session = self.session as SessionController?,
+                  bubble.isVisible, !session.textMode else { return nil }
+            let f = bubble.frame, m = NSEvent.mouseLocation
+            // 물방울은 창 위쪽 정사각형(로고 자리) 가운데에 있다
+            let center = CGPoint(x: f.midX, y: f.maxY - 56)   // 여백 8 + 물방울 96 의 절반
+            return CGVector(dx: m.x - center.x, dy: m.y - center.y)
+        }
+        var lastDrag: (CGSize, Date)?
+        orb.onDragChanged = { [weak self] tr in
+            guard let self else { return }
+            if let (prev, at) = lastDrag {
+                let dt = max(0.001, Date().timeIntervalSince(at))
+                self.orb.dragVelocity = CGVector(dx: (tr.width - prev.width) / dt, dy: -(tr.height - prev.height) / dt)
+            }
+            lastDrag = (tr, Date())
+            self.bubble.dragChanged(translation: tr)
+        }
+        orb.onDragEnded = { [weak self] in
+            lastDrag = nil
+            self?.bubble.dragEnded()
+            // 놓으면 속도가 서서히 줄며 출렁이다 멈춘다
+            func settle() {
+                guard let self else { return }
+                let v = self.orb.dragVelocity
+                self.orb.dragVelocity = CGVector(dx: v.dx * 0.8, dy: v.dy * 0.8)
+                if abs(v.dx) + abs(v.dy) > 20 { DispatchQueue.main.asyncAfter(deadline: .now() + 1.0 / 60, execute: settle) }
+                else { self.orb.dragVelocity = .zero }
+            }
+            settle()
+        }
         speech.onLevel = { [weak self] l in self?.orb.setLevel(l) }
         let actions = BubbleActions(
             submit: { [weak self] t in self?.submitTyped(t) },

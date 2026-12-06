@@ -25,12 +25,22 @@ final class GeminiStreamPlayer {
     private var pending = 0
     private var gen = 0
     private var waitingFallback = false
+    /// 지금 나가는 소리 크기 0…1
+    private(set) var level: CGFloat = 0
     private let session: URLSession
 
     init(session: URLSession) {
         self.session = session
         engine.attach(node)
         engine.connect(node, to: engine.mainMixerNode, format: format)
+        // 나가는 소리 크기 (로고가 실제 목소리에 맞춰 출렁이게)
+        engine.mainMixerNode.installTap(onBus: 0, bufferSize: 1024, format: nil) { [weak self] buf, _ in
+            guard let ch = buf.floatChannelData?[0] else { return }
+            let n = Int(buf.frameLength); var sum: Float = 0
+            for i in stride(from: 0, to: n, by: 2) { sum += ch[i] * ch[i] }
+            let rms = sqrt(sum / Float(max(1, n / 2)))
+            DispatchQueue.main.async { self?.level = self.map { $0.level * 0.5 + CGFloat(min(1, rms * 6)) * 0.5 } ?? 0 }
+        }
     }
 
     func enqueue(_ text: String, voice: String, key: String) {

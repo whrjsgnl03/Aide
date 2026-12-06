@@ -8,6 +8,15 @@ enum OrbState: Equatable { case idle, listening, thinking, working, speaking, er
 final class OrbModel: ObservableObject {
     @Published var level: CGFloat = 0          // 0…1 마이크 소리 크기
     var isSpeaking: () -> Bool = { false }
+    /// AI 가 내는 소리 크기 0…1 (말할 때 실제 소리에 맞춰 출렁이게)
+    var outputLevel: () -> CGFloat = { 0 }
+    /// 물방울 중심에서 마우스까지 (화면 좌표, 위가 +y). 창이 없으면 nil
+    var pointer: () -> CGVector? = { nil }
+    /// 끌어서 옮기는 중의 속도 (늘어나는 방향·세기)
+    var dragVelocity: CGVector = .zero
+    /// 끌기 (물방울을 잡고 옮기기)
+    var onDragChanged: (CGSize) -> Void = { _ in }
+    var onDragEnded: () -> Void = {}
 
     /// 오디오 스레드에서 와도 되게 메인으로 넘긴다. 부드럽게 따라가도록 섞는다.
     func setLevel(_ v: CGFloat) {

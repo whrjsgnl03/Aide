@@ -7,6 +7,9 @@ struct DropletShape: Shape {
     var phase: Double
     var wobble: CGFloat
     var squash: CGFloat
+    /// 한쪽으로 볼록 끌려 나오는 방향(라디안, 화면 위가 -π/2)과 세기
+    var pullAngle: Double = 0
+    var pull: CGFloat = 0
 
     func path(in rect: CGRect) -> Path {
         let c = CGPoint(x: rect.midX, y: rect.midY)
@@ -17,7 +20,9 @@ struct DropletShape: Shape {
             let th = Double(i) / Double(n) * 2 * .pi
             // 큰 물결 두 개 + 아주 작은 물결 하나 (잔물결이 많으면 덩어리처럼 보인다)
             let w = sin(2 * th + phase * 0.9) * 0.6 + sin(3 * th - phase * 1.3 + 0.8) * 0.3 + sin(4 * th + phase * 1.7 + 2) * 0.1
-            let rr = r * (1 + wobble * CGFloat(w))
+            // 끌리는 쪽만 부드럽게 볼록 (cos^3 로 좁고 둥글게)
+            let facing = max(0, cos(th - pullAngle))
+            let rr = r * (1 + wobble * CGFloat(w) + pull * CGFloat(facing * facing * facing))
             // 눌림: 가로로 퍼지고 세로로 줄어든다 (넓이는 거의 그대로)
             let sx = 1 + squash, sy = 1 / (1 + squash)
             pts.append(CGPoint(x: c.x + CGFloat(cos(th)) * rr * sx, y: c.y + CGFloat(sin(th)) * rr * sy))
@@ -86,7 +91,8 @@ struct LiquidOrb: View {
             let t = tl.date.timeIntervalSinceReferenceDate
             let m = motion(t)
             let d = size * 0.7
-            let shape = DropletShape(phase: m.phase, wobble: m.wobble, squash: m.squash)
+            let pl = pointerPull(d)
+            let shape = DropletShape(phase: m.phase, wobble: m.wobble, squash: m.squash, pullAngle: pl.angle, pull: pl.strength)
             ZStack {
                 DropletBlur(shape: shape).frame(width: d, height: d)
                 // 아래쪽에 비친 로고 색 (물방울 바닥이 빛을 모은다)
@@ -117,10 +123,41 @@ struct LiquidOrb: View {
                         .allowsHitTesting(false)
                 }
             }
+            .overlay {
+                // 누르면 바깥으로 물결 고리가 퍼진다
+                let since = t - pokedAt
+                if since >= 0 && since < 0.7 {
+                    let k = CGFloat(since / 0.7)
+                    Circle().stroke(Color.white.opacity(Double(1 - k) * 0.55), lineWidth: 1.5 * (1 - k) + 0.5)
+                        .frame(width: d * (1 + k * 0.6), height: d * (1 + k * 0.6))
+                }
+            }
             .frame(width: size, height: size)
             .shadow(color: .black.opacity(0.18), radius: 5, y: 3)
         }
         .frame(width: size, height: size)
+        .gesture(DragGesture(minimumDistance: 4, coordinateSpace: .global)
+            .onChanged { model.onDragChanged($0.translation) }
+            .onEnded { _ in model.onDragEnded() })
+    }
+
+    /// 마우스가 가까우면 그쪽으로 볼록 끌려 나온다 (표면장력에 손가락이 닿은 느낌)
+    private func pointerPull(_ d: CGFloat) -> (angle: Double, strength: CGFloat) {
+        // 끌어서 옮기는 중이면 움직이는 반대쪽으로 늘어난다
+        let v = model.dragVelocity
+        let speed = sqrt(v.dx * v.dx + v.dy * v.dy)
+        if speed > 30 {
+            return (atan2(Double(v.dy), Double(-v.dx)), min(0.22, speed / 4000))
+        }
+        guard let p = model.pointer() else { return (0, 0) }
+        let dist = sqrt(p.dx * p.dx + p.dy * p.dy)
+        let reach: CGFloat = d * 2.2
+        guard dist < reach, dist > 1 else { return (0, 0) }
+        // 가까울수록 세게, 물방울 안에 들어오면 살짝만
+        let near = 1 - dist / reach
+        let strength = (dist < d / 2 ? 0.05 : 0.16) * near
+        // 화면 좌표(위가 +y) → 그리기 좌표(아래가 +y)
+        return (atan2(Double(-p.dy), Double(p.dx)), strength)
     }
     /// 상태별 물방울 움직임
     private func motion(_ t: Double) -> (phase: Double, wobble: CGFloat, squash: CGFloat, logoTilt: Double) {
@@ -149,8 +186,10 @@ struct LiquidOrb: View {
         default:
             if speaking {
                 phase = t * 1.1
-                wobble = 0.035
-                squash = 0.07 * CGFloat(sin(t * 6.5)) * CGFloat(abs(sin(t * 2.1)))   // 말하는 리듬
+                let out = model.outputLevel()
+                wobble = 0.03 + out * 0.05
+                // 실제 소리가 크면 크게 눌렸다 퍼진다 (소리 크기를 못 재면 리듬으로)
+                squash = out > 0.01 ? out * 0.12 * CGFloat(sin(t * 9)) : 0.07 * CGFloat(sin(t * 6.5)) * CGFloat(abs(sin(t * 2.1)))
             }
         }
         // 건드리면 젤리처럼 떨리다가 가라앉는다
