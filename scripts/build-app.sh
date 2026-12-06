@@ -16,6 +16,8 @@ if [ $DEV = 1 ]; then NAME="Aide Dev"; BUNDLE_ID=com.chogunhwy.Aide.dev; fi
 scripts/fetch-supertonic.sh   # 내장 로컬 음성 (이미 받았으면 건너뜀)
 swift build -c release
 
+VERSION=$(tr -d ' \n' < VERSION)            # 사용자에게 보이는 버전 (업데이트 비교에 쓰임)
+BUILD=$(git rev-list --count HEAD 2>/dev/null || echo 1)
 LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
 APP="build.noindex/$NAME.app"
 mkdir -p build.noindex
@@ -44,8 +46,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundleExecutable</key><string>Aide</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
-  <key>CFBundleShortVersionString</key><string>1.0</string>
-  <key>CFBundleVersion</key><string>1</string>
+  <key>CFBundleShortVersionString</key><string>$VERSION</string>
+  <key>CFBundleVersion</key><string>$BUILD</string>
   <key>LSMinimumSystemVersion</key><string>13.0</string>
   <key>LSUIElement</key><true/>
   <key>NSHighResolutionCapable</key><true/>

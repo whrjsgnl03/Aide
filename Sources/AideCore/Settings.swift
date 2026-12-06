@@ -82,6 +82,11 @@ public enum AideSettings {
         get { d.object(forKey: "wakeWordEnabled") as? Bool ?? false }
         set { d.set(newValue, forKey: "wakeWordEnabled") }
     }
+    /// 새 버전을 알아서 받아 쉬고 있을 때 설치 (기본 켜짐)
+    public static var autoUpdate: Bool {
+        get { d.object(forKey: "autoUpdate") as? Bool ?? true }
+        set { d.set(newValue, forKey: "autoUpdate") }
+    }
     /// 예전 버전(기본 켜짐)을 쓰던 사람은 따로 끈 적이 없으면 켜진 채로 둔다
     public static func migrateWakeWordDefault(existingUser: Bool) {
         if existingUser, d.object(forKey: "wakeWordEnabled") == nil { d.set(true, forKey: "wakeWordEnabled") }

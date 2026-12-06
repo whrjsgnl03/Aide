@@ -114,12 +114,24 @@ paying, sending email or messages, permanently deleting files, or submitting for
 
 ---
 
+## Updates
+
+Aide checks GitHub for a new version when it starts and once a day.
+
+- When there's a new version, Aide tells you, and the menu shows **Install Aide x.y.z**.
+- With **Update Automatically** on (the default), it downloads the update in the background and installs it
+  the next time you haven't used Aide for 2 minutes. It restarts by itself.
+- Before installing, Aide checks that the new app is **signed with the same certificate** as the one you have.
+  If it isn't, the update is refused.
+- Turn **Update Automatically** off in the menu if you'd rather update by hand. You can always choose **Check for Updates…**.
+
 ## Privacy and security
 
 - Aide has **no server**. Your voice is turned into text **on your Mac** (Apple's on-device speech recognition when available).
 - Your question and a screenshot of the target window go **only to the AI CLI you chose** (Claude, Codex or AGY), under that service's own terms.
 - The built-in voice runs **fully offline**. Gemini / OpenAI voices send the answer text to that service.
 - API keys for voices are kept in the **macOS Keychain**, never in files.
+- Update checks only ask GitHub for the latest release; nothing about you is sent.
 - The Chrome extension talks to Aide **only on your own Mac** (`127.0.0.1`) and must present a random secret token. Nothing else on your network can reach it.
 - Aide only listens to the microphone while you hold ⌥. The "Hey Aide" wake word is **off by default**; if you turn it on, the microphone keeps listening for it (the orange mic dot in the menu bar shows this), and what it hears never leaves your Mac.
 
@@ -140,6 +152,10 @@ scripts/build-app.sh --dev  # test build → build.noindex/Aide Dev.app (separat
 scripts/build-app.sh        # build and install → ~/Applications/Aide.app
 scripts/make-dmg.sh         # make the installer → dist/Aide.dmg
 ```
+
+To publish a new version: raise the number in `VERSION`, commit, then run
+`scripts/release.sh "what changed"`. It builds the DMG and creates the GitHub Release (`vX.Y.Z`) that installed copies update from.
+It refuses to run without the "Aide Self Sign" certificate, because auto-update only installs apps signed with the same certificate.
 
 The first app build runs `scripts/fetch-supertonic.sh`, which downloads about 450 MB once
 (ONNX Runtime from Microsoft's official NuGet package, and the Supertonic 3 voice model from Hugging Face)

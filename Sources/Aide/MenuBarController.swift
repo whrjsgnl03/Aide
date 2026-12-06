@@ -196,6 +196,20 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         cua.toolTip = "cua-driver permissions grant"
 
         menu.addItem(.separator())
+        let up = Updater.shared
+        switch up.state {
+        case .available(let r), .ready(let r):
+            add(menu, L("⬆︎ 새 버전 \(r.version) 설치하기", "⬆︎ Install Aide \(r.version)"), #selector(installUpdate))
+        case .downloading(let r):
+            menu.addItem(header(L("새 버전 \(r.version) 받는 중…", "Downloading Aide \(r.version)…")))
+        case .checking:
+            menu.addItem(header(L("업데이트 확인 중…", "Checking for updates…")))
+        default:
+            add(menu, L("업데이트 확인…", "Check for Updates…"), #selector(checkUpdates))
+        }
+        let auto = add(menu, L("자동으로 업데이트", "Update Automatically"), #selector(toggleAutoUpdate))
+        auto.state = AideSettings.autoUpdate ? .on : .off
+        menu.addItem(header("Aide \(up.currentVersion)"))
         add(menu, L("설정 도우미…", "Setup Guide…"), #selector(setupGuide))
         add(menu, L("Aide 종료", "Quit Aide"), #selector(quit))
     }
@@ -360,6 +374,12 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         p.executableURL = URL(fileURLWithPath: cua)
         p.arguments = ["permissions", "grant"]
         try? p.run()
+    }
+    @objc private func checkUpdates() { Updater.shared.check(userInitiated: true) }
+    @objc private func installUpdate() { Updater.shared.installFromMenu() }
+    @objc private func toggleAutoUpdate() {
+        AideSettings.autoUpdate.toggle()
+        if AideSettings.autoUpdate, case .available = Updater.shared.state { Updater.shared.check(userInitiated: false) }
     }
     var onSetupGuide: (() -> Void)?
     @objc private func setupGuide() { onSetupGuide?() }

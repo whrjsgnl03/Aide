@@ -256,7 +256,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         session.objectWillChange
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] in DispatchQueue.main.async { self?.refreshBubble() } }
+            .sink { [weak self] in
+                Updater.shared.noteActivity()   // 쓰는 중에는 업데이트로 다시 켜지 않는다
+                DispatchQueue.main.async { self?.refreshBubble() }
+            }
             .store(in: &bag)
 
         speech.onPartial = { [weak self] text in self?.session.partialTranscript(text) }
@@ -305,6 +308,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 guard let self, let n = Permissions.missingNotice else { return }
                 self.session.showError(n); self.bubble.show()
             }
+        }
+        if !automated0 || Updater.testMode {
+            let up = Updater.shared
+            up.notify = { [weak self] in self?.notify($0) }
+            up.onChange = { [weak self] in self?.menu?.refresh() }
+            up.canRestartNow = { [weak self] in
+                guard let self else { return false }
+                return !self.session.isBusy && !self.speaker.isSpeaking && !self.bubble.isVisible
+                    && !self.session.textMode && !Onboarding.isShowing && self.session.phase != .listening
+            }
+            up.start()
         }
         debugAskIfRequested()
     }

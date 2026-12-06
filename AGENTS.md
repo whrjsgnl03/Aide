@@ -330,6 +330,14 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
 - 디자인: 왼쪽에 진행만큼 차오르는 물방울(청록→보라→분홍, DMG 배경과 같은 색) + 언어 전환, 오른쪽은 번호 단계 목록(아이콘 카드 금지 — 사용자 취향).
 - 모양 확인: `.build/debug/Aide --render-setup out.png [ko|en]` → 화면 밖 창을 `screencapture -l`로 찍는다(사용자 화면에 안 뜸). `cacheDisplay`는 버튼·반투명을 잘못 그려서 쓰지 않는다. 끝나면 `defaults delete Aide appLanguage`.
 
+### 8.10 업데이트 알림·자동 업데이트
+- 코드: `AideCore/Updates.swift`(버전 비교 `AppVersion`, Release 읽기 `UpdateCheck.parseLatest`, 하루 한 번 판단 — 테스트 있음), `Aide/Updater.swift`(확인·받기·서명 확인·바꿔 끼우기·다시 켜기).
+- 흐름: 켠 뒤 15초, 그 뒤 하루 한 번 `GET api.github.com/repos/whrjsgnl03/Aide/releases/latest` → 새 버전이면 말풍선 알림(버전당 한 번) + 메뉴 "⬆︎ 새 버전 설치하기". 자동 업데이트(기본 켜짐, `autoUpdate`)면 `Aide.dmg` 자산을 받아 → `hdiutil attach -mountrandom` → **지금 앱의 지정 요구사항(같은 번들 ID + 같은 인증서 leaf)을 `SecStaticCodeCheckValidity`로 확인** + 버전 일치 확인 → 앱 옆 숨은 폴더 `.Aide-update/`에 복사 → 2분 동안 안 쓰고(`noteActivity`) 답·말풍선·대화창·도우미가 없을 때 바꿔 끼우고(이전 앱은 `.Aide-update/Aide-old.app`, 다음 실행 때 지움) 작은 셸이 종료를 기다렸다가 `open -g`로 다시 켬 → "업데이트했어요" 알림.
+- 지금 앱이 임시(ad-hoc) 서명이면 비교할 수 없으니 자동 설치 안 하고 Release 페이지만 연다. 개발용(.dev) 빌드는 업데이트 안 함.
+- **버전은 `VERSION` 파일 하나**(build-app.sh 가 Info.plist 에 넣음, CFBundleVersion 은 커밋 수). 새 버전 올리기: `VERSION` 올리고 커밋 → `scripts/release.sh "바뀐 점"`(Aide Self Sign 인증서 없으면 거부, 태그 중복·커밋 안 한 변경 거부, `gh release create vX.Y.Z dist/Aide.dmg`).
+- ⚠ **"Aide Self Sign" 인증서를 잃으면 이미 설치한 사람들은 자동 업데이트를 못 받는다**(서명이 달라져 거부) → 키체인에서 인증서+개인 키를 .p12 로 백업해 두라고 사용자에게 안내함.
+- 시험 훅: `AIDE_UPDATE_TEST=1 AIDE_UPDATE_FEED=file:///…/feed.json` → 개발용 앱에서도 돌고 1초 만에 확인·설치. feed 는 GitHub Release JSON 모양(`tag_name`, `assets[{name:"Aide.dmg", browser_download_url:"file://…"}]`). DMG 안 앱 이름은 `Aide.app` 이어야 한다.
+
 ## 9. 보안·비밀 정보
 
 - **키체인 접근은 `/usr/bin/security` CLI로만**. Security 프레임워크를 직접 쓰면 accessory 앱에서 비밀번호 창이 반복해서 뜬다.
@@ -457,3 +465,7 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
    - `LICENSE`(MIT, 저작권자 표기는 GitHub 아이디 `whrjsgnl03`) + 제3자 라이선스 안내. README 두 개에 라이선스 항목·설정 도우미·호출어 기본 꺼짐 반영.
    - 번들 ID `com.chogunhwy.Aide`는 맥 사용자 이름이 들어 있지만 바꾸면 사용자 권한·설정이 초기화돼서 그대로 둠.
    - 검증: 테스트 252개 통과, `--render-setup`으로 새 단계 확인, 설치·재시작.
+15. **업데이트 알림 + 자동 업데이트** (요청: "업데이트 알람이랑 자동 업데이트 같은거 만들어줘")
+   - 추가: `AideCore/Updates.swift`, `Tests/AideCoreTests/UpdatesTests.swift`(5개), `Aide/Updater.swift`, `VERSION`(1.0.0), `scripts/release.sh`. 수정: `Settings`(`autoUpdate`), `MenuBarController`(업데이트 확인·새 버전 설치·자동으로 업데이트·버전 표시), `AppDelegate`(시작·활동 기록·다시 켜도 되는지), `build-app.sh`(버전), README 두 개(업데이트 항목, 새 버전 올리는 법).
+   - 왜 Sparkle 안 씀: 따로 서명 키·appcast 호스팅이 필요하고 이미 GitHub Releases·자체 서명 인증서가 있어서 그걸로 충분.
+   - 검증: 테스트 257개 통과. **실제 끝까지 시험**: 임시 폴더에 1.0.0 개발용 앱 → 가짜 1.0.1 Release(file://) → 10초 만에 받기·서명 확인 통과·바꿔 끼우기·다시 켜짐(버전 1.0.1 확인). **다른 서명(ad-hoc) 1.0.2는 "서명이 지금 앱과 달라서 설치하지 않았어요"로 거부**, 버전 그대로. 시험 뒤 개발용 설정·파일·마운트 정리. 설치된 앱(1.0.0, 인증서 서명 확인)에 반영·재시작. GitHub 에 아직 Release 가 없어 실제 GitHub 경로(404 → 조용히 넘어감)만 확인, 진짜 Release 로는 아직 안 해 봄.
