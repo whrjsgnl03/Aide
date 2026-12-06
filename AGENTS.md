@@ -156,7 +156,7 @@ swift test                       # 전체 테스트 (반드시 통과시킬 것)
 scripts/build-app.sh --dev       # 개발용: build.noindex/Aide Dev.app (번들 com.chogunhwy.Aide.dev, 설치 안 함)
 scripts/build-app.sh             # 정식: ~/Applications/Aide.app 에 설치 (번들 com.chogunhwy.Aide)
 scripts/build-app.sh --no-install  # 정식 Aide.app 을 build.noindex/ 에만 만듦 (설치 안 함)
-scripts/make-dmg.sh              # 배포용 dist/Aide-<버전>.dmg (배경·화살표 설치 창). 설치된 앱·Finder 안 건드림
+scripts/make-dmg.sh              # 배포용 dist/Aide.dmg (배경·화살표 설치 창). 설치된 앱·Finder 안 건드림
                                  #   배경: scripts/dmg/background.py, 창 배치: scripts/dmg/settings.py (dmgbuild, build.noindex/.dmgvenv 에 자동 설치)
 ```
 
@@ -387,7 +387,7 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
    - 검증: 테스트 243개 통과. `AIDE_WAKE_AUDIO`로 시각 확인하려다 사용자가 "잘 작동해"라며 중단 → 화면 확인은 안 함. 설치된 앱에는 아직 미반영(§12-1).
 3. **DMG 만들기**
    - 추가: `scripts/make-dmg.sh`, `scripts/build-app.sh --no-install` 옵션, `.gitignore`에 `dist/`.
-   - 결과: `dist/Aide-1.0.dmg` (1.8MB). 마운트해서 내용(Aide.app + Applications 바로가기)과 `codesign --verify --deep --strict` 통과 확인. 다른 맥 실설치는 미확인.
+   - 결과: `dist/Aide.dmg` (처음엔 Aide-1.0.dmg, 사용자 요청으로 이름 변경) (1.8MB). 마운트해서 내용(Aide.app + Applications 바로가기)과 `codesign --verify --deep --strict` 통과 확인. 다른 맥 실설치는 미확인.
    - 주의: 자체 서명이라 다른 맥에서는 우클릭 › 열기 필요. arm64 전용. 상대방은 cua-driver와 CLI(최소 하나 로그인) 필요, 음성 API 키는 따로 입력.
 4. **DMG 설치 창 꾸미기**
    - 추가: `scripts/dmg/background.py`(배경 그리기), `scripts/dmg/settings.py`(dmgbuild 창 배치). 수정: `scripts/make-dmg.sh`(hdiutil → dmgbuild).

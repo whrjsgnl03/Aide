@@ -1,5 +1,5 @@
 #!/bin/bash
-# 다른 맥에 줄 수 있는 dist/Aide-<버전>.dmg 를 만든다 (배경·화살표가 있는 설치 창).
+# 다른 맥에 줄 수 있는 dist/Aide.dmg 를 만든다 (배경·화살표가 있는 설치 창).
 # 설치된 ~/Applications/Aide.app 은 건드리지 않는다. Finder 창도 띄우지 않는다(dmgbuild 가 창 배치를 파일로 씀).
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -21,7 +21,7 @@ BG=build.noindex/dmg-bg; mkdir -p "$BG"
 tiffutil -cathidpicheck "$BG/background.png" "$BG/background@2x.png" -out "$BG/background.tiff" 2>/dev/null
 
 mkdir -p dist
-OUT="dist/Aide-$VERSION.dmg"
+OUT="dist/Aide.dmg"
 rm -f "$OUT"
 "$VENV/bin/dmgbuild" -s scripts/dmg/settings.py -D app="$APP" -D bg="$BG/background.tiff" "Aide" "$OUT" >/dev/null
 rm -rf "$APP"
