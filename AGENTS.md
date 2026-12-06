@@ -156,7 +156,8 @@ swift test                       # 전체 테스트 (반드시 통과시킬 것)
 scripts/build-app.sh --dev       # 개발용: build.noindex/Aide Dev.app (번들 com.chogunhwy.Aide.dev, 설치 안 함)
 scripts/build-app.sh             # 정식: ~/Applications/Aide.app 에 설치 (번들 com.chogunhwy.Aide)
 scripts/build-app.sh --no-install  # 정식 Aide.app 을 build.noindex/ 에만 만듦 (설치 안 함)
-scripts/make-dmg.sh              # 배포용 dist/Aide-<버전>.dmg (Aide.app + Applications 바로가기). 설치된 앱은 안 건드림
+scripts/make-dmg.sh              # 배포용 dist/Aide-<버전>.dmg (배경·화살표 설치 창). 설치된 앱·Finder 안 건드림
+                                 #   배경: scripts/dmg/background.py, 창 배치: scripts/dmg/settings.py (dmgbuild, build.noindex/.dmgvenv 에 자동 설치)
 ```
 
 ### 7.2 설치 후 반드시 재시작
@@ -388,3 +389,9 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
    - 추가: `scripts/make-dmg.sh`, `scripts/build-app.sh --no-install` 옵션, `.gitignore`에 `dist/`.
    - 결과: `dist/Aide-1.0.dmg` (1.8MB). 마운트해서 내용(Aide.app + Applications 바로가기)과 `codesign --verify --deep --strict` 통과 확인. 다른 맥 실설치는 미확인.
    - 주의: 자체 서명이라 다른 맥에서는 우클릭 › 열기 필요. arm64 전용. 상대방은 cua-driver와 CLI(최소 하나 로그인) 필요, 음성 API 키는 따로 입력.
+4. **DMG 설치 창 꾸미기**
+   - 추가: `scripts/dmg/background.py`(배경 그리기), `scripts/dmg/settings.py`(dmgbuild 창 배치). 수정: `scripts/make-dmg.sh`(hdiutil → dmgbuild).
+   - 디자인: 아이콘의 소리 막대가 왼→오로 커지며 화살표가 되고, 색은 아이콘 유리 테두리의 무지갯빛(청록→보라→분홍). 젖빛 밝은 배경 + 은은한 빛 번짐, 아래 "Aide를 Applications 폴더로 끌어다 놓으세요". 창 660×420, 아이콘 128, 자리 (175,200)/(485,200) — 두 파일의 좌표를 함께 바꿀 것.
+   - 왜 dmgbuild: AppleScript로 Finder를 조작하면 창이 뜨고 포커스를 뺏는다(§3-3). dmgbuild는 .DS_Store를 직접 쓴다.
+   - 검증: DMG 마운트 → `.background.tiff`, `.DS_Store`, Aide.app, Applications 확인, 서명 통과. 배경+아이콘 합성 미리보기로 모양 확인. 실제 Finder 창 모습은 사용자 확인.
+   - 주의: Finder가 다크 모드면 아이콘 이름이 흰 글자라 밝은 배경에서 잘 안 보일 수 있다.

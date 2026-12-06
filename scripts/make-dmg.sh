@@ -1,5 +1,6 @@
 #!/bin/bash
-# 다른 맥에 줄 수 있는 dist/Aide.dmg 를 만든다. 설치된 ~/Applications/Aide.app 은 건드리지 않는다.
+# 다른 맥에 줄 수 있는 dist/Aide-<버전>.dmg 를 만든다 (배경·화살표가 있는 설치 창).
+# 설치된 ~/Applications/Aide.app 은 건드리지 않는다. Finder 창도 띄우지 않는다(dmgbuild 가 창 배치를 파일로 씀).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -7,14 +8,21 @@ scripts/build-app.sh --no-install
 APP="build.noindex/Aide.app"
 VERSION=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" "$APP/Contents/Info.plist")
 
-STAGE=$(mktemp -d)
-trap 'rm -rf "$STAGE"' EXIT
-cp -R "$APP" "$STAGE/"
-ln -s /Applications "$STAGE/Applications"   # 끌어다 놓아 설치
+# dmgbuild 는 build.noindex 안의 전용 파이썬 환경에 한 번만 설치한다
+VENV=build.noindex/.dmgvenv
+if [ ! -x "$VENV/bin/dmgbuild" ]; then
+  python3 -m venv "$VENV"
+  "$VENV/bin/pip" install -q dmgbuild pillow
+fi
+
+# 배경: 1x/2x 를 그려 레티나용 tiff 하나로 합친다
+BG=build.noindex/dmg-bg; mkdir -p "$BG"
+"$VENV/bin/python" scripts/dmg/background.py "$BG" >/dev/null
+tiffutil -cathidpicheck "$BG/background.png" "$BG/background@2x.png" -out "$BG/background.tiff" 2>/dev/null
 
 mkdir -p dist
 OUT="dist/Aide-$VERSION.dmg"
 rm -f "$OUT"
-hdiutil create -volname "Aide" -srcfolder "$STAGE" -fs HFS+ -format UDZO -ov "$OUT" >/dev/null
+"$VENV/bin/dmgbuild" -s scripts/dmg/settings.py -D app="$APP" -D bg="$BG/background.tiff" "Aide" "$OUT" >/dev/null
 rm -rf "$APP"
 echo "DMG 완료: $OUT ($(du -h "$OUT" | cut -f1))"
