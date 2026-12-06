@@ -449,3 +449,4 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
    - 추가: `Sources/Aide/Onboarding.swift`(상태·창·화면·`--render-setup`). 수정: `AppDelegate`(처음이면 도우미, 권한 일괄 요청·첫 알림 건너뜀, `showSetupGuide`, 끝나면 호출어 듣기 켜기), `MenuBarController`(`설정 도우미…`), `main.swift`(플래그).
    - 검증: 빌드·테스트 252개 통과. `--render-setup`으로 한국어·영어 화면 확인(실제 창 렌더). 설치 후 재시작 → 이 맥은 필수 단계가 다 돼 있어 자동으로 건너뜀(`onboardingDone=1`, `aiVerified.agy=1`).
    - 미확인: 아무것도 없는 새 맥에서 처음부터 따라가기, 설치·로그인 터미널 명령 실제 실행(Codex·AGY brew, Claude 설치 스크립트), 버튼 눌러 권한 창이 뜨는 흐름.
+13. **DMG 다시 만듦 + GitHub 푸시**: 설정 도우미 포함 (`dist/Aide.dmg` 375MB, 서명 통과, 도우미 문구 포함 확인).
