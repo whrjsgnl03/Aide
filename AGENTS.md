@@ -433,3 +433,4 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
    - 수정: `Sources/Aide/Orb.swift` — `OrbView`에 `onTap` 추가, 탭 제스처 끝에서 0.12초 뒤 호출(튀는 모습을 보여 준 뒤 대화 창). `VoiceView`의 Button 제거, 손쉬운 사용 버튼 동작은 `accessibilityAction`으로 유지.
    - 검증: 빌드·테스트 252개 통과. 실제 클릭은 시험 안 함(물방울은 답하는 중에만 떠서 자동 클릭 시험이 번거롭고, 사용자가 반복 화면 시험을 싫어함). 설치된 앱에는 아직 미반영.
 9. **DMG 다시 만듦** (`dist/Aide.dmg`, 370MB): 내장 음성 + 언어 선택 + 물방울 클릭 수정까지 포함. 마운트해 확인: 새 영어 문구가 실행 파일에 있음, 그 안의 앱으로 영어 `--tts-test` 성공, 서명 통과.
+10. **GitHub에 올림** (`https://github.com/whrjsgnl03/Aide`, 공개 저장소): `README.md`(영어)·`README.ko.md`(한국어) 새로 작성 — 기능, 필요한 것, 설치·처음 설정, 쓰는 법, 메뉴, 개인정보, 직접 빌드, 라이선스. 원격에 있던 README 한 줄 커밋은 합치고(unrelated histories) 새 README로 대체. 푸시 전 전체 기록에서 API 키·토큰·이메일 검사 → 없음. README를 고치면 두 언어 다 고칠 것.
