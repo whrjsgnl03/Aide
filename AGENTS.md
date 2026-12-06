@@ -338,6 +338,13 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
 - ⚠ **"Aide Self Sign" 인증서를 잃으면 이미 설치한 사람들은 자동 업데이트를 못 받는다**(서명이 달라져 거부) → 키체인에서 인증서+개인 키를 .p12 로 백업해 두라고 사용자에게 안내함.
 - 시험 훅: `AIDE_UPDATE_TEST=1 AIDE_UPDATE_FEED=file:///…/feed.json` → 개발용 앱에서도 돌고 1초 만에 확인·설치. feed 는 GitHub Release JSON 모양(`tag_name`, `assets[{name:"Aide.dmg", browser_download_url:"file://…"}]`). DMG 안 앱 이름은 `Aide.app` 이어야 한다.
 
+### 8.11 웹사이트
+- 주소 **https://whrjsgnl03.github.io/Aide/** — `site/index.html` 한 장(+ `site/assets/` 아이콘·설정 도우미 그림). 빌드 도구 없음. `.github/workflows/pages.yml`이 `site/`가 바뀐 푸시마다 GitHub Pages로 올린다.
+- 다운로드 버튼은 브라우저에서 `api.github.com/repos/whrjsgnl03/Aide/releases/latest`를 읽어 `Aide.dmg` 주소·버전·크기를 채운다 → **새 Release를 올리면 사이트는 고칠 필요 없음.** Release가 없으면 "곧 공개"로 저장소를 가리킨다. DMG(370MB+)는 Pages 파일 한도(100MB) 때문에 사이트에 넣지 않는다.
+- 가운데 물방울은 앱과 같은 물리(n=2…8, Rayleigh·Lamb)로 캔버스에 그림. ⌥를 누르고 있으면(휴대폰은 물방울 길게 누르기) 듣는 흉내 + 예시 질문·답.
+- 한국어/English: 한국어는 HTML에, 영어는 스크립트의 `EN` 표에 (`data-t` 키). **글을 고치면 두 언어 다.** 설정 도우미 그림은 `--render-setup site/assets/setup-ko.png ko`/`en`으로 다시 만든다.
+- 확인 방법: `cd site && python3 -m http.server 8765` + headless Chrome `--screenshot`. ⚠ headless 에선 `requestAnimationFrame`이 안 돌아 물방울이 정지 화면으로 찍히고, iframe 안 캔버스는 비어 보인다(실제 브라우저 문제 아님). 그래서 첫 장면을 바로 그리게 해 두었다.
+
 ## 9. 보안·비밀 정보
 
 - **키체인 접근은 `/usr/bin/security` CLI로만**. Security 프레임워크를 직접 쓰면 accessory 앱에서 비밀번호 창이 반복해서 뜬다.
@@ -470,3 +477,8 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
    - 왜 Sparkle 안 씀: 따로 서명 키·appcast 호스팅이 필요하고 이미 GitHub Releases·자체 서명 인증서가 있어서 그걸로 충분.
    - 검증: 테스트 257개 통과. **실제 끝까지 시험**: 임시 폴더에 1.0.0 개발용 앱 → 가짜 1.0.1 Release(file://) → 10초 만에 받기·서명 확인 통과·바꿔 끼우기·다시 켜짐(버전 1.0.1 확인). **다른 서명(ad-hoc) 1.0.2는 "서명이 지금 앱과 달라서 설치하지 않았어요"로 거부**, 버전 그대로. 시험 뒤 개발용 설정·파일·마운트 정리. 설치된 앱(1.0.0, 인증서 서명 확인)에 반영·재시작. GitHub 에 아직 Release 가 없어 실제 GitHub 경로(404 → 조용히 넘어감)만 확인, 진짜 Release 로는 아직 안 해 봄.
 16. **DMG 다시 만듦**: 업데이트 기능 포함 (`dist/Aide.dmg` 372MB, 버전 1.0.0, Aide Self Sign 인증서 서명·검증 통과).
+17. **웹사이트 + DMG 다운로드** (요청: "Aide 웹사이트를 만들어줘 거기에 DMG파일을 다운로드 할 수 있도록")
+   - 추가: `site/index.html`, `site/assets/`(아이콘·파비콘·설정 도우미 그림 ko/en), `.github/workflows/pages.yml`. GitHub Pages 켬(build_type workflow). README 두 개에 사이트 주소·`site/` 폴더 설명.
+   - 구성: 첫 화면(제목·다운로드·움직이는 물방울 ⌥ 체험) → 부르는 법 3가지 → 시킬 수 있는 일(대화 모양) → 기능 → 설치 4단계 + 도우미 그림 → 필요한 것·개인정보 → 자주 묻는 질문. 다크/라이트 자동, 휴대폰 화면 대응.
+   - 검증: headless Chrome으로 데스크톱·좁은 화면 캡처 확인(물방울 정지 화면). 움직임·⌥ 체험·영어 전환은 실제 브라우저로 안 봄. Release가 없어 버튼은 지금 "곧 공개".
+

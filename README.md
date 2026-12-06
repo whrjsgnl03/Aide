@@ -2,7 +2,7 @@
 
 **Voice assistant for Mac. Hold ⌥ and talk — it sees your screen and does things for you.**
 
-[한국어 설명은 여기 → README.ko.md](README.ko.md)
+**Website & download: https://whrjsgnl03.github.io/Aide/** · [한국어 설명은 여기 → README.ko.md](README.ko.md)
 
 Aide lives in your menu bar. Ask a question out loud, and an AI answers — and reads the answer back to you.
 Ask it to *do* something ("open my last email", "fill this form", "find the cheapest one on this page"),
@@ -48,7 +48,7 @@ Press **Esc** any time to stop it.
 
 ## Install
 
-1. Download **`Aide.dmg`** from [Releases](https://github.com/whrjsgnl03/Aide/releases) and open it.
+1. Download **`Aide.dmg`** from the [website](https://whrjsgnl03.github.io/Aide/) or [Releases](https://github.com/whrjsgnl03/Aide/releases) and open it.
 2. Drag **Aide** into the **Applications** folder.
 3. Open Aide. Because the app is not notarized by Apple yet, macOS will block it the first time:
    open **System Settings › Privacy & Security**, scroll down, and click **Open Anyway**.
@@ -170,6 +170,7 @@ permissions survive rebuilds. Otherwise the app is ad-hoc signed and you may nee
 Sources/AideCore/     Logic with no UI — AI backends, prompts, wake word, voice choice, text cleanup (unit-tested)
 Sources/Aide/         The app — menu bar, windows, water drop, audio, speech, Chrome bridge, built-in voice engine
 Sources/COnnxRuntime/ ONNX Runtime C headers (the library itself is loaded at run time from the app bundle)
+site/                 The website (GitHub Pages, published automatically on push)
 Resources/            App icon, menu icon, Chrome extension
 scripts/              Build, DMG and download scripts
 Tests/AideCoreTests/  Tests

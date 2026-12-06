@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aide — 말하면, 맥이 해요</title>
+<meta name="description" content="맥 음성 비서. ⌥ 누르고 말하면 화면을 보고 대신 해 줘요. Voice assistant for Mac.">
+<meta property="og:title" content="Aide — 말하면, 맥이 해요">
+<meta property="og:description" content="맥 음성 비서. ⌥ 누르고 말하면 화면을 보고 대신 해 줘요.">
+<meta property="og:image" content="assets/icon-512.png">
+<link rel="icon" type="image/png" href="assets/favicon.png">
+<style>
+  :root {
+    --bg: #f5f6fa; --ink: #14161c; --soft: #5b6070; --faint: #8a8f9c; --line: rgba(20,22,28,.09);
+    --panel: rgba(255,255,255,.72); --teal: #54ccdb; --violet: #8f78f5; --pink: #f585c2;
+    --rim: linear-gradient(120deg, var(--teal), var(--violet) 55%, var(--pink));
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0c0d11; --ink: #ececf2; --soft: #a4a8b6; --faint: #757a88; --line: rgba(255,255,255,.09); --panel: rgba(28,30,38,.72); }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Segoe UI", sans-serif;
+    -webkit-font-smoothing: antialiased; word-break: keep-all;
+  }
+  body::before {   /* 은은한 빛 번짐 (DMG 배경과 같은 색) */
+    content: ""; position: fixed; inset: -20vmax; z-index: -1; pointer-events: none;
+    background:
+      radial-gradient(40vmax 30vmax at 18% 12%, color-mix(in srgb, var(--teal) 22%, transparent), transparent 70%),
+      radial-gradient(38vmax 32vmax at 85% 18%, color-mix(in srgb, var(--violet) 20%, transparent), transparent 70%),
+      radial-gradient(36vmax 28vmax at 70% 90%, color-mix(in srgb, var(--pink) 16%, transparent), transparent 70%);
+  }
+  a { color: inherit; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+
+  nav { display: flex; align-items: center; justify-content: space-between; padding: 20px 0; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; text-decoration: none; }
+  .brand img { width: 32px; height: 32px; }
+  .navlinks { display: flex; gap: 22px; align-items: center; font-size: 14px; color: var(--soft); }
+  .navlinks a { text-decoration: none; }
+  .navlinks a:hover { color: var(--ink); }
+  .lang { border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 999px;
+          padding: 5px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+
+  /* 첫 화면 */
+  .hero { display: grid; grid-template-columns: 1.05fr .95fr; gap: 40px; align-items: center; padding: 48px 0 72px; }
+  h1 { font-size: clamp(40px, 6vw, 64px); line-height: 1.08; letter-spacing: -.02em; margin: 0 0 18px; }
+  h1 .shine { background: var(--rim); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .lede { font-size: 19px; color: var(--soft); margin: 0 0 30px; max-width: 30em; }
+  .cta { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
+  .download {
+    position: relative; display: inline-flex; align-items: center; gap: 12px; padding: 15px 26px; border-radius: 16px;
+    background: #111318; color: #fff; text-decoration: none; font-weight: 650; font-size: 17px;
+    box-shadow: 0 10px 30px rgba(17,19,24,.25); transition: transform .15s ease, box-shadow .15s ease;
+  }
+  .download::before {   /* 아이콘 유리 테두리처럼 무지갯빛 테두리 */
+    content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.5px; background: var(--rim);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor; mask-composite: exclude;
+  }
+  .download:hover { transform: translateY(-2px); box-shadow: 0 14px 36px rgba(17,19,24,.32); }
+  .download svg { width: 20px; height: 20px; }
+  .download.soon { background: #2a2d35; cursor: default; }
+  .download .meta { font-weight: 500; font-size: 13px; opacity: .65; }
+  .ghost { color: var(--soft); font-size: 15px; text-decoration: none; border-bottom: 1px solid var(--line); padding-bottom: 2px; }
+  .ghost:hover { color: var(--ink); }
+  .fine { margin-top: 16px; font-size: 13px; color: var(--faint); }
+
+  .stage { position: relative; display: flex; flex-direction: column; align-items: center; }
+  #drop { width: min(420px, 82vw); aspect-ratio: 1; touch-action: none; cursor: pointer; }
+  .caption {
+    min-height: 46px; margin-top: 4px; padding: 10px 18px; border-radius: 999px; background: var(--panel);
+    border: 1px solid var(--line); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    font-size: 15px; color: var(--soft); text-align: center; max-width: 92%; transition: color .2s;
+  }
+  .caption.live { color: var(--ink); }
+  kbd {
+    display: inline-block; min-width: 1.9em; padding: 1px 8px; border-radius: 7px; border: 1px solid var(--line);
+    border-bottom-width: 3px; background: var(--panel); font: 600 .92em/1.5 -apple-system, sans-serif; text-align: center; color: var(--ink);
+  }
+  kbd.down { border-bottom-width: 1px; transform: translateY(2px); background: color-mix(in srgb, var(--violet) 18%, var(--panel)); }
+
+  section { padding: 64px 0; border-top: 1px solid var(--line); }
+  h2 { font-size: clamp(28px, 3.6vw, 38px); letter-spacing: -.015em; line-height: 1.2; margin: 0 0 12px; }
+  .sub { color: var(--soft); margin: 0 0 36px; font-size: 17px; max-width: 36em; }
+
+  /* 부르는 법: 키 세 줄 */
+  .ways { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; }
+  .way .keys { font-size: 22px; margin-bottom: 12px; display: flex; gap: 6px; align-items: center; }
+  .way .keys .say { font-size: 19px; font-weight: 650; }
+  .way h3 { margin: 0 0 4px; font-size: 17px; }
+  .way p { margin: 0; color: var(--soft); font-size: 15px; }
+
+  /* 이런 걸 시켜요: 대화처럼 */
+  .talk { display: grid; gap: 14px; max-width: 760px; }
+  .turn { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; }
+  .you, .aide { padding: 13px 17px; border-radius: 18px; font-size: 15.5px; }
+  .you { background: var(--panel); border: 1px solid var(--line); border-bottom-left-radius: 6px; }
+  .aide { background: #111318; color: #e9eaf0; border-bottom-right-radius: 6px; position: relative; }
+  .aide b { color: #fff; }
+  .aide small { display: block; color: #9ea3b3; font-size: 12.5px; margin-top: 4px; }
+
+  /* 기능 목록 */
+  .features { display: grid; grid-template-columns: repeat(2, 1fr); gap: 30px 48px; }
+  .feat h3 { margin: 0 0 4px; font-size: 17px; display: flex; gap: 10px; align-items: baseline; }
+  .feat h3::before { content: ""; width: 10px; height: 10px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg);
+                     background: var(--rim); flex: none; position: relative; top: -1px; }
+  .feat p { margin: 0 0 0 20px; color: var(--soft); font-size: 15px; }
+
+  /* 설치 */
+  .install { display: grid; grid-template-columns: 1fr 1.15fr; gap: 44px; align-items: center; }
+  ol.steps { margin: 0; padding: 0; list-style: none; counter-reset: s; display: grid; gap: 20px; }
+  ol.steps li { counter-increment: s; display: grid; grid-template-columns: 34px 1fr; gap: 14px; }
+  ol.steps li::before { content: counter(s); width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
+                        font-weight: 700; font-size: 14px; color: #fff; background: var(--violet); }
+  ol.steps b { display: block; font-size: 16px; }
+  ol.steps span { color: var(--soft); font-size: 14.5px; }
+  .shot { width: 100%; border-radius: 14px; box-shadow: 0 24px 60px rgba(0,0,0,.25); border: 1px solid var(--line); }
+  .shotcap { font-size: 13px; color: var(--faint); margin-top: 10px; text-align: center; }
+
+  .twocol { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; }
+  ul.plain { margin: 0; padding-left: 18px; color: var(--soft); font-size: 15px; }
+  ul.plain li { margin-bottom: 8px; }
+  ul.plain b { color: var(--ink); }
+
+  details { border-bottom: 1px solid var(--line); padding: 14px 0; max-width: 760px; }
+  summary { cursor: pointer; font-weight: 600; font-size: 16px; list-style: none; display: flex; justify-content: space-between; }
+  summary::after { content: "+"; color: var(--faint); font-weight: 400; }
+  details[open] summary::after { content: "–"; }
+  details p { margin: 10px 0 0; color: var(--soft); font-size: 15px; }
+
+  .final { text-align: center; padding: 80px 0; }
+  .final .cta { justify-content: center; }
+  footer { border-top: 1px solid var(--line); padding: 28px 0 40px; color: var(--faint); font-size: 13px; }
+  footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+
+  [data-en] { }
+  @media (max-width: 860px) {
+    .hero, .install, .twocol { grid-template-columns: 1fr; }
+    .hero { padding-top: 16px; }
+    .stage { order: -1; }
+    #drop { width: min(280px, 70vw); }
+    .ways, .features { grid-template-columns: 1fr; }
+    .turn { grid-template-columns: 1fr; }
+    .navlinks a { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav>
+    <a class="brand" href="#"><img src="assets/icon-512.png" alt="">Aide</a>
+    <div class="navlinks">
+      <a href="#do" data-t="nav.do">할 수 있는 일</a>
+      <a href="#install" data-t="nav.install">설치</a>
+      <a href="#faq" data-t="nav.faq">자주 묻는 질문</a>
+      <a href="https://github.com/whrjsgnl03/Aide">GitHub</a>
+      <button class="lang" id="lang" type="button">English</button>
+    </div>
+  </nav>
+
+  <header class="hero">
+    <div>
+      <h1 data-t="hero.title">말하면,<br><span class="shine">맥이 해요.</span></h1>
+      <p class="lede" data-t="hero.lede">⌥ 를 누르고 말하면 Aide가 화면을 보고 답하고, 대신 클릭하고 입력해요. 이미 쓰고 있는 AI 구독으로 돌아가는 맥 음성 비서예요.</p>
+      <div class="cta">
+        <a class="download dl" href="https://github.com/whrjsgnl03/Aide/releases/latest">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 19h16"/></svg>
+          <span><span data-t="dl.label">Mac용 다운로드</span> <span class="meta dlmeta"></span></span>
+        </a>
+        <a class="ghost" href="https://github.com/whrjsgnl03/Aide" data-t="hero.source">소스 코드 보기 →</a>
+      </div>
+      <p class="fine" data-t="hero.fine">무료 · 오픈소스(MIT) · 애플 실리콘 맥 · macOS 13 이상</p>
+    </div>
+    <div class="stage">
+      <canvas id="drop" aria-label="Aide 물방울"></canvas>
+      <div class="caption" id="caption"></div>
+    </div>
+  </header>
+</div>
+
+<section id="call"><div class="wrap">
+  <h2 data-t="call.title">부르는 방법은 세 가지</h2>
+  <p class="sub" data-t="call.sub">어떤 앱을 보고 있든 그 자리에서 바로 불러요. 앱을 열거나 창을 바꿀 필요가 없어요.</p>
+  <div class="ways">
+    <div class="way"><div class="keys"><kbd>⌥</kbd><span data-t="call.hold" style="font-size:15px;color:var(--soft)">길게</span></div>
+      <h3 data-t="call.1t">누르고 말하기</h3><p data-t="call.1p">Option 을 누른 채 말하고 떼면 질문이 가요.</p></div>
+    <div class="way"><div class="keys"><kbd>⌥</kbd><kbd>⌘</kbd></div>
+      <h3 data-t="call.2t">글로 묻기</h3><p data-t="call.2p">대화 창이 열려요. 한 번 더 누르면 닫혀요.</p></div>
+    <div class="way"><div class="keys"><span class="say" data-t="call.wake">“하이 에이드”</span></div>
+      <h3 data-t="call.3t">이름 부르기</h3><p data-t="call.3p">손을 안 대고 불러요. 원할 때만 켜요(기본은 꺼짐).</p></div>
+  </div>
+</div></section>
+
+<section id="do"><div class="wrap">
+  <h2 data-t="do.title">이런 걸 시켜 보세요</h2>
+  <p class="sub" data-t="do.sub">묻기만 하는 게 아니라, 보고 있는 화면에서 직접 해 줘요.</p>
+  <div class="talk">
+    <div class="turn"><div class="you" data-t="do.1q">“지금 보고 있는 이 페이지 세 줄로 요약해 줘.”</div>
+      <div class="aide" data-t="do.1a"><b>Chrome 탭을 바로 읽고</b> 핵심만 소리로 읽어 줘요.<small>Chrome 확장 · 화면 사진 없이 빠르게</small></div></div>
+    <div class="turn"><div class="you" data-t="do.2q">“설정 버튼이 어디 있어?”</div>
+      <div class="aide" data-t="do.2a">그 자리에 <b>빨간 동그라미를 그려서</b> 알려 줘요.<small>화면 위에 직접 그리기</small></div></div>
+    <div class="turn"><div class="you" data-t="do.3q">“다운로드 폴더 사진들 날짜순으로 이름 바꿔 줘.”</div>
+      <div class="aide" data-t="do.3a"><b>파일을 정리하고</b> 한 일을 짧게 말해요.<small>파일·폴더·터미널 작업</small></div></div>
+    <div class="turn"><div class="you" data-t="do.4q">“이 양식 내 정보로 채워 줘.”</div>
+      <div class="aide" data-t="do.4a"><b>뒤에서 대신 입력해요.</b> 제출처럼 되돌릴 수 없는 일은 꼭 먼저 물어봐요.<small>마우스를 뺏지 않는 화면 조작</small></div></div>
+  </div>
+</div></section>
+
+<section id="features"><div class="wrap">
+  <h2 data-t="f.title">작지만 꽤 많이 해요</h2>
+  <p class="sub" data-t="f.sub">메뉴바에 조용히 있다가, 부를 때만 물방울이 떠요.</p>
+  <div class="features">
+    <div class="feat"><h3 data-t="f.1t">쓰던 AI 그대로</h3><p data-t="f.1p">Claude Code, OpenAI Codex, Google Antigravity 중 이미 구독한 걸 써요. API 키도, 추가 요금도 없어요. 메뉴에서 언제든 바꿔요.</p></div>
+    <div class="feat"><h3 data-t="f.2t">화면을 봐요</h3><p data-t="f.2p">질문할 때 보고 있던 창을 같이 보내서 “이거 뭐야?”가 그냥 통해요.</p></div>
+    <div class="feat"><h3 data-t="f.3t">대신 눌러요</h3><p data-t="f.3p">앱을 뒤에서 클릭하고 입력해요. 내 마우스와 키보드는 그대로 쓸 수 있어요.</p></div>
+    <div class="feat"><h3 data-t="f.4t">Chrome은 훨씬 빠르게</h3><p data-t="f.4p">확장을 깔면 웹페이지를 사진 대신 글로 바로 읽고 눌러요. 로그인된 내 Chrome 그대로요.</p></div>
+    <div class="feat"><h3 data-t="f.5t">화면에 그려서 설명해요</h3><p data-t="f.5p">동그라미, 화살표, 번호를 화면 위에 바로 그리거나 그림판에 도식을 그려요.</p></div>
+    <div class="feat"><h3 data-t="f.6t">소리로 읽어 줘요</h3><p data-t="f.6p">앱 안에 들어 있는 오프라인 목소리(Supertonic 3)로 바로 읽어요. 맥 목소리나 Gemini·OpenAI 목소리도 골라요.</p></div>
+    <div class="feat"><h3 data-t="f.7t">한국어 / English</h3><p data-t="f.7p">메뉴, AI의 답, 음성 인식, 목소리까지 한 번에 바뀌어요.</p></div>
+    <div class="feat"><h3 data-t="f.8t">알아서 업데이트</h3><p data-t="f.8p">새 버전이 나오면 쉬고 있을 때 설치해요. 같은 서명이 아니면 설치하지 않아요.</p></div>
+  </div>
+</div></section>
+
+<section id="install"><div class="wrap install">
+  <div>
+    <h2 data-t="i.title">설치는 2분이면 돼요</h2>
+    <p class="sub" data-t="i.sub">처음 켜면 설정 도우미가 하나씩 안내해요. 버튼만 누르면 돼요.</p>
+    <ol class="steps">
+      <li><div><b data-t="i.1t">DMG 받기</b><span data-t="i.1p">위의 다운로드 버튼을 눌러요.</span></div></li>
+      <li><div><b data-t="i.2t">Applications 로 끌어 놓기</b><span data-t="i.2p">DMG를 열고 Aide를 폴더로 끌어다 놓아요.</span></div></li>
+      <li><div><b data-t="i.3t">처음 한 번 “그래도 열기”</b><span data-t="i.3p">아직 Apple 공증 전이라 처음엔 막혀요. 시스템 설정 › 개인정보 보호 및 보안에서 “그래도 열기”를 눌러요.</span></div></li>
+      <li><div><b data-t="i.4t">설정 도우미 따라가기</b><span data-t="i.4p">권한 허락, AI 로그인, 화면 도구 설치까지 차례로. 물방울이 가득 차면 끝이에요.</span></div></li>
+    </ol>
+  </div>
+  <div>
+    <img class="shot" id="shot" src="assets/setup-ko.png" alt="Aide 설정 도우미 화면" loading="lazy">
+    <div class="shotcap" data-t="i.cap">설정 도우미 — 단계를 끝낼수록 물방울이 차올라요</div>
+  </div>
+</div></section>
+
+<section id="need"><div class="wrap twocol">
+  <div>
+    <h2 data-t="n.title">필요한 것</h2>
+    <ul class="plain">
+      <li data-t="n.1"><b>애플 실리콘 맥</b> (M1 이상). 인텔 맥은 아직 안 돼요.</li>
+      <li data-t="n.2"><b>macOS 13 이상</b> — macOS 27에서 만들고 시험했어요.</li>
+      <li data-t="n.3"><b>AI 구독 하나</b> — Claude, ChatGPT(Codex), Google Antigravity 중 하나. 설치와 로그인은 도우미가 도와줘요.</li>
+      <li data-t="n.4"><b>cua-driver</b> — AI가 화면을 다루는 무료 도구. 도우미에서 버튼 한 번으로 설치해요.</li>
+    </ul>
+  </div>
+  <div>
+    <h2 data-t="p.title">내 정보는요</h2>
+    <ul class="plain">
+      <li data-t="p.1"><b>서버가 없어요.</b> 목소리는 맥 안에서 글로 바뀌어요.</li>
+      <li data-t="p.2">질문과 화면 사진은 <b>내가 고른 AI에만</b> 가요.</li>
+      <li data-t="p.3">내장 목소리는 <b>완전히 오프라인</b>이에요.</li>
+      <li data-t="p.4">API 키는 <b>맥 키체인</b>에만 저장돼요.</li>
+      <li data-t="p.5">마이크는 <b>⌥를 누를 때만</b> 들어요(호출어를 켜지 않는 한).</li>
+    </ul>
+  </div>
+</div></section>
+
+<section id="faq"><div class="wrap">
+  <h2 data-t="q.title">자주 묻는 질문</h2>
+  <details><summary data-t="q.1q">정말 무료예요?</summary><p data-t="q.1a">Aide는 무료이고 코드도 공개돼 있어요(MIT). AI는 이미 내고 있는 Claude·ChatGPT·Google 구독을 그대로 써요. Gemini·OpenAI 목소리를 고르면 그 API 요금만 따로 들어요.</p></details>
+  <details><summary data-t="q.2q">왜 처음에 “그래도 열기”를 눌러야 해요?</summary><p data-t="q.2a">개인이 만든 앱이라 아직 Apple 공증을 받지 않았어요. 앱 서명은 되어 있고, 코드는 GitHub에서 누구나 볼 수 있어요.</p></details>
+  <details><summary data-t="q.3q">Siri나 ChatGPT 앱이랑 뭐가 달라요?</summary><p data-t="q.3a">어떤 앱에서든 키 하나로 바로 부르고, 화면 조작·내 Chrome·파일 작업을 한 비서가 다 해요. 또 한 AI에 묶이지 않고 쓰던 구독을 골라 써요. 대신 실시간 음성 모델만큼 대화가 매끄럽진 않아요.</p></details>
+  <details><summary data-t="q.4q">인텔 맥에서도 돼요?</summary><p data-t="q.4a">아직은 애플 실리콘(M1 이상)에서만 돼요.</p></details>
+  <details><summary data-t="q.5q">업데이트는 어떻게 해요?</summary><p data-t="q.5a">알아서 돼요. 새 버전이 나오면 알려 주고, Aide를 안 쓰고 있을 때 설치하고 다시 켜져요. 메뉴에서 끌 수도 있어요.</p></details>
+</div></section>
+
+<div class="final wrap">
+  <h2 data-t="end.title">한번 불러 보세요.</h2>
+  <p class="sub" style="margin:0 auto 28px" data-t="end.sub">⌥ 하나면 돼요.</p>
+  <div class="cta">
+    <a class="download dl" href="https://github.com/whrjsgnl03/Aide/releases/latest">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 19h16"/></svg>
+      <span><span data-t="dl.label">Mac용 다운로드</span> <span class="meta dlmeta"></span></span>
+    </a>
+  </div>
+</div>
+
+<footer><div class="wrap">
+  <span data-t="foot.left">Aide · MIT 라이선스 · 목소리: Supertonic 3 (Open RAIL-M)</span>
+  <span><a href="https://github.com/whrjsgnl03/Aide">GitHub</a> · <a href="https://github.com/whrjsgnl03/Aide/releases" data-t="foot.rel">모든 버전</a></span>
+</div></footer>
+
+<script>
+/* ───────── 글자 (한국어 / English) ───────── */
+const EN = {
+  "nav.do": "What it does", "nav.install": "Install", "nav.faq": "FAQ",
+  "hero.title": "Talk.<br><span class=\"shine\">Your Mac does it.</span>",
+  "hero.lede": "Hold ⌥ and talk. Aide sees your screen, answers, and clicks and types for you — a voice assistant for Mac that runs on the AI subscription you already have.",
+  "dl.label": "Download for Mac", "hero.source": "View the source →",
+  "hero.fine": "Free · Open source (MIT) · Apple Silicon Mac · macOS 13+",
+  "call.title": "Three ways to call it", "call.sub": "Call it right where you are, in any app. No switching windows.",
+  "call.hold": "hold", "call.1t": "Hold and talk", "call.1p": "Hold Option, speak, let go — your question is sent.",
+  "call.2t": "Type instead", "call.2p": "Opens the chat window. Press again to close.",
+  "call.wake": "“Hey Aide”", "call.3t": "Say its name", "call.3p": "Hands-free. Turn it on only if you want (off by default).",
+  "do.title": "Things to ask", "do.sub": "It doesn't just answer — it acts on the screen you're looking at.",
+  "do.1q": "“Summarize this page in three lines.”", "do.1a": "<b>Reads the Chrome tab directly</b> and reads the gist aloud.<small>Chrome extension · fast, no screenshots</small>",
+  "do.2q": "“Where's the settings button?”", "do.2a": "<b>Draws a red circle</b> right on it.<small>Draws on your screen</small>",
+  "do.3q": "“Rename the photos in Downloads by date.”", "do.3a": "<b>Sorts the files</b> and briefly says what it did.<small>Files, folders, terminal</small>",
+  "do.4q": "“Fill in this form with my details.”", "do.4a": "<b>Types it in for you, in the background.</b> Anything you can't undo, like submitting, it asks first.<small>Screen control that leaves your mouse alone</small>",
+  "f.title": "Small, but does a lot", "f.sub": "It sits quietly in the menu bar. The water drop appears only when you call.",
+  "f.1t": "Your AI, as is", "f.1p": "Use the Claude Code, OpenAI Codex or Google Antigravity subscription you already have. No API keys, no extra cost. Switch any time.",
+  "f.2t": "Sees your screen", "f.2p": "It sends the window you're looking at, so “what is this?” just works.",
+  "f.3t": "Clicks for you", "f.3p": "Clicks and types in apps in the background. Your mouse and keyboard stay yours.",
+  "f.4t": "Much faster in Chrome", "f.4p": "With the extension it reads and clicks web pages as text — in your own logged-in Chrome.",
+  "f.5t": "Draws to explain", "f.5p": "Circles, arrows and numbers right on your screen, or diagrams on a board.",
+  "f.6t": "Reads answers aloud", "f.6p": "A built-in offline voice (Supertonic 3) speaks instantly. Or pick Mac, Gemini or OpenAI voices.",
+  "f.7t": "Korean / English", "f.7p": "Menus, answers, speech recognition and voices all switch together.",
+  "f.8t": "Updates itself", "f.8p": "New versions install while you're not using it — only if signed with the same certificate.",
+  "i.title": "Set up in two minutes", "i.sub": "A setup guide walks you through everything the first time. Just press the buttons.",
+  "i.1t": "Get the DMG", "i.1p": "Click the download button above.",
+  "i.2t": "Drag to Applications", "i.2p": "Open the DMG and drag Aide into the folder.",
+  "i.3t": "“Open Anyway”, once", "i.3p": "It isn't notarized by Apple yet, so macOS blocks it the first time. In System Settings › Privacy & Security, click “Open Anyway”.",
+  "i.4t": "Follow the setup guide", "i.4p": "Permissions, AI login, the screen tool — one by one. When the drop is full, you're done.",
+  "i.cap": "The setup guide — the drop fills up as you finish each step",
+  "n.title": "What you need",
+  "n.1": "<b>An Apple Silicon Mac</b> (M1 or later). Intel Macs aren't supported yet.",
+  "n.2": "<b>macOS 13 or later</b> — built and tested on macOS 27.",
+  "n.3": "<b>One AI subscription</b> — Claude, ChatGPT (Codex) or Google Antigravity. The guide helps you install and log in.",
+  "n.4": "<b>cua-driver</b> — a free tool that lets the AI use the screen. One button in the guide.",
+  "p.title": "Your privacy",
+  "p.1": "<b>No server.</b> Your voice becomes text on your Mac.", "p.2": "Questions and screenshots go <b>only to the AI you chose</b>.",
+  "p.3": "The built-in voice is <b>fully offline</b>.", "p.4": "API keys live only in the <b>macOS Keychain</b>.",
+  "p.5": "The mic listens <b>only while you hold ⌥</b> (unless you turn on the wake word).",
+  "q.title": "Questions",
+  "q.1q": "Is it really free?", "q.1a": "Aide is free and open source (MIT). It uses the Claude, ChatGPT or Google subscription you already pay for. Gemini or OpenAI voices cost only their API fees.",
+  "q.2q": "Why do I have to click “Open Anyway”?", "q.2a": "It's made by one person and isn't notarized by Apple yet. The app is signed, and anyone can read the code on GitHub.",
+  "q.3q": "How is it different from Siri or the ChatGPT app?", "q.3a": "One key calls it from any app, and one assistant handles screen control, your Chrome and files. You're not locked to one AI. On the other hand, it isn't as smooth as a real-time voice model.",
+  "q.4q": "Does it work on Intel Macs?", "q.4a": "Not yet — Apple Silicon (M1 or later) only.",
+  "q.5q": "How do updates work?", "q.5a": "Automatically. It tells you about a new version and installs it while you're not using Aide, then restarts. You can turn this off in the menu.",
+  "end.title": "Give it a call.", "end.sub": "All it takes is ⌥.",
+  "foot.left": "Aide · MIT License · Voice: Supertonic 3 (Open RAIL-M)", "foot.rel": "All versions",
+};
+const KO = {};
+document.querySelectorAll("[data-t]").forEach(el => KO[el.dataset.t] = el.innerHTML);
+let lang = (localStorage.getItem("aide.lang") || (navigator.language || "ko").slice(0, 2)) === "ko" ? "ko" : "en";
+
+function applyLang() {
+  const t = lang === "ko" ? KO : EN;
+  document.querySelectorAll("[data-t]").forEach(el => { if (t[el.dataset.t] != null) el.innerHTML = t[el.dataset.t]; });
+  document.documentElement.lang = lang;
+  document.getElementById("lang").textContent = lang === "ko" ? "English" : "한국어";
+  document.getElementById("shot").src = `assets/setup-${lang}.png`;
+  document.title = lang === "ko" ? "Aide — 말하면, 맥이 해요" : "Aide — Talk. Your Mac does it.";
+  showRelease();
+  demo.reset();
+}
+document.getElementById("lang").onclick = () => { lang = lang === "ko" ? "en" : "ko"; localStorage.setItem("aide.lang", lang); applyLang(); };
+
+/* ───────── 최신 버전 (GitHub Release) ───────── */
+let release = undefined;   // undefined = 확인 중, null = 아직 없음
+function showRelease() {
+  document.querySelectorAll(".dl").forEach(a => {
+    const meta = a.querySelector(".dlmeta");
+    if (release) {
+      a.href = release.url; a.classList.remove("soon");
+      meta.textContent = `· v${release.version} · ${release.size}`;
+    } else if (release === null) {
+      a.href = "https://github.com/whrjsgnl03/Aide"; a.classList.add("soon");
+      meta.textContent = lang === "ko" ? "· 곧 공개" : "· coming soon";
+    } else { meta.textContent = ""; }
+  });
+}
+fetch("https://api.github.com/repos/whrjsgnl03/Aide/releases/latest", { headers: { Accept: "application/vnd.github+json" } })
+  .then(r => r.ok ? r.json() : null)
+  .then(j => {
+    const asset = j && (j.assets || []).find(a => a.name === "Aide.dmg");
+    release = asset ? { url: asset.browser_download_url, version: j.tag_name.replace(/^v/, ""),
+                        size: Math.round(asset.size / 1e6) + " MB" } : null;
+    showRelease();
+  })
+  .catch(() => { release = undefined; showRelease(); });   // 확인 실패 → 기본 링크(Releases 페이지) 그대로
+
+/* ───────── 물방울 (앱과 같은 물리: 경계 모드 n=2…8, Rayleigh 진동수 · Lamb 감쇠) ───────── */
+const canvas = document.getElementById("drop"), ctx = canvas.getContext("2d");
+const icon = new Image(); icon.src = "assets/icon-512.png";
+const N = [2, 3, 4, 5, 6, 7, 8];
+const omega = n => 2 * Math.PI * 1.1 * Math.sqrt(n * (n - 1) * (n + 2) / 8);
+const beta = n => 0.45 * (n - 1) * (2 * n + 1) / 5;
+const modes = N.map(n => ({ n, w: omega(n), b: beta(n), a: 0, va: 0, c: 0, vc: 0 }));
+let drive = 6, level = 0, pull = { ang: 0, k: 0 }, ring = -1;
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+function gauss() { let u = 0, v = 0; while (!u) u = Math.random(); while (!v) v = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+function tap(angle, strength) {
+  for (const m of modes) { const k = strength / m.n; m.va += k * Math.cos(m.n * angle); m.vc += k * Math.sin(m.n * angle); }
+}
+function step(dt) {
+  const sub = 4, h = dt / sub;
+  for (let s = 0; s < sub; s++) for (const m of modes) {
+    const f = drive / (m.n * m.n) * 6 * 0.012;
+    m.va += (-m.w * m.w * m.a - 2 * m.b * m.va) * h + gauss() * f * Math.sqrt(h) * 6;
+    m.vc += (-m.w * m.w * m.c - 2 * m.b * m.vc) * h + gauss() * f * Math.sqrt(h) * 6;
+    m.a += m.va * h; m.c += m.vc * h;
+  }
+}
+function radius(th) {
+  let w = 0; for (const m of modes) w += m.a * Math.cos(m.n * th) + m.c * Math.sin(m.n * th);
+  w += pull.k * Math.max(0, Math.cos(th - pull.ang)) ** 6 * 0.08;
+  return 1 + 0.32 * Math.tanh(w / 0.32);
+}
+function resize() {
+  const d = Math.min(devicePixelRatio || 1, 2), r = canvas.getBoundingClientRect();
+  canvas.width = Math.round(r.width * d); canvas.height = Math.round(r.height * d); ctx.setTransform(d, 0, 0, d, 0, 0);
+}
+addEventListener("resize", resize); resize();
+
+let last = performance.now(), looping = false;
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (!reduce) step(dt);
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  if (canvas.width !== Math.round(canvas.clientWidth * dpr)) resize();   // 크기가 늦게 정해져도 따라감
+  const W = canvas.clientWidth, H = canvas.clientHeight, cx = W / 2, cy = H / 2, R = W * 0.3 * (1 + level * 0.05);
+  ctx.clearRect(0, 0, W, H);
+  const pts = [];
+  for (let i = 0; i < 96; i++) { const th = i / 96 * Math.PI * 2, r = R * radius(th); pts.push([cx + r * Math.cos(th), cy + r * Math.sin(th)]); }
+  const path = new Path2D();
+  for (let i = 0; i < pts.length; i++) {
+    const p = pts[i], q = pts[(i + 1) % pts.length], mx = (p[0] + q[0]) / 2, my = (p[1] + q[1]) / 2;
+    if (i === 0) path.moveTo(mx, my); else path.quadraticCurveTo(p[0], p[1], mx, my);
+  }
+  path.quadraticCurveTo(pts[0][0], pts[0][1], (pts[0][0] + pts[1][0]) / 2, (pts[0][1] + pts[1][1]) / 2);
+  path.closePath();
+  // 그림자
+  ctx.save(); ctx.filter = "blur(18px)"; ctx.globalAlpha = .22; ctx.translate(0, R * .18); ctx.fillStyle = "#3b3f6b"; ctx.fill(path); ctx.restore();
+  // 유리 몸통
+  const g = ctx.createLinearGradient(cx - R, cy - R, cx + R, cy + R);
+  g.addColorStop(0, "rgba(84,204,219,.55)"); g.addColorStop(.55, "rgba(143,120,245,.5)"); g.addColorStop(1, "rgba(245,133,194,.5)");
+  ctx.fillStyle = g; ctx.fill(path);
+  // 안쪽 빛
+  ctx.save(); ctx.clip(path);
+  const t = now / 1000;
+  for (let k = 0; k < 3; k++) {
+    const ax = cx + Math.cos(t * (.5 + k * .17) + k * 2) * R * .45, ay = cy + Math.sin(t * (.4 + k * .13) + k) * R * .4;
+    const rg = ctx.createRadialGradient(ax, ay, 0, ax, ay, R * .8);
+    rg.addColorStop(0, "rgba(255,255,255,.22)"); rg.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = rg; ctx.fillRect(0, 0, W, H);
+  }
+  // 떠 있는 로고
+  if (icon.complete) {
+    const s = R * 1.02, bob = Math.sin(t * 1.3) * R * .03;
+    ctx.globalAlpha = .96; ctx.drawImage(icon, cx - s / 2, cy - s / 2 + bob, s, s); ctx.globalAlpha = 1;
+  }
+  // 하이라이트
+  ctx.beginPath(); ctx.ellipse(cx - R * .38, cy - R * .42, R * .2, R * .11, -.7, 0, Math.PI * 2);
+  ctx.fillStyle = "rgba(255,255,255,.55)"; ctx.fill();
+  ctx.restore();
+  // 테두리
+  const rim = ctx.createLinearGradient(cx - R, cy, cx + R, cy);
+  rim.addColorStop(0, "rgba(255,255,255,.85)"); rim.addColorStop(.5, "rgba(255,255,255,.25)"); rim.addColorStop(1, "rgba(255,255,255,.7)");
+  ctx.lineWidth = 1.6; ctx.strokeStyle = rim; ctx.stroke(path);
+  // 누르면 물결 고리
+  if (ring >= 0) {
+    const k = (now - ring) / 700;
+    if (k < 1) { ctx.beginPath(); ctx.arc(cx, cy, R * (1.05 + k * .6), 0, Math.PI * 2); ctx.strokeStyle = `rgba(143,120,245,${(1 - k) * .5})`; ctx.lineWidth = 2 * (1 - k) + .5; ctx.stroke(); }
+    else ring = -1;
+  }
+  pull.k *= 0.9;
+  if (!looping) { looping = true; requestAnimationFrame(loop); }
+}
+function loop(now) { looping = false; frame(now); }
+frame(performance.now());                 // 첫 장면은 바로 그림 (애니메이션이 늦게 시작돼도 빈칸이 안 되게)
+icon.onload = () => frame(performance.now());
+addEventListener("load", () => frame(performance.now()));
+
+canvas.addEventListener("pointermove", e => {
+  const r = canvas.getBoundingClientRect(); pull = { ang: Math.atan2(e.clientY - r.top - r.height / 2, e.clientX - r.left - r.width / 2), k: 1 };
+});
+canvas.addEventListener("pointerdown", e => {
+  const r = canvas.getBoundingClientRect();
+  tap(Math.atan2(e.clientY - r.top - r.height / 2, e.clientX - r.left - r.width / 2), 1.8); ring = performance.now();
+  demo.start();   // 휴대폰에선 길게 누르기 = ⌥
+});
+addEventListener("pointerup", () => demo.stop());
+
+/* ───────── ⌥ 를 눌러 보는 체험 ───────── */
+const caption = document.getElementById("caption");
+const SAMPLES = {
+  ko: [["지금 보고 있는 페이지 요약해 줘", "세 가지예요. 첫째, 새 기능이 다음 주에 나와요…"],
+       ["설정 버튼 어디 있어?", "오른쪽 위 톱니바퀴예요. 동그라미 쳐 둘게요."],
+       ["내일 오후 일정 알려 줘", "오후 3시 팀 회의 하나 있어요."]],
+  en: [["Summarize the page I'm on", "Three things. First, the new feature ships next week…"],
+       ["Where's the settings button?", "Top right, the gear. I've circled it."],
+       ["What's on tomorrow afternoon?", "One thing: a team meeting at 3 PM."]],
+};
+const demo = {
+  holding: false, i: 0, timer: null, typed: 0,
+  idle() {
+    caption.classList.remove("live");
+    caption.innerHTML = lang === "ko" ? "<kbd id='k'>⌥</kbd> 를 눌러 보세요 — 물방울이 들어요" : "Press and hold <kbd id='k'>⌥</kbd> — the drop listens";
+  },
+  reset() { if (!this.holding) this.idle(); },
+  start() {
+    if (this.holding) return;
+    this.holding = true; clearInterval(this.timer);
+    const [q] = SAMPLES[lang][this.i % 3]; this.typed = 0;
+    caption.classList.add("live"); drive = 22;
+    document.getElementById("k")?.classList.add("down");
+    this.timer = setInterval(() => {
+      this.typed = Math.min(q.length, this.typed + 1);
+      caption.textContent = "🎙 " + q.slice(0, this.typed) + (this.typed < q.length ? "…" : "");
+      level = .4 + Math.random() * .6;
+      if (Math.random() < .35) tap(Math.random() * Math.PI * 2, .9 + level);
+    }, 70);
+  },
+  stop() {
+    if (!this.holding) return;
+    this.holding = false; clearInterval(this.timer); level = 0; drive = 9;
+    const [, a] = SAMPLES[lang][this.i % 3]; this.i++;
+    caption.textContent = lang === "ko" ? "생각하는 중…" : "Thinking…";
+    this.timer = setTimeout(() => {
+      drive = 10; caption.textContent = a;
+      this.timer = setTimeout(() => { drive = 6; this.idle(); }, 4200);
+    }, 900);
+  },
+};
+addEventListener("keydown", e => { if (e.key === "Alt" && !e.repeat) { e.preventDefault(); demo.start(); } });
+addEventListener("keyup", e => { if (e.key === "Alt") demo.stop(); });
+addEventListener("blur", () => demo.stop());
+
+applyLang();
+</script>
+</body>
+</html>

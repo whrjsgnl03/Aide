@@ -2,7 +2,7 @@
 
 **맥 음성 비서. ⌥ 누르고 말하면 화면을 보고 대신 해 줘요.**
 
-[English README → README.md](README.md)
+**웹사이트·다운로드: https://whrjsgnl03.github.io/Aide/** · [English README → README.md](README.md)
 
 Aide는 메뉴바에 사는 비서예요. 말로 물어보면 AI가 답하고, 답을 소리로 읽어 줘요.
 "마지막 메일 열어 줘", "이 양식 채워 줘", "이 페이지에서 제일 싼 거 찾아 줘"처럼 **일을 시키면**
@@ -48,7 +48,7 @@ API 키나 사용량 요금이 따로 들지 않아요.
 
 ## 설치
 
-1. [Releases](https://github.com/whrjsgnl03/Aide/releases)에서 **`Aide.dmg`**를 받아서 열어요.
+1. [웹사이트](https://whrjsgnl03.github.io/Aide/)나 [Releases](https://github.com/whrjsgnl03/Aide/releases)에서 **`Aide.dmg`**를 받아서 열어요.
 2. **Aide**를 **Applications** 폴더로 끌어다 놓아요.
 3. Aide를 열어요. 아직 Apple 공증을 받지 않아서 처음엔 macOS가 막아요.
    **시스템 설정 › 개인정보 보호 및 보안**을 열고 아래로 내려서 **그래도 열기**를 눌러요.
@@ -168,6 +168,7 @@ DMG를 만들어 GitHub Release(`vX.Y.Z`)로 올리고, 설치된 Aide들은 여
 Sources/AideCore/     화면 없는 로직 — AI 연결, 지시문, 호출어, 목소리 고르기, 글 다듬기 (테스트 있음)
 Sources/Aide/         앱 — 메뉴바, 창, 물방울, 오디오, 음성 인식, Chrome 연결, 내장 음성 엔진
 Sources/COnnxRuntime/ ONNX Runtime C 헤더 (라이브러리는 실행 중에 앱 안에서 불러와요)
+site/                 웹사이트 (GitHub Pages, 푸시하면 자동으로 올라감)
 Resources/            앱 아이콘, 메뉴 아이콘, Chrome 확장
 scripts/              빌드, DMG, 다운로드 스크립트
 Tests/AideCoreTests/  테스트
