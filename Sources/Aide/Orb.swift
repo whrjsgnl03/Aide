@@ -20,7 +20,7 @@ struct OrbView: View {
     let provider: Provider
     let state: OrbState
     @ObservedObject var model: OrbModel
-    var size: CGFloat = 76
+    var size: CGFloat = 96
 
     @State private var hover = false
     @State private var tilt: CGSize = .zero
@@ -31,6 +31,24 @@ struct OrbView: View {
     private var small: Bool { size < 40 }
 
     var body: some View {
+        if #available(macOS 26.0, *), !small, LogoGlyph.image(for: provider) != nil {
+            LiquidOrb(provider: provider, state: effectiveState, model: model, size: size, pokedAt: pokedAt)
+                .scaleEffect(bounce)
+                .onContinuousHover { phase in
+                    if case .active = phase, !hover { pokedAt = Date.timeIntervalSinceReferenceDate; hover = true }
+                    if case .ended = phase { hover = false }
+                }
+                .simultaneousGesture(TapGesture().onEnded {
+                    bounce = 0.88
+                    pokedAt = Date.timeIntervalSinceReferenceDate
+                    withAnimation(.spring(response: 0.3, dampingFraction: 0.4)) { bounce = 1 }
+                })
+        } else {
+            legacyBody
+        }
+    }
+
+    private var legacyBody: some View {
         TimelineView(.animation) { tl in
             let t = tl.date.timeIntervalSinceReferenceDate
             let st = effectiveState
