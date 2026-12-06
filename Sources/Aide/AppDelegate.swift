@@ -78,8 +78,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         bubble.beginTyping()
     }
 
+    /// 처음 설정 도우미 (처음 켤 때, 또는 메뉴 › 설정 도우미)
+    func showSetupGuide() {
+        Onboarding.show(connections: connections,
+                        onUseProvider: { [weak self] p in self?.switchProvider(p) },
+                        onFinish: { [weak self] in
+            guard let self else { return }
+            // 도우미에서 마이크·음성 인식을 허락했으면 호출어 듣기를 바로 켠다
+            if AideSettings.wakeWordEnabled, !self.wake.isRunning, Permissions.microphone, Permissions.speech { self.wake.start() }
+            self.menu?.refresh()
+        })
+    }
+
     /// 창에 안내 한 줄 (답 읽기 중이 아닐 때만)
     private func notify(_ text: String) {
+        guard !Onboarding.isShowing else { return }   // 설정 도우미가 이미 보여 주고 있다
         guard !session.isBusy, !session.textMode, session.phase != .listening else { return }
         session.showMessage(text)
         bubble.show()
@@ -127,7 +140,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ note: Notification) {
         AideLog.write("app: 시작")
         handleSigterm()
-        Permissions.requestAll()
+        let env0 = ProcessInfo.processInfo.environment
+        let automated0 = env0["AIDE_ASK"] != nil || env0["AIDE_TEXTVIEW"] != nil || env0["AIDE_TYPE"] != nil
+            || env0["AIDE_NOWAKE"] != nil || env0["AIDE_WAKE_AUDIO"] != nil
+        // 처음이면 설정 도우미가 권한을 하나씩 안내한다 (시스템 창을 한꺼번에 띄우지 않는다)
+        let onboarding = !automated0 && Onboarding.shouldShowAtLaunch()
+        if !onboarding { Permissions.requestAll() }
         // Chrome 확장 통로: 열고, 이미 깐 확장은 새 파일로 갱신 (확장이 버전을 보고 스스로 다시 불러온다)
         ChromeHub.shared.start()
         ChromeHub.shared.onChange = { [weak self] in self?.menu?.refresh() }
@@ -215,6 +233,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu = MenuBarController(session: session, connections: connections, notify: { [weak self] in self?.notify($0) })
         menu.notifyVoiceChanged = { [weak self] in self?.speaker.warmUpIfLocal(); self?.speaker.warmAcks() }
         menu.onProviderPicked = { [weak self] p in self?.switchProvider(p) }
+        menu.onSetupGuide = { [weak self] in self?.showSetupGuide() }
         menu.onWakeWordToggled = { [weak self] on in
             if on { self?.wake.start() } else { self?.wake.stop() }
         }
@@ -269,8 +288,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         session.warmUp()
         speaker.warmUpIfLocal()
         speaker.warmAcks()
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in self?.firstRunChecks() }
-        if Permissions.missingNotice != nil {
+        if onboarding {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in self?.showSetupGuide() }
+        } else {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in self?.firstRunChecks() }
+        }
+        if !onboarding, Permissions.missingNotice != nil {
             // 권한 요청 창에 답할 시간을 준 뒤에도 빠져 있으면 알린다
             DispatchQueue.main.asyncAfter(deadline: .now() + 8) { [weak self] in
                 guard let self, let n = Permissions.missingNotice else { return }

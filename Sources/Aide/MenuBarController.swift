@@ -195,6 +195,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         cua.toolTip = "cua-driver permissions grant"
 
         menu.addItem(.separator())
+        add(menu, L("설정 도우미…", "Setup Guide…"), #selector(setupGuide))
         add(menu, L("Aide 종료", "Quit Aide"), #selector(quit))
     }
 
@@ -359,6 +360,8 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         p.arguments = ["permissions", "grant"]
         try? p.run()
     }
+    var onSetupGuide: (() -> Void)?
+    @objc private func setupGuide() { onSetupGuide?() }
     @objc private func quit() { NSApp.terminate(nil) }
 
     // MARK: helpers

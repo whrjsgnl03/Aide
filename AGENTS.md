@@ -320,6 +320,15 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
 - 언어를 바꾸면: AI 연결을 새로 띄움(대화는 이어짐), 짧은 대답 소리 다시 만듦, 음성 인식은 다음 듣기부터.
 - 주의: 기존 테스트 중 한국어 문구를 확인하는 것은 맥 언어가 한국어라는 전제다(영어 맥에서 `swift test` 하면 일부 실패할 수 있음).
 
+### 8.9 처음 설정 도우미 (Onboarding)
+- `Sources/Aide/Onboarding.swift`. 처음 켤 때(`onboardingDone` 없음) 자동으로, 또는 메뉴 › `설정 도우미…`.
+- 단계: ① 마이크·음성 인식 ② 손쉬운 사용 ③ AI 하나 연결(설치 → 로그인 → 연결 확인, 셋 중 하나면 됨) ④ cua-driver 설치 + 그 권한 2개 ⑤ Chrome 확장(선택). 1초마다 상태를 다시 읽어 ✓가 바로 뜬다. cua 권한은 `cua-driver permissions status --json`(읽기 전용)을 3초마다.
+- 설치 명령(공식, 2026-12 확인): Claude `curl -fsSL https://claude.ai/install.sh | bash`, Codex `brew install --cask codex`(brew 없으면 GitHub 안내 페이지), AGY `brew install --cask antigravity-cli`(없으면 공식 문서). 로그인: `claude` / `codex login` / `agy`. 모두 터미널 창(`.command`, 로그인 셸)에서 실행해 사용자가 진행을 본다.
+- 연결 확인에 성공한 AI는 `aiVerified.<provider>`로 기억. 예전 버전 사용자는 `connectionTested`가 있으면 지금 AI를 확인된 것으로 치고, 필수 4단계가 다 돼 있으면 도우미를 띄우지 않고 `onboardingDone=true`.
+- 도우미가 뜨는 첫 실행에서는 `Permissions.requestAll()`(시스템 권한 창 한꺼번에)과 첫 실행 알림을 건너뛴다. 도우미가 떠 있는 동안 `notify()`는 말풍선을 띄우지 않는다.
+- 디자인: 왼쪽에 진행만큼 차오르는 물방울(청록→보라→분홍, DMG 배경과 같은 색) + 언어 전환, 오른쪽은 번호 단계 목록(아이콘 카드 금지 — 사용자 취향).
+- 모양 확인: `.build/debug/Aide --render-setup out.png [ko|en]` → 화면 밖 창을 `screencapture -l`로 찍는다(사용자 화면에 안 뜸). `cacheDisplay`는 버튼·반투명을 잘못 그려서 쓰지 않는다. 끝나면 `defaults delete Aide appLanguage`.
+
 ## 9. 보안·비밀 정보
 
 - **키체인 접근은 `/usr/bin/security` CLI로만**. Security 프레임워크를 직접 쓰면 accessory 앱에서 비밀번호 창이 반복해서 뜬다.
@@ -370,6 +379,7 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
 4. effort 자동 선택, 실시간 음성 모델 — 제안만 했음.
 5. 내장 음성 빌드를 설치된 Aide에 반영 (§12-1과 같이). 예전 파이썬 음성 파일 정리는 사용자에게 물어볼 것(§10).
 6. 영어 모드 실사용 확인: 영어 호출어 인식률, 영어 답 읽기(맥/내장 목소리) 귀로 확인.
+7. 설정 도우미 실사용: 새 맥(또는 새 사용자 계정)에서 처음부터 따라가 보기. Codex·AGY brew 설치, Claude 설치 스크립트, 로그인 터미널 흐름은 실제로 돌려 보지 않았다.
 
 ---
 
@@ -435,3 +445,7 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
 9. **DMG 다시 만듦** (`dist/Aide.dmg`, 370MB): 내장 음성 + 언어 선택 + 물방울 클릭 수정까지 포함. 마운트해 확인: 새 영어 문구가 실행 파일에 있음, 그 안의 앱으로 영어 `--tts-test` 성공, 서명 통과.
 10. **GitHub에 올림** (`https://github.com/whrjsgnl03/Aide`, 공개 저장소): `README.md`(영어)·`README.ko.md`(한국어) 새로 작성 — 기능, 필요한 것, 설치·처음 설정, 쓰는 법, 메뉴, 개인정보, 직접 빌드, 라이선스. 원격에 있던 README 한 줄 커밋은 합치고(unrelated histories) 새 README로 대체. 푸시 전 전체 기록에서 API 키·토큰·이메일 검사 → 없음. README를 고치면 두 언어 다 고칠 것.
 11. **설치된 Aide 업데이트**: 사용자가 "눌러도 대화창 안 나온다"고 함 → 실행 중인 앱이 19:24 빌드(수정 전)였다. `scripts/build-app.sh`로 설치, 본체 PID만 종료 후 `open -g`로 재시작(새 PID 46879). 새 실행 파일에 수정 문구 포함 확인. 내장 음성·언어 선택·마이크 출렁임도 이제 설치본에 들어감. 클릭 동작은 사용자 확인 대기.
+12. **처음 설정 도우미** (요청: "친절한 안내창을 하나 만들자" — 설치를 쉽게)
+   - 추가: `Sources/Aide/Onboarding.swift`(상태·창·화면·`--render-setup`). 수정: `AppDelegate`(처음이면 도우미, 권한 일괄 요청·첫 알림 건너뜀, `showSetupGuide`, 끝나면 호출어 듣기 켜기), `MenuBarController`(`설정 도우미…`), `main.swift`(플래그).
+   - 검증: 빌드·테스트 252개 통과. `--render-setup`으로 한국어·영어 화면 확인(실제 창 렌더). 설치 후 재시작 → 이 맥은 필수 단계가 다 돼 있어 자동으로 건너뜀(`onboardingDone=1`, `aiVerified.agy=1`).
+   - 미확인: 아무것도 없는 새 맥에서 처음부터 따라가기, 설치·로그인 터미널 명령 실제 실행(Codex·AGY brew, Claude 설치 스크립트), 버튼 눌러 권한 창이 뜨는 흐름.
