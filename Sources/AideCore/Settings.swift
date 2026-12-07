@@ -78,6 +78,12 @@ public enum AideSettings {
     }
     /// "하이 에이드" 호출어로 자동 깨우기 (기본 켜짐)
     /// 기본은 꺼짐 — 켜 두면 마이크가 계속 듣고 있어서, 새 사용자는 설정 도우미에서 직접 고른다
+    /// 블루투스 이어폰이 연결돼 있고 다른 앱이 소리를 안 낼 때 이어폰 마이크로 "하이 에이드"를 듣는다(멀리서도 부르기).
+    /// 소리가 나면 바로 내장 마이크로 바꿔 음질을 지킨다. 끄면 항상 내장 마이크.
+    public static var earbudsWake: Bool {
+        get { d.object(forKey: "earbudsWake") as? Bool ?? true }
+        set { d.set(newValue, forKey: "earbudsWake") }
+    }
     public static var wakeWordEnabled: Bool {
         get { d.object(forKey: "wakeWordEnabled") as? Bool ?? false }
         set { d.set(newValue, forKey: "wakeWordEnabled") }

@@ -64,7 +64,7 @@ final class WakeWordListener {
     private var lastRMS: Float = 0
 
     var isCapturing: Bool { stateMachine.isCapturing }
-    var isRunning: Bool { engine != nil }
+    var isRunning: Bool { engine != nil || capture != nil }
     /// 테스트/디버그용: 인식기 원문 로그 출력 여부
     var logTranscripts = false
 
@@ -79,6 +79,7 @@ final class WakeWordListener {
         suspended = false
         cancelCapture()
         teardownEngine()
+        stopPlaybackMonitor()
         removeSystemObservers()
         AideLog.write("wake: 중지")
     }
@@ -121,10 +122,10 @@ final class WakeWordListener {
     /// 호출어 기능이 꺼져 있어도 이때만 마이크를 잠깐 켠다.
     func listenForReply() -> Bool {
         guard !suspended, !stateMachine.isCapturing else { return false }
-        if engine == nil {
+        if !isRunning {
             replyOnly = true
             startEngineIfPermitted()
-            guard engine != nil else { replyOnly = false; return false }
+            guard isRunning else { replyOnly = false; return false }
         }
         effectiveMuted = false; unmuteAt = 0
         stateMachine.beginCapture(at: now())
@@ -137,13 +138,13 @@ final class WakeWordListener {
     private func endReplyOnly() {
         guard replyOnly else { return }
         replyOnly = false
-        if !enabled { teardownEngine(); removeSystemObservers() }
+        if !enabled { teardownEngine(); stopPlaybackMonitor(); removeSystemObservers() }
     }
 
     // MARK: - 오디오 엔진 관리
 
     private func startEngineIfPermitted() {
-        guard engine == nil else { return }
+        guard !isRunning else { return }
         guard Permissions.microphone, Permissions.speech else {
             AideLog.write("wake: 권한 대기 (마이크 \(Permissions.microphone), 음성 인식 \(Permissions.speech))")
             return
@@ -154,25 +155,59 @@ final class WakeWordListener {
         }
 
         installSystemObservers()
+        startPlaybackMonitor()
 
-        let eng = AVAudioEngine()
-        // 기본 마이크가 블루투스(AirPods 등)면 내장 마이크로 묶어 음질 저하(HFP)를 막는다
-        var chosenLabel = AudioDevicePicker.defaultInputName()
-        var overrode = false
-        if !skipBluetoothOverride, let builtIn = AudioDevicePicker.builtInFallbackIfBluetooth(),
-           let unit = eng.inputNode.audioUnit {
-            var devID = builtIn.id
-            let status = AudioUnitSetProperty(unit, kAudioOutputUnitProperty_CurrentDevice,
-                                              kAudioUnitScope_Global, 0, &devID,
-                                              UInt32(MemoryLayout<AudioDeviceID>.size))
-            if status == noErr {
-                overrode = true
-                chosenLabel = L("\(builtIn.name) (블루투스 음질 보호)", "\(builtIn.name) (protects Bluetooth audio quality)")
-            } else {
-                AideLog.write("wake: 내장 마이크 지정 실패 (\(status)), 기본 입력 사용")
-            }
+        // 기본 마이크가 블루투스(이어폰)일 때:
+        //  - 다른 앱이 소리를 내는 중(음악·영상)이면 내장 마이크 — 이어폰 마이크를 열면 통화 모드로 바뀌어 음질이 망가진다
+        //  - 조용하면(설정이 켜져 있을 때) 이어폰 마이크 — 맥에서 멀리 떨어져도 "하이 에이드"가 들린다
+        if let builtIn = AudioDevicePicker.builtInFallbackIfBluetooth() {
+            if wantBuiltIn() { startBuiltIn(builtIn); return }
+            startDefaultEngine(label: L("\(AudioDevicePicker.defaultInputName()) (이어폰 마이크 — 소리 나면 내장으로)",
+                                        "\(AudioDevicePicker.defaultInputName()) (earbuds — switches to built-in when audio plays)"),
+                               mode: .earbuds)
+            return
         }
+        startDefaultEngine(label: AudioDevicePicker.defaultInputName(), mode: .defaultInput)
+    }
 
+    private enum MicMode: String { case defaultInput, earbuds, builtIn }
+    private var micMode: MicMode?
+    private var capture: BuiltInMicCapture?
+
+    /// 이어폰이 기본 입력일 때 내장 마이크를 써야 하나
+    private func wantBuiltIn() -> Bool {
+        !AideSettings.earbudsWake || AudioDevicePicker.otherAppsPlayingAudio()
+    }
+
+    /// 내장 마이크를 직접 연다 (시스템 기본 입력은 그대로 이어폰 — 이어폰은 음악 모드 유지)
+    private func startBuiltIn(_ dev: AudioDevicePicker.Choice) {
+        let cap = BuiltInMicCapture()
+        let ok = cap.start(uid: AudioDevicePicker.deviceUID(of: dev.id)) { [weak self] buf in
+            guard let self else { return }
+            let rms = Self.computeRMS(buf)
+            self.enqueueAudioBuffer(buf, rms: rms)
+        }
+        guard ok else {
+            AideLog.write("wake: 내장 마이크 열기 실패 → 잠시 뒤 다시")
+            retryStart()
+            return
+        }
+        let box = feedBox
+        feedQueue.async {
+            box.preRoll.removeAll()
+            box.maxPreRollBuffers = 26   // 16kHz·약 512프레임 → 0.8초
+            box.activeRequest = nil
+        }
+        capture = cap
+        micMode = .builtIn
+        startRetries = 0
+        vad.reset()
+        startTimer()
+        AideLog.write("wake: 호출어 대기 시작 — \(dev.name) (이어폰 음질 보호)")
+    }
+
+    private func startDefaultEngine(label: String, mode: MicMode) {
+        let eng = AVAudioEngine()
         let input = eng.inputNode
         let format = input.outputFormat(forBus: 0)
         guard format.sampleRate > 0, format.channelCount > 0 else {
@@ -192,7 +227,6 @@ final class WakeWordListener {
 
         // 마이크가 바뀌는 중이면 installTap 이 ObjC 예외를 던져 앱이 죽었다(12-07 두 번) → 잡고 잠시 뒤 다시
         if let err = AideTryObjC({
-            // format: nil — 노드 자기 형식을 쓴다(장치를 바꾼 직후엔 outputFormat 이 옛 장치 값이라 어긋났다)
             input.installTap(onBus: 0, bufferSize: 1024, format: nil) { [weak self] buf, _ in
                 guard let self else { return }
                 let rms = Self.computeRMS(buf)
@@ -200,8 +234,8 @@ final class WakeWordListener {
                 self.enqueueAudioBuffer(copied, rms: rms)
             }
         }) {
-            AideLog.write("wake: 마이크 연결 실패(\(err))")
-            failed(overrode)
+            AideLog.write("wake: 마이크 연결 실패(\(err)) → 잠시 뒤 다시")
+            retryStart()
             return
         }
 
@@ -210,12 +244,13 @@ final class WakeWordListener {
             try eng.start()
         } catch {
             input.removeTap(onBus: 0)
-            AideLog.write("wake: 오디오 엔진 시작 실패 \(error.localizedDescription)")
-            failed(overrode)
+            AideLog.write("wake: 오디오 엔진 시작 실패 \(error.localizedDescription) → 잠시 뒤 다시")
+            retryStart()
             return
         }
 
         engine = eng
+        micMode = mode
         startRetries = 0
         vad.reset()
         configObserver = NotificationCenter.default.addObserver(
@@ -224,7 +259,60 @@ final class WakeWordListener {
             Task { @MainActor in self?.scheduleReconnect(reason: "오디오 구성 변경") }
         }
         startTimer()
-        AideLog.write("wake: 호출어 대기 시작 — \(chosenLabel) (\(Int(format.sampleRate))Hz \(format.channelCount)ch)")
+        AideLog.write("wake: 호출어 대기 시작 — \(label) (\(Int(format.sampleRate))Hz \(format.channelCount)ch)")
+    }
+
+    // MARK: - 음악·영상 재생 감지 (이어폰 ↔ 내장 마이크 전환)
+
+    private var monitor: Timer?
+    private var quietSince: TimeInterval?
+
+    private func startPlaybackMonitor() {
+        guard monitor == nil else { return }
+        monitor = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.checkPlayback() }
+        }
+    }
+
+    private func stopPlaybackMonitor() { monitor?.invalidate(); monitor = nil; quietSince = nil }
+
+    private func checkPlayback() {
+        guard enabled, !suspended, isRunning, !stateMachine.isCapturing,
+              let mode = micMode, mode != .defaultInput else { return }
+        let playing = AudioDevicePicker.otherAppsPlayingAudio()
+        let t = now()
+        if mode == .earbuds, playing || !AideSettings.earbudsWake {
+            // 소리가 나기 시작 → 바로 내장 마이크로 (이어폰을 음악 모드로 돌려준다)
+            quietSince = nil
+            switchMic(reason: playing ? "다른 앱 소리 재생" : "이어폰으로 부르기 꺼짐")
+        } else if mode == .builtIn, AideSettings.earbudsWake, !playing {
+            // 3초 넘게 조용하면 이어폰 마이크로 (멀리서도 부를 수 있게)
+            if let q = quietSince {
+                if t - q >= 3 { quietSince = nil; switchMic(reason: "소리 멈춤") }
+            } else { quietSince = t }
+        } else {
+            quietSince = nil
+        }
+    }
+
+    private func switchMic(reason: String) {
+        AideLog.write("wake: \(reason) → 마이크 바꿈")
+        teardownEngine()
+        startEngineIfPermitted()
+    }
+
+    private var startRetries = 0
+    /// 장치가 자리 잡을 때까지 몇 번만 다시 (1.5초 간격, 최대 5번)
+    private func retryStart() {
+        guard startRetries < 5 else { AideLog.write("wake: 마이크 연결 포기 — 메뉴에서 호출어를 껐다 켜 주세요"); startRetries = 0; return }
+        startRetries += 1
+        reconnectWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self, self.enabled, !self.suspended, !self.isRunning else { return }
+            self.startEngineIfPermitted()
+        }
+        reconnectWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5, execute: work)
     }
 
     private func teardownEngine() {
@@ -238,6 +326,8 @@ final class WakeWordListener {
             e.reset()
             engine = nil
         }
+        capture?.stop(); capture = nil
+        micMode = nil
         let box = feedBox
         feedQueue.async {
             box.preRoll.removeAll()
@@ -256,7 +346,7 @@ final class WakeWordListener {
         }
         if deviceObserver == nil {
             deviceObserver = AudioDevicePicker.observeDefaultInputChange(queue: .main) { [weak self] in
-                Task { @MainActor in self?.skipBluetoothOverride = false; self?.recentReconnects.removeAll(); self?.scheduleReconnect(reason: "기본 입력 장치 변경") }
+                Task { @MainActor in self?.scheduleReconnect(reason: "기본 입력 장치 변경") }
             }
         }
     }
@@ -266,49 +356,8 @@ final class WakeWordListener {
         if let d = deviceObserver { AudioDevicePicker.removeDefaultInputObserver(d, queue: .main); deviceObserver = nil }
     }
 
-    /// 시작 실패: 내장 마이크로 바꿨던 거면 그걸 그만두고 바로 기본 마이크로, 아니면 잠시 뒤 다시
-    private func failed(_ overrode: Bool) {
-        if overrode {
-            skipBluetoothOverride = true
-            AideLog.write("wake: 내장 마이크로 바꾸기 실패 → 기본 입력 그대로 다시")
-            reconnectWork?.cancel()
-            let work = DispatchWorkItem { [weak self] in
-                guard let self, self.enabled, !self.suspended, self.engine == nil else { return }
-                self.startEngineIfPermitted()
-            }
-            reconnectWork = work
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5, execute: work)
-        } else {
-            retryStart()
-        }
-    }
-
-    private var startRetries = 0
-    /// 장치가 자리 잡을 때까지 몇 번만 다시 (1.5초 간격, 최대 5번)
-    private func retryStart() {
-        guard startRetries < 5 else { AideLog.write("wake: 마이크 연결 포기 — 메뉴에서 호출어를 껐다 켜 주세요"); startRetries = 0; return }
-        startRetries += 1
-        reconnectWork?.cancel()
-        let work = DispatchWorkItem { [weak self] in
-            guard let self, self.enabled, !self.suspended, self.engine == nil else { return }
-            self.startEngineIfPermitted()
-        }
-        reconnectWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5, execute: work)
-    }
-
-    /// 블루투스 → 내장 마이크로 바꾸는 게 '구성 변경 → 다시 연결'을 끝없이 부르면 포기하고 기본 마이크를 그대로 쓴다
-    private var skipBluetoothOverride = false
-    private var recentReconnects: [Date] = []
-
     private func scheduleReconnect(reason: String) {
         guard enabled, !suspended else { return }
-        let now = Date()
-        recentReconnects = recentReconnects.filter { now.timeIntervalSince($0) < 30 } + [now]
-        if recentReconnects.count >= 3, !skipBluetoothOverride, AudioDevicePicker.builtInFallbackIfBluetooth() != nil {
-            skipBluetoothOverride = true
-            AideLog.write("wake: 마이크가 계속 다시 연결됨 → 내장 마이크로 바꾸기 그만, 기본 입력 그대로")
-        }
         reconnectWork?.cancel()
         let work = DispatchWorkItem { [weak self] in
             guard let self, self.enabled, !self.suspended else { return }

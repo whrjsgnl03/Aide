@@ -1031,6 +1031,12 @@ struct SettingsPane: View {
             }))
             .toggleStyle(.switch).labelsHidden().tint(Tone.violet)
         }
+        row(L("이어폰으로도 부르기", "Call through earbuds"),
+            L("블루투스 이어폰을 끼고 있으면 맥에서 멀리 있어도 들어요. 음악·영상이 나오면 음질을 지키려고 바로 맥 마이크로 바꿔요.",
+              "With Bluetooth earbuds in, Aide hears you even away from the Mac. When music or video plays it switches to the Mac's mic to keep audio quality.")) {
+            Toggle("", isOn: Binding(get: { AideSettings.earbudsWake }, set: { AideSettings.earbudsWake = $0; model.tick += 1 }))
+                .toggleStyle(.switch).labelsHidden().tint(Tone.violet)
+        }
         row(L("메뉴바에 아이콘 보이기", "Show in menu bar"),
             L("끄면 화면 위 상단바에서 빠지고 Dock 에 보여요. Dock 아이콘을 누르면 이 창이 열려요.",
               "When off, Aide leaves the menu bar and lives in the Dock. Click the Dock icon to open this window.")) {

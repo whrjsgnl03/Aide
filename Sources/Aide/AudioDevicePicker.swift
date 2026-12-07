@@ -1,7 +1,6 @@
 import AudioToolbox
 import AideCore
 import CoreAudio
-import AideCore
 import Foundation
 
 /// 호출어 상시 대기 시 블루투스 이어폰(AirPods 등)의 음질 저하(HFP 통화 모드 전환)를 막기 위해
@@ -134,5 +133,40 @@ enum AudioDevicePicker {
             mElement: kAudioObjectPropertyElementMain
         )
         AudioObjectRemovePropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &addr, queue, block)
+    }
+
+    /// CoreAudio 장치 UID (AVCaptureDevice.uniqueID 와 같다)
+    static func deviceUID(of id: AudioDeviceID) -> String {
+        var addr = AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyDeviceUID,
+                                              mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+        var unmanaged: Unmanaged<CFString>?
+        var size = UInt32(MemoryLayout<Unmanaged<CFString>?>.size)
+        guard AudioObjectGetPropertyData(id, &addr, 0, nil, &size, &unmanaged) == noErr,
+              let cf = unmanaged?.takeRetainedValue() else { return "" }
+        return cf as String
+    }
+
+    /// Aide 말고 다른 앱이 지금 소리를 내고 있나 (유튜브 뮤직·영상 등). macOS 14.2+ 프로세스별 오디오 정보.
+    /// 알 수 없는 옛 macOS 에서는 true (= 안전하게 내장 마이크).
+    static func otherAppsPlayingAudio() -> Bool {
+        guard #available(macOS 14.2, *) else { return true }
+        let me = ProcessInfo.processInfo.processIdentifier
+        var addr = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyProcessObjectList,
+                                              mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+        var size: UInt32 = 0
+        guard AudioObjectGetPropertyDataSize(AudioObjectID(kAudioObjectSystemObject), &addr, 0, nil, &size) == noErr, size > 0 else { return false }
+        var ids = [AudioObjectID](repeating: 0, count: Int(size) / MemoryLayout<AudioObjectID>.size)
+        guard AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &addr, 0, nil, &size, &ids) == noErr else { return false }
+        for obj in ids {
+            var running: UInt32 = 0, rs = UInt32(MemoryLayout<UInt32>.size)
+            var a = AudioObjectPropertyAddress(mSelector: kAudioProcessPropertyIsRunningOutput,
+                                               mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+            guard AudioObjectGetPropertyData(obj, &a, 0, nil, &rs, &running) == noErr, running != 0 else { continue }
+            var pid: pid_t = 0, ps = UInt32(MemoryLayout<pid_t>.size)
+            a.mSelector = kAudioProcessPropertyPID
+            if AudioObjectGetPropertyData(obj, &a, 0, nil, &ps, &pid) == noErr, pid == me { continue }
+            return true
+        }
+        return false
     }
 }
