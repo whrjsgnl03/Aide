@@ -610,4 +610,8 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
 2. **스크롤 안내 화살표 다듬기** (사용자: "화살표가 조잡하냐")
    - 수정: `site/index.html` — 일반 두꺼운 화살표 아이콘을 얇은 1px 세로 그라데이션 선(`.scroll-stem`) 위로 청록→보라 빛줄기가 흐르고 아래에 가느다란 V 꺾쇠(12×7, `stroke-width 1.4`)가 이어지는 미니멀 디자인으로 교체.
    - 검증: headless Chrome 1440×900 캡처로 확인, Vercel 배포 및 GitHub 커밋·푸시.
+3. **GitHub 첫 Release `v1.0.0` 공개 및 직접 다운로드 활성화** (사용자 요청: "누르면 그냥 다운로드 할 수 있게")
+   - 실행: `scripts/release.sh` → `dist/Aide.dmg`(389MB, 버전 1.0.0, `Aide Self Sign` 서명 검증 통과)를 `https://github.com/whrjsgnl03/Aide/releases/tag/v1.0.0` 로 발행.
+   - 수정: `site/index.html` 바닥글에서 "첫 버전 준비 중" 문구 제거(한/영) 후 Vercel 재배포 및 GitHub 커밋·푸시.
+   - 검증: `curl -sI -L .../releases/latest/download/Aide.dmg` → `HTTP/2 200`, `content-disposition: attachment; filename=Aide.dmg`, `388519424 bytes` 확인; GitHub API `/releases?per_page=10` 에서 `v1.0.0`·`389 MB` 정상 응답 확인.
 
