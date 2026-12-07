@@ -48,3 +48,17 @@ import Testing
         #expect(d.isHolding)
     }
 }
+
+@Suite struct AccidentalHoldTests {
+    // 실사용 로그에서 뽑은 값
+    @Test func quietOrShortEmptyIsAccidental() {
+        #expect(AccidentalHold.isAccidental(transcript: "", peak: 0.003, buffers: 4))
+        #expect(AccidentalHold.isAccidental(transcript: "", peak: 0.024, buffers: 20))   // 길지만 조용함
+        #expect(AccidentalHold.isAccidental(transcript: "", peak: 0.224, buffers: 11))   // 크지만 아주 짧음
+        #expect(AccidentalHold.isAccidental(transcript: "  ", peak: 0.01, buffers: 30))
+    }
+    @Test func realSpeechIsNot() {
+        #expect(!AccidentalHold.isAccidental(transcript: "", peak: 0.33, buffers: 40))   // 말했는데 못 알아들음 → 안내
+        #expect(!AccidentalHold.isAccidental(transcript: "이거 뭐야", peak: 0.01, buffers: 3))
+    }
+}

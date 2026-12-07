@@ -81,3 +81,10 @@ public enum SpokenText {
         current = ""
     }
 }
+
+/// 답 말풍선을 자동으로 닫기 전 기다릴 시간 — 소리로 안 읽을 때 긴 답이 읽기도 전에 사라지지 않게 (1초에 약 9글자)
+public enum ReadingTime {
+    public static func seconds(for text: String) -> TimeInterval {
+        min(30, max(6, Double(text.count) / 9 + 2))
+    }
+}

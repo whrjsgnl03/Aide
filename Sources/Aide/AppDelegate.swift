@@ -584,6 +584,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self.speech.finish { [weak self] text in
                 guard let self else { return }
                 self.wake.resume()
+                if AccidentalHold.isAccidental(transcript: text, peak: self.speech.lastPeak, buffers: self.speech.lastBuffers) {
+                    AideLog.write("hotkey: 말 없이 뗌 → 실수로 본 것, 조용히 닫기")
+                    self.grab.cancel()
+                    self.session.cancelListening()
+                    return
+                }
                 self.grab.take { shot in
                     self.session.finalTranscript(text, frontApp: target.app, windowTitle: target.title,
                                                  pid: target.pid, windowId: target.windowId, screenshot: shot)
@@ -604,7 +610,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case .hidden:
             if session.textMode { bubble.show() } else { bubble.hide(after: nil) }   // 텍스트 창은 ✕ 로만 닫힌다
         case .listening, .typing, .thinking, .looking, .working: bubble.show()
-        case .answered: bubble.show(); if !session.textMode { bubble.hide(after: 6) }   // 텍스트 모드는 ✕ 로만 닫힘
+        case .answered: bubble.show(); if !session.textMode { bubble.hide(after: ReadingTime.seconds(for: session.answerText)) }   // 텍스트 모드는 ✕ 로만 닫힘
         case .error: bubble.show(); if !session.textMode { bubble.hide(after: 5) }
         }
     }

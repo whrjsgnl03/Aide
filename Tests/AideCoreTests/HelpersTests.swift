@@ -86,3 +86,11 @@ import Testing
         }
     }
 }
+
+@Suite struct ReadingTimeTests {
+    @Test func shortAnswersKeepSixSeconds() { #expect(ReadingTime.seconds(for: "네, 했어요.") == 6) }
+    @Test func longAnswersStayLonger() {
+        #expect(ReadingTime.seconds(for: String(repeating: "가", count: 180)) == 22)
+        #expect(ReadingTime.seconds(for: String(repeating: "가", count: 2000)) == 30)
+    }
+}

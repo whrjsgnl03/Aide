@@ -32,6 +32,9 @@ final class SpeechInput {
     private var configObserver: NSObjectProtocol?
     private var buffers = 0
     private var peak: Float = 0
+    /// 마지막 듣기의 소리 묶음 수·최대 크기 (실수로 누른 건지 판단)
+    var lastBuffers: Int { buffers }
+    var lastPeak: Float { peak }
 
     func start() throws {
         cancel()

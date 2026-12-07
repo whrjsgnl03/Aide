@@ -67,3 +67,13 @@ public struct OptionHoldDetector {
         return .none
     }
 }
+
+/// ⌥ 를 길게 눌렀다 뗐는데 받아쓴 말이 없을 때: 거의 소리가 없었거나 아주 짧았으면 실수로 누른 것 →
+/// "못 알아들었어요" 를 띄우지 않고 조용히 닫는다. (실사용 로그: 실패 24번이 모두 짧거나 조용했고, 진짜 질문은 전부 길고 컸다)
+public enum AccidentalHold {
+    public static let quietPeak: Float = 0.08
+    public static let shortBuffers = 15
+    public static func isAccidental(transcript: String, peak: Float, buffers: Int) -> Bool {
+        transcript.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && (peak < quietPeak || buffers < shortBuffers)
+    }
+}
