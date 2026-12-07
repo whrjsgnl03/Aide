@@ -196,7 +196,9 @@ function start() {
   });
 
   let tapSlot = 0, energy = 0, amp = 0.07, lvl = 0, time = 0, last = performance.now();
-  const story = createStory({ scene, camera, renderer, small, reduce });
+  // 움직임 줄이기를 켠 사람에겐 스크롤 이야기를 3D 로 돌리지 않고 글 목록으로 보여 준다
+  const story = reduce ? null : createStory({ scene, camera, renderer, small, reduce });
+  if (story) document.documentElement.classList.add("story-3d");
   function render(now) {
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     time += dt * (reduce ? 0.3 : 1);

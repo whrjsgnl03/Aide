@@ -95,7 +95,7 @@ const SHAPES = {
     g.beginPath(); g.ellipse(98, 150, 12, 26, -0.4, 0, TAU); g.fill();
   }),
 };
-export const ORDER = ["drop", "option", "wake", "voice", "eye", "cursor", "browser", "draw", "ais", "tear"];
+export const ORDER = ["drop", "option", "eye", "cursor", "draw", "tear"];
 
 export function createStory({ scene, camera, renderer, small, reduce }) {
   const story = document.getElementById("story");
@@ -103,7 +103,8 @@ export function createStory({ scene, camera, renderer, small, reduce }) {
   const dots = [...document.querySelectorAll("#story .rail i")];
   if (!story || chaps.length !== ORDER.length) return null;
 
-  const N = small ? 4200 : 9000;
+  const weak = (navigator.hardwareConcurrency || 8) <= 4;   // 저사양이면 구슬을 줄인다
+  const N = small || weak ? 4200 : 9000;
   let lang = document.documentElement.lang === "ko" ? "ko" : "en";
   let shapes = ORDER.map(k => SHAPES[k](N, lang));
 
@@ -192,7 +193,7 @@ export function createStory({ scene, camera, renderer, small, reduce }) {
   }
   function relang(l) {
     if (l === lang) return;
-    lang = l; shapes[ORDER.indexOf("wake")] = SHAPES.wake(N, lang);
+    lang = l; const w = ORDER.indexOf("wake"); if (w >= 0) shapes[w] = SHAPES.wake(N, lang);
     const s = seg; seg = -1; setSegment(s);
   }
 
