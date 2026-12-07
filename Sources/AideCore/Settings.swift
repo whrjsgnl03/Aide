@@ -81,7 +81,7 @@ public enum AideSettings {
     /// 블루투스 이어폰이 연결돼 있고 다른 앱이 소리를 안 낼 때 이어폰 마이크로 "하이 에이드"를 듣는다(멀리서도 부르기).
     /// 소리가 나면 바로 내장 마이크로 바꿔 음질을 지킨다. 끄면 항상 내장 마이크.
     public static var earbudsWake: Bool {
-        get { d.object(forKey: "earbudsWake") as? Bool ?? true }
+        get { d.object(forKey: "earbudsWake") as? Bool ?? false }
         set { d.set(newValue, forKey: "earbudsWake") }
     }
     public static var wakeWordEnabled: Bool {

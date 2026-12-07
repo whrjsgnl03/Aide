@@ -176,8 +176,11 @@ final class WakeWordListener {
 
     /// 이어폰이 기본 입력일 때 내장 마이크를 써야 하나
     private func wantBuiltIn() -> Bool {
-        !AideSettings.earbudsWake || AudioDevicePicker.otherAppsPlayingAudio()
+        !AideSettings.earbudsWake || earbudsUnstable || AudioDevicePicker.otherAppsPlayingAudio()
     }
+    /// 이어폰 마이크가 '구성 변경 → 다시 연결'을 반복하면(갤럭시 Buds FE) 이번 연결 동안은 이어폰 마이크를 포기
+    private var earbudsUnstable = false
+    private var recentReconnects: [TimeInterval] = []
 
     /// 내장 마이크를 직접 연다 (시스템 기본 입력은 그대로 이어폰 — 이어폰은 음악 모드 유지)
     private func startBuiltIn(_ dev: AudioDevicePicker.Choice) {
@@ -358,6 +361,15 @@ final class WakeWordListener {
 
     private func scheduleReconnect(reason: String) {
         guard enabled, !suspended else { return }
+        if reason == "기본 입력 장치 변경" { earbudsUnstable = false; recentReconnects.removeAll() }
+        else if micMode == .earbuds {
+            let t = now()
+            recentReconnects = recentReconnects.filter { t - $0 < 20 } + [t]
+            if recentReconnects.count >= 3 {
+                earbudsUnstable = true
+                AideLog.write("wake: 이어폰 마이크가 계속 다시 연결됨 → 이어폰을 다시 끼울 때까지 맥 마이크만")
+            }
+        }
         reconnectWork?.cancel()
         let work = DispatchWorkItem { [weak self] in
             guard let self, self.enabled, !self.suspended else { return }
