@@ -10,6 +10,7 @@
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   const storyEl = document.getElementById("story");
+  const casesEl = document.getElementById("cases");
   const compareEl = document.getElementById("compare");
   const installEl = document.getElementById("install");
 
@@ -43,6 +44,7 @@
   function targetSpeed() {
     // HTML-in-Canvas 구간(장면당 2.9~3.3 화면 높이)은 장면당 약 3.2~3.5초로 경쾌하게 진행
     if (inPinnedRange(storyEl, "hic-on")) return innerHeight * 0.95;
+    if (inPinnedRange(casesEl, "hic-cases-on")) return innerHeight * 0.9;
     if (inPinnedRange(compareEl, "cmp-pinned")) return innerHeight * 0.45;
     if (inPinnedRange(installEl, "hic-install-on")) return innerHeight * 0.9;
     // 일반 읽기 구간

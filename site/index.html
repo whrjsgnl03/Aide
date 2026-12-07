@@ -301,6 +301,65 @@
   .hic-on #story .story-pin { display: none; }
   .hic-pin { position: sticky; top: 0; height: 100vh; overflow: hidden; }
   #hicCanvas, .hic-cv { display: block; width: 100%; height: 100%; touch-action: pan-y; }
+  /* 추가 사용 사례 애니메이션 (cases-canvas.js). 안 되면 2×2 카드 그대로 */
+  #cases { padding: 18px 0; }
+  #cases .chaps { grid-template-columns: repeat(2, 1fr); }
+  @media (max-width: 720px) { #cases .chaps { grid-template-columns: 1fr; } }
+  .hic-cases-on #cases { padding: 0; }
+  .hic-cases-on #cases .cases-pin { display: none; }
+  .hic-cases > * { color: var(--ink); font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif; word-break: keep-all; }
+  .hic-cases .hc-beat { width: 420px; padding: 4px; }
+  .hic-cases .hc-beat .num { display: block; font: 600 13px/1 -apple-system, sans-serif; letter-spacing: .25em; color: var(--teal); margin-bottom: 14px; }
+  .hic-cases .hc-beat h2 { font-size: 42px; line-height: 1.14; letter-spacing: -.02em; margin: 0 0 14px; }
+  .hic-cases .hc-beat p { margin: 0; color: var(--soft); font-size: 17.5px; }
+  .hic-cases .hc-beat .ex { margin-top: 16px; display: inline-block; padding: 8px 14px; border-radius: 14px; font-size: 14.5px; color: var(--ink); background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14); }
+  .hic-cases .hc-say { width: 480px; padding: 12px 18px; border-radius: 18px; text-align: center; font-size: 15px; background: rgba(26,28,44,.94); border: 1px solid rgba(255,255,255,.16); }
+  .hic-cases .cs-win { width: 560px; border-radius: 15px; overflow: hidden; background: #0f1019; border: 1px solid rgba(255,255,255,.14); }
+  .cs-pill { font-size: 11px; padding: 2px 8px; border-radius: 999px; color: #7ee2f0; background: rgba(84,204,219,.14); border: 1px solid rgba(84,204,219,.35); }
+  .cs-x { font-size: 12px; color: var(--faint); padding: 0 4px; }
+  .cs-body { padding: 18px 20px 20px; }
+  .cs-doctitle { font-size: 16px; font-weight: 700; margin-bottom: 10px; color: var(--ink); }
+  .cs-line { margin: 0 0 6px; padding: 4px 8px; border-radius: 7px; font-size: 13.5px; color: var(--soft); transition: background .25s, color .25s; }
+  .cs-line.hl { background: rgba(84,204,219,.16); color: var(--ink); }
+  .cs-sum { margin-top: 12px; padding: 12px 14px; border-radius: 11px; background: rgba(143,120,245,.12); border: 1px solid rgba(143,120,245,.32); opacity: .25; transition: opacity .3s; }
+  .cs-sum.on { opacity: 1; }
+  .cs-sumh { font-size: 12px; font-weight: 650; color: #c4b5fd; margin-bottom: 6px; }
+  .cs-bul { font-size: 13.5px; color: var(--ink); margin: 3px 0; opacity: .2; transition: opacity .25s; }
+  .cs-bul.on { opacity: 1; }
+  .cs-tcp { min-height: 256px; position: relative; }
+  .cs-nodes { display: flex; justify-content: space-between; padding: 4px 36px 0; }
+  .cs-node { width: 124px; padding: 10px 12px; border-radius: 12px; text-align: center; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.15); }
+  .cs-node b { display: block; font-size: 15px; } .cs-node span { font-size: 12px; color: var(--faint); }
+  .cs-lanes { position: relative; height: 174px; margin-top: 6px; }
+  .cs-lanes .lane { position: absolute; top: 0; bottom: 26px; width: 1px; border-left: 1px dashed rgba(255,255,255,.2); }
+  .cs-lanes .l-left { left: 98px; } .cs-lanes .l-right { right: 98px; }
+  .cs-badge { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); padding: 4px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 600;
+              color: #7ee2a8; background: rgba(74,222,128,.14); border: 1px solid rgba(74,222,128,.45); opacity: 0; transition: opacity .3s; }
+  .cs-badge.on { opacity: 1; }
+  .cs-files { position: relative; min-height: 238px; }
+  .cs-row, .cs-frow { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 9px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.07); margin-bottom: 7px; font-size: 13.5px; }
+  .cs-row span { flex: 1; } .cs-row em { font-style: normal; color: var(--faint); font-size: 12px; }
+  .cs-row .fi { width: 14px; height: 16px; border-radius: 3px; background: #94a3b8; }
+  .cs-row .fi.img { background: #54ccdb; } .cs-row .fi.pdf { background: #f87171; } .cs-row .fi.doc { background: #fbbf24; } .cs-row .fi.mov { background: #a78bfa; }
+  .cs-sorted { display: none; }
+  .cs-win.sorted .cs-raw { display: none; }
+  .cs-win.sorted .cs-sorted { display: block; }
+  .cs-frow { opacity: .3; transition: opacity .25s; } .cs-frow.on { opacity: 1; background: rgba(84,204,219,.08); border-color: rgba(84,204,219,.24); }
+  .cs-frow b { flex: 1; font-size: 14px; } .cs-frow span { font-size: 12.5px; color: var(--soft); }
+  .cs-frow .fo { width: 20px; height: 15px; border-radius: 3px; background: linear-gradient(180deg, #6fb7f7, #3d8fe0); }
+  .cs-done { margin-top: 12px; display: inline-block; padding: 5px 12px; border-radius: 999px; font-size: 13px; font-weight: 600; color: #7ee2a8; background: rgba(74,222,128,.12); border: 1px solid rgba(74,222,128,.35); opacity: 0; transition: opacity .3s; }
+  .cs-done.on { opacity: 1; }
+  .cs-editor { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .cs-cl { display: flex; gap: 12px; padding: 4px 8px; border-radius: 6px; font-size: 13px; color: var(--soft); }
+  .cs-cl i { width: 18px; text-align: right; font-style: normal; color: var(--faint); }
+  .cs-cl code { font-family: inherit; color: var(--ink); }
+  .cs-cl.cs-err-line { background: rgba(255,77,94,.1); }
+  .cs-cl.cs-fix { display: none; background: rgba(74,222,128,.14); }
+  .cs-cl.cs-fix i, .cs-cl.cs-fix code { color: #86efac; }
+  .cs-win.show-fix .cs-cl.cs-fix { display: flex; }
+  .cs-term { margin-top: 14px; padding: 10px 12px; border-radius: 9px; background: rgba(255,77,94,.1); border: 1px solid rgba(255,77,94,.3); font-size: 12.5px; color: #fca5a5; }
+  .cs-term span { font-weight: 700; color: #ff6b7a; }
+  @media (max-width: 860px) { .hic-cases .hc-beat h2 { font-size: 32px; } .hic-cases .hc-beat { width: 360px; } }
   /* 설치 안내 애니메이션 (install-canvas.js). 안 되면 아래 설치 패널 그대로 */
   .hic-install-on #install > .install { display: none; }
   .hic-install-on #install { padding: 0; }
@@ -495,6 +554,17 @@
   </div>
 </section>
 
+<section id="cases">
+  <div class="cases-pin">
+    <div class="chaps">
+      <div class="chap"><span class="num">CASE 01</span><h2 data-t="k.0t">긴 웹페이지·논문도 바로 요약</h2><p data-t="k.0p">Chrome 확장이 화면 사진 대신 본문을 직접 읽어서, 긴 글도 몇 초 만에 핵심만 짚어 읽어 줘요.</p><p class="ex" data-t="k.0e">예: “이 논문 핵심만 세 줄로 요약해 줘”</p></div>
+      <div class="chap"><span class="num">CASE 02</span><h2 data-t="k.1t">복잡한 개념은 그림판에 직접 그려요</h2><p data-t="k.1p">말로만 헷갈리는 구조는 Aide 그림판에 화살표와 단계로 그려 주면서 설명해요. 끌어서 옮길 수도 있어요.</p><p class="ex" data-t="k.1e">예: “TCP 3-way 핸드셰이크 그림으로 설명해 줘”</p></div>
+      <div class="chap"><span class="num">CASE 03</span><h2 data-t="k.2t">귀찮은 파일 정리도 말 한마디로</h2><p data-t="k.2p">뒤죽박죽 쌓인 다운로드 폴더나 사진들을 날짜·종류별로 한 번에 분류하고 이름까지 바꿔요.</p><p class="ex" data-t="k.2e">예: “다운로드 폴더 날짜별로 정리해 줘”</p></div>
+      <div class="chap"><span class="num">CASE 04</span><h2 data-t="k.3t">코드 오류는 화면 보자마자 짚어 줘요</h2><p data-t="k.3p">에러가 난 줄에 바로 표시하고, 왜 생겼는지와 고칠 코드까지 그 자리에서 알려 줘요.</p><p class="ex" data-t="k.3e">예: “이 에러 왜 나는 거야?”</p></div>
+    </div>
+  </div>
+</section>
+
 <section id="compare"><div class="cmp-pin"><div class="panel plainpanel">
   <h2 data-t="c.title">뭐가 달라요?</h2>
   <div class="cmp">
@@ -582,6 +652,10 @@ const EN = {
   "s.3t": "It clicks and types for you", "s.3p": "Your mouse and keyboard stay yours. It works quietly in the background.",
   "s.4t": "Draws on your screen to explain", "s.4p": "Circles, arrows and numbers that say “right here”.",
   "s.5t": "Runs on the AI you already pay for", "s.5p": "Claude · Codex · Antigravity — no API keys, and no extra cost with the built-in voice. Setup: 2 minutes ↓",
+  "k.0t": "Summarize long pages in seconds", "k.0p": "The Chrome extension reads the page text directly — no slow screenshots — and reads the key points aloud.", "k.0e": "e.g. “Summarize this paper in three lines”",
+  "k.1t": "Draws diagrams on a sketch board", "k.1p": "When words aren't enough, Aide draws step-by-step arrows and labels on a draggable board while explaining.", "k.1e": "e.g. “Draw how a TCP handshake works”",
+  "k.2t": "Tidy up messy folders by voice", "k.2p": "Sorts cluttered Downloads or photos into neat dated folders in one command.", "k.2e": "e.g. “Sort my Downloads folder by date”",
+  "k.3t": "Spot code errors right on screen", "k.3p": "Highlights the exact failing line on screen, explains why it crashed, and shows the fix.", "k.3e": "e.g. “Why is this throwing an error?”",
   "c.title": "How is it different?", "c.1t": "Siri", "c.1p": "Does set things (timers, messages, opening apps). It can't press the buttons in the screen you're looking at.",
   "c.2t": "AI chatbot apps", "c.2p": "Answer smartly in a chat window. Actually carrying the answer out — copying, clicking — is mostly up to you.",
   "c.3t": "Aide", "c.3p": "Call it from any app with ⌥, and it clicks, types and draws right in the screen you're looking at. On the subscription you already have.",
@@ -653,6 +727,7 @@ function applyLang() {
   showRelease();
   window.aideWeb?.relang();
   window.aideStory?.relang();
+  window.aideCases?.relang();
   window.aideInstall?.relang();
   window.aideAutoScroll?.relang();
 }
@@ -706,6 +781,7 @@ applyLang();
 </script>
 <script src="aide-web.js"></script>
 <script src="story-canvas.js"></script>
+<script src="cases-canvas.js"></script>
 <script src="install-canvas.js"></script>
 <script src="scroll-reveal.js"></script>
 <script src="auto-scroll.js"></script>

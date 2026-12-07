@@ -106,42 +106,45 @@
     addReveal(instPanel.querySelector(".shotframe"), { dy: 28, scale: 0.97, stagger: 40 });
   }
 
-  // #need ("필요한 것" · "권한과 안전")
+  // #need ("필요한 것" · "권한과 안전") — 글래스 패널 자체가 크게 떠오르고, 안의 항목이 뒤따라 드러난다
   const needPanel = document.querySelector("#need .panel");
   if (needPanel) {
-    addReveal(needPanel, { dy: 32, scale: 0.985, span: 0.26 });
+    addReveal(needPanel, { dy: 72, scale: 0.92, span: 0.36, startAt: 0.90 });
     needPanel.querySelectorAll(".twocol > div").forEach((col, cIdx) => {
-      addReveal(col.querySelector("h2"), { dy: 20, stagger: cIdx * 36 });
-      col.querySelectorAll("li").forEach((li, i) => addReveal(li, { dy: 18, stagger: cIdx * 24 + i * 26 }));
+      addReveal(col.querySelector("h2"), { dy: 16, stagger: cIdx * 24 + 24, span: 0.28, startAt: 0.88 });
+      col.querySelectorAll("li").forEach((li, i) => addReveal(li, { dy: 14, stagger: cIdx * 18 + i * 20 + 36, span: 0.26, startAt: 0.88 }));
     });
   }
 
-  // #faq ("자주 묻는 질문")
+  // #faq ("자주 묻는 질문") — 같은 방식의 글래스 패널 등장
   const faqPanel = document.querySelector("#faq .panel");
   if (faqPanel) {
-    addReveal(faqPanel, { dy: 32, scale: 0.985, span: 0.26 });
-    addReveal(faqPanel.querySelector("h2"), { dy: 20 });
-    faqPanel.querySelectorAll("details").forEach((d, i) => addReveal(d, { dy: 20, stagger: i * 28 }));
+    addReveal(faqPanel, { dy: 72, scale: 0.92, span: 0.36, startAt: 0.90 });
+    addReveal(faqPanel.querySelector("h2"), { dy: 16, stagger: 24, span: 0.28, startAt: 0.88 });
+    faqPanel.querySelectorAll("details").forEach((d, i) => addReveal(d, { dy: 14, stagger: i * 22 + 36, span: 0.26, startAt: 0.88 }));
   }
 
-  // .final ("한번 불러 보세요.")
+  // .final ("한번 불러 보세요.") — 같은 방식의 글래스 패널 등장
   const finalPanel = document.querySelector(".final");
   if (finalPanel) {
-    addReveal(finalPanel, { dy: 34, scale: 0.97, span: 0.28 });
-    addReveal(finalPanel.querySelector("h2"), { dy: 20, stagger: 20 });
-    addReveal(finalPanel.querySelector(".sub"), { dy: 18, stagger: 44 });
-    addReveal(finalPanel.querySelector(".cta"), { dy: 18, stagger: 68 });
+    addReveal(finalPanel, { dy: 72, scale: 0.92, span: 0.36, startAt: 0.92 });
+    addReveal(finalPanel.querySelector("h2"), { dy: 16, stagger: 20, span: 0.28, startAt: 0.90 });
+    addReveal(finalPanel.querySelector(".sub"), { dy: 14, stagger: 36, span: 0.26, startAt: 0.90 });
+    addReveal(finalPanel.querySelector(".cta"), { dy: 14, stagger: 52, span: 0.26, startAt: 0.90 });
   }
 
   // footer
   const footer = document.querySelector("footer");
-  if (footer) addReveal(footer, { dy: 18, span: 0.22, startAt: 0.98 });
+  if (footer) addReveal(footer, { dy: 36, scale: 0.97, span: 0.26, startAt: 0.98 });
+
+  // 폴백 케이스 카드(#cases .chap)
+  document.querySelectorAll("#cases .chap").forEach((el, i) => addReveal(el, { dy: 42, scale: 0.95, stagger: (i % 2) * 32 }));
 
   function renderReveals() {
     const H = innerHeight;
     const maxY = Math.max(0, document.documentElement.scrollHeight - H);
-    // 페이지 맨 아래 160px 안으로 들어오면 하단 요소들이 자연스럽게 100% 완성되도록 보정
-    const bottomBoost = clamp(1 - (maxY - scrollY) / 160, 0, 1);
+    // 페이지 맨 아래 220px 안으로 들어오면 하단 글래스 카드·바닥글이 100% 완성되도록 보정
+    const bottomBoost = clamp(1 - (maxY - scrollY) / 220, 0, 1);
 
     for (const item of reveals) {
       // 부모가 숨겨져 있으면(예: HTML-in-Canvas 가 켜져 원본 숨김) 건너뛴다
@@ -152,7 +155,7 @@
       const naturalTop = r.top - prevY;
       const startY = H * item.startAt - item.stagger;
       const raw = clamp((startY - naturalTop) / (H * item.span), 0, 1);
-      const nearEnd = naturalTop < H + 80 ? bottomBoost : 0;
+      const nearEnd = naturalTop < H + 120 ? bottomBoost : 0;
       const p = ss(0, 1, Math.max(raw, nearEnd));
       if (Math.abs(p - item.p) < 0.002) continue;
       item.p = p;
