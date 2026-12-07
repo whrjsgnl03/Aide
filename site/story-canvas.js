@@ -137,11 +137,11 @@
     const p = smoothProg(), small = W < 860;
 
     // 자리: 넓으면 왼쪽 글 · 오른쪽 맥 화면, 좁으면 위 화면 · 아래 글
-    const mw = small ? Math.min(W - 32, 520) : Math.min(560, W * 0.46);
+    const mw = small ? Math.min(W - 40, 520) : Math.min(560, W * 0.46);
     const mh = mock.offsetHeight * mw / (mock.offsetWidth || 1);
-    const mx = small ? (W - mw) / 2 : Math.max(W / 2 + 10, W - mw - Math.max(24, W / 2 - 540));
+    const mx = small ? (W - mw) / 2 : Math.max(W / 2 + 10, W - mw - Math.max(56, W / 2 - 540));
     const my = small ? 84 : H / 2 - mh / 2 - 30;
-    const tw = small ? W - 40 : Math.min(440, mx - Math.max(24, W / 2 - 540) - 40);
+    const tw = small ? W - 52 : Math.min(440, mx - Math.max(24, W / 2 - 540) - 40);
     const tx = small ? 20 : Math.max(24, W / 2 - 540);
     const k = mw / (mock.offsetWidth || 1);
     const at = el => { const o = offIn(el); return { x: mx + o.x * k, y: my + o.y * k, w: o.w * k, h: o.h * k, cx: mx + (o.x + o.w / 2) * k, cy: my + (o.y + o.h / 2) * k }; };
@@ -151,14 +151,16 @@
     const scanY = p > 2 && p < 3 ? my + mh * ss(2.1, 2.75, p) : -1;
     strips(mock, mx, my, mw, 26, s => {
       const o = appear(mIn, mOut, -1)(s);
-      if (scanY > 0) { const d = (my + s * mh - scanY) / 40; o.dx += Math.exp(-d * d) * 10; }
+      if (scanY > 0) { const d = (my + s * mh - scanY) / 40; o.dx += Math.exp(-d * d) * 10 * (1 - ss(2.7, 2.82, p)); }
       return o;
     });
     if (scanY > 0) {
+      ctx.globalAlpha = ss(2.05, 2.15, p) * (1 - ss(2.7, 2.82, p));
       const g = ctx.createLinearGradient(0, scanY - 40, 0, scanY + 6);
       g.addColorStop(0, "rgba(84,204,219,0)"); g.addColorStop(1, "rgba(84,204,219,.35)");
       ctx.fillStyle = g; ctx.fillRect(mx, scanY - 40, mw, 46);
       ctx.fillStyle = "rgba(160,240,255,.9)"; ctx.fillRect(mx, scanY, mw, 1.5);
+      ctx.globalAlpha = 1;
     }
 
     // 0: 메뉴바의 Aide 가 조용히 숨 쉼
@@ -190,8 +192,10 @@
     const kIn = ss(0.85, 1.15, p), kOut = ss(1.8, 2.05, p);
     if (kIn > 0 && kOut < 1) {
       key.classList.toggle("down", p > 1.15 && p < 1.75);
-      const kw = 92 * (small ? 0.8 : 1);
-      strips(key, mx + mw * 0.12, my + mh - kw * 0.55, kw, 10, appear(kIn, kOut));
+      const kw = 92 * (small ? 0.8 : 1), kh = kw * 84 / 92, sw0 = Math.min(mw * 0.86, 440);
+      const kx = small ? mx + mw / 2 - kw / 2 : Math.max(mx - kw * 0.5, mx + (mw - sw0) / 2 - kw - 16);
+      const ky = small ? my + mh * 0.5 - kh / 2 : my + mh + 16 + 24 - kh / 2;
+      strips(key, kx, ky, kw, 10, appear(kIn, kOut));
     }
 
     // 말풍선: 장면마다 한 글자씩 쓰이고 바뀜
@@ -246,7 +250,7 @@
         ctx.globalAlpha = vis * (on ? 1 : 0.35); ctx.fillStyle = on ? "#b9a8ff" : "#fff";
         ctx.beginPath(); ctx.roundRect(x - 3, y - (on ? 9 : 3), 6, on ? 18 : 6, 3); ctx.fill();
       }
-      if (!small) { const hw = Math.min(360, hint.offsetWidth); strips(hint, W / 2 - hw / 2, H - 132, hw, 2, () => ({ dx: 0, dy: 0, a: vis * 0.8 })); }
+      if (!small) { const hw = Math.min(360, hint.offsetWidth); strips(hint, tx + 4, Math.min(H - 90, H / 2 + 170), hw, 2, () => ({ dx: 0, dy: 0, a: vis * 0.7 })); }
       ctx.globalAlpha = 1;
     }
   }
