@@ -91,6 +91,11 @@ public enum AideSettings {
     public static func migrateWakeWordDefault(existingUser: Bool) {
         if existingUser, d.object(forKey: "wakeWordEnabled") == nil { d.set(true, forKey: "wakeWordEnabled") }
     }
+    /// 메뉴바(상단바)에 Aide 아이콘 보이기. 끄면 Dock 에 보이고, Dock 아이콘을 누르면 메인 창이 열린다.
+    public static var showMenuBarIcon: Bool {
+        get { d.object(forKey: "showMenuBarIcon") as? Bool ?? true }
+        set { d.set(newValue, forKey: "showMenuBarIcon") }
+    }
     /// 도구: true = 스킬·브라우저·웹·셸 등 전부, false = 빠르게(화면 조작만)
     public static var fullTools: Bool {
         get { d.object(forKey: "fullTools") as? Bool ?? true }

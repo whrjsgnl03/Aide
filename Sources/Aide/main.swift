@@ -12,5 +12,6 @@ if CommandLine.arguments.contains("--chrome-mcp") {
 let app = NSApplication.shared
 let delegate = MainActor.assumeIsolated { AppDelegate() }
 app.delegate = delegate
-app.setActivationPolicy(.accessory)
+// 메뉴바 아이콘을 끈 사람은 Dock 으로 들어온다
+app.setActivationPolicy(AideSettings.showMenuBarIcon ? .accessory : .regular)
 app.run()

@@ -13,6 +13,10 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     var onWakeWordToggled: ((Bool) -> Void)?
     var onRunRoutine: ((Routine) -> Void)?
     var onOpenMain: ((MainSection?) -> Void)?
+    var onHideIcon: (() -> Void)?
+
+    /// 메뉴바 아이콘 보이기/숨기기 (설정 따라)
+    func applyIconVisibility() { item.isVisible = AideSettings.showMenuBarIcon }
     var onUndo: ((ActionRecord) -> Void)?
 
     init(session: SessionController, connections: Connections, notify: @escaping (String) -> Void) {
@@ -25,6 +29,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         menu.delegate = self
         item.menu = menu
         refresh()
+        applyIconVisibility()
     }
 
     /// 메뉴바 아이콘 (A + 음파, 흑백 템플릿 — 다크/라이트 모드에 맞춰 색이 바뀐다)
@@ -219,6 +224,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         auto.state = AideSettings.autoUpdate ? .on : .off
         menu.addItem(header("Aide \(up.currentVersion)"))
         add(menu, L("설정 도우미…", "Setup Guide…"), #selector(setupGuide))
+        add(menu, L("메뉴바에서 숨기기 (Dock 에서 열기)", "Hide from Menu Bar (open from Dock)"), #selector(hideIcon))
         add(menu, L("Aide 종료", "Quit Aide"), #selector(quit))
     }
 
@@ -280,6 +286,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     }
 
     @objc private func openMain() { onOpenMain?(nil) }
+    @objc private func hideIcon() { onHideIcon?() }
     @objc private func openSettings() { onOpenMain?(.settings) }
     @objc private func runRoutine(_ s: NSMenuItem) {
         let list = Routines.load()

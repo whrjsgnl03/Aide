@@ -95,6 +95,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard let self else { return }
             if on { if !self.wake.isRunning { self.wake.start() } } else { self.wake.stop() }
         }
+        a.menuBarIconToggled = { [weak self] on in self?.setMenuBarIcon(on) }
         a.voiceChanged = { [weak self] in self?.speaker.warmUpIfLocal(); self?.speaker.warmAcks() }
         a.runRoutine = { [weak self] r in self?.runFromMenu(Routines.prompt(for: r), shownAs: r.name) }
         a.undo = { [weak self] rec in
@@ -103,6 +104,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         a.notify = { [weak self] in self?.notify($0) }
         a.setupGuide = { [weak self] in self?.showSetupGuide() }
         MainWindow.show(session: session, conversations: conversations, orb: orb, connections: connections, actions: a, section: section)
+    }
+
+    /// 메뉴바 아이콘 켜고 끄기. 끄면 Dock 에 보인다(그래야 다시 열 수 있다).
+    func setMenuBarIcon(_ on: Bool) {
+        AideSettings.showMenuBarIcon = on
+        menu.applyIconVisibility()
+        NSApp.setActivationPolicy(on && !MainWindow.isVisible ? .accessory : .regular)
+        AideLog.write("menu: 메뉴바 아이콘 \(on ? "켬" : "끔")")
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
@@ -276,6 +285,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.onProviderPicked = { [weak self] p in self?.switchProvider(p) }
         menu.onSetupGuide = { [weak self] in self?.showSetupGuide() }
         menu.onOpenMain = { [weak self] s in self?.openMain(s) }
+        menu.onHideIcon = { [weak self] in
+            self?.setMenuBarIcon(false)
+            self?.openMain(.settings)   // 다시 켜는 곳을 바로 보여 준다
+        }
         menu.onRunRoutine = { [weak self] r in self?.runFromMenu(Routines.prompt(for: r), shownAs: r.name) }
         menu.onUndo = { [weak self] rec in
             self?.runFromMenu(ActionLog.undoPrompt(rec), shownAs: L("되돌리기: \(rec.request)", "Undo: \(rec.request)"))

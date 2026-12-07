@@ -374,6 +374,7 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
 - `Sources/Aide/MainWindow.swift`. 여는 법: 메뉴 맨 위 **Aide 열기…(⌘O)** / **설정…(⌘,)**, Finder·Spotlight 로 Aide 를 다시 열 때(`applicationShouldHandleReopen`). 창이 떠 있는 동안만 `.regular`(Dock·⌘Tab 에 보임), 닫으면 `.accessory` 로 돌아간다. 크기·자리 기억(`AideMainWindow`).
 - 디자인: 항상 다크, 검정 + 물방울 색 빛 4개(`Aurora`, 웹사이트 `.aurora` 와 같은 색) + 유리판(`.glass()`), 강조는 청록→보라→분홍 그라데이션(`Tone.flow`). 아이콘 카드 금지 — 이동은 글자 목록 + 왼쪽 그라데이션 막대. 왼쪽 위에 **진짜 물방울**(`OrbView`, 지금 AI 로고, 상태 따라 출렁임) + 상태 점.
 - 화면: ① 대화 — 대화방 목록(진짜 로고) + 메시지 + 입력칸(Enter 보내기, 바쁠 땐 멈춤 버튼). 메인 창에서 물으면 스크린샷 없이 `submitTyped`. 메인 창이 앞에 있으면 아래 말풍선은 안 띄움(`refreshBubble`, 알림·듣기는 예외) ② 루틴·예약 — 목록·실행·지우기, **직접 만들기/직접 예약** 폼(시각만 고르고 지났으면 내일) ③ 한 일 — 시간순 타임라인 + 되돌리기 ④ 설정 — AI(로고 선택·모델·생각 수준·도구), 목소리(읽기·목소리 고르기=미리 듣기·API 키), 호출어·언어, 연결·권한(상태 점 + 열기/설치), 업데이트. 메뉴바 메뉴의 설정은 그대로 둠.
+- **메뉴바 아이콘 켜고 끄기** (`AideSettings.showMenuBarIcon`, 기본 켜짐): 메인 창 › 설정 › 부르는 법 의 스위치, 또는 메뉴 › "메뉴바에서 숨기기"(누르면 숨기고 메인 창 설정을 바로 연다). 끄면 `statusItem.isVisible = false` + 활성화 정책 `.regular`(Dock 에 보임) — 켤 때부터(`main.swift`) 그렇게 시작하고, 메인 창을 닫아도 `.accessory` 로 안 돌아간다. Dock 아이콘 누르기 = `applicationShouldHandleReopen` → 메인 창. ⌥·⌥⌘·호출어는 아이콘과 상관없이 그대로 된다.
 - `MainModel` 이 1.5초마다 파일·상태를 다시 읽는다(창 열린 동안만).
 - 모양 확인: `.build/debug/Aide --render-main out.png [chat|auto|activity|settings] [ko|en] [--sample]` — 화면 밖 창을 찍는다(사용자 화면에 안 뜸, 포커스 안 뺏음). `--sample` 은 루틴·예약·한 일 예시를 메모리에만 넣는다(**진짜 파일을 건드리지 말 것** — 설치된 Aide 가 읽는다). 끝나면 `defaults delete Aide appLanguage`.
 
@@ -630,6 +631,8 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
    - 검증: 빌드·테스트 286개 통과. `--render-main` 으로 네 화면(빈 상태 + `--sample` 채운 상태) 캡처해 확인. 정식 설치·재시작(본체 pid 85009), DMG 새로 만듦.
    - 미확인: 실제로 창을 열어 눌러 보기(창이 앞으로 오며 포커스를 가져가서 안 함 — §3-3), 창 안 물방울이 실제로 출렁이는지(캡처는 정지 화면), 대화 입력·멈춤, 설정 바꾸기·목소리 미리 듣기, 직접 예약 폼, Dock 아이콘 전환, 영어 화면.
    - 시험하다 배운 것: 예시 데이터를 진짜 `routines.json` 등에 쓰려다 막힘 → 설치된 Aide 가 그 파일을 읽어 실제로 울릴 수 있으니 스냅숏 안 메모리로만(`--sample`).
+
+48. **메뉴바 아이콘 켜고 끄기** (사용자: "그 상단바에 넣는걸 on/off해서 쓸 수 있게 해줘"): `Settings.swift`(`showMenuBarIcon`), `main.swift`(시작 정책), `MenuBarController`(`applyIconVisibility`, "메뉴바에서 숨기기"), `AppDelegate.setMenuBarIcon`, `MainWindow`(설정 스위치, 닫을 때 정책, 스냅숏 `--tall`). 끄면 Dock 으로 — 아이콘이 없어도 다시 열 수 있게. 검증: 빌드·테스트 286개, `--render-main … --tall` 로 스위치 확인, 정식 설치·재시작, DMG. 미확인: 실제로 껐다 켜기(메뉴바·Dock 이 바뀌는 것)는 눈으로 안 봄.
 
 ### 2026-12-07 (Gemini 4 Neon)
 1. **배포 사이트 첫 화면 레이아웃·다운로드 버튼·스크롤 안내 추가** (사용자 요청: 알림 받기 → 다운로드 버튼, 첫 화면 요소 조금 내리기, 아래 "스크롤을 통해 설명 듣기" + 화살표)

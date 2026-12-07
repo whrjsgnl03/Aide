@@ -34,6 +34,7 @@ struct MainActions {
     var deleteRoom: (UUID) -> Void = { _ in }
     var switchProvider: (Provider) -> Void = { _ in }
     var wakeToggled: (Bool) -> Void = { _ in }
+    var menuBarIconToggled: (Bool) -> Void = { _ in }
     var voiceChanged: () -> Void = {}
     var runRoutine: (Routine) -> Void = { _ in }
     var undo: (ActionRecord) -> Void = { _ in }
@@ -167,8 +168,8 @@ enum MainWindow {
         NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: w, queue: .main) { _ in
             MainActor.assumeIsolated {
                 model?.stopPolling()
-                // 창이 없으면 다시 메뉴바 앱으로 (Dock 아이콘 숨김)
-                NSApp.setActivationPolicy(.accessory)
+                // 창이 없으면 다시 메뉴바 앱으로 (Dock 아이콘 숨김) — 메뉴바 아이콘을 껐으면 Dock 에 남는다
+                if AideSettings.showMenuBarIcon { NSApp.setActivationPolicy(.accessory) }
             }
         }
         window = w
@@ -1030,6 +1031,12 @@ struct SettingsPane: View {
             }))
             .toggleStyle(.switch).labelsHidden().tint(Tone.violet)
         }
+        row(L("메뉴바에 아이콘 보이기", "Show in menu bar"),
+            L("끄면 화면 위 상단바에서 빠지고 Dock 에 보여요. Dock 아이콘을 누르면 이 창이 열려요.",
+              "When off, Aide leaves the menu bar and lives in the Dock. Click the Dock icon to open this window.")) {
+            Toggle("", isOn: Binding(get: { AideSettings.showMenuBarIcon }, set: { model.act.menuBarIconToggled($0); model.tick += 1 }))
+                .toggleStyle(.switch).labelsHidden().tint(Tone.violet)
+        }
         row(L("언어", "Language"), L("메뉴·창·AI 답·음성 인식이 함께 바뀌어요.", "Changes menus, windows, AI answers and speech recognition."), divider: false) {
             Picker("", selection: Binding(get: { AppLanguage.chosen?.rawValue ?? "" }, set: { model.setLanguage(AppLanguage(rawValue: $0)) })) {
                 Text(L("맥 설정 따르기", "Same as Mac")).tag("")
@@ -1130,6 +1137,7 @@ enum MainSnapshot {
                                       answer: L("답장 칸에 써 두었어요. 보내기는 누르지 않았어요.", "Drafted it. I didn't press Send."))]
         }
         let w = MainWindow.makeWindow(rootView: MainView(model: m, conversations: Conversations(), orb: OrbModel()))
+        if args.contains("--tall") { w.setContentSize(NSSize(width: 1060, height: 1500)) }
         w.setFrameOrigin(NSPoint(x: -6000, y: -6000))
         w.orderFrontRegardless()
         RunLoop.main.run(until: Date().addingTimeInterval(2))
