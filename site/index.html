@@ -302,6 +302,15 @@
   .mbubble.you::before { content: "🎙 "; font-style: normal; }
   .mbubble.aide { color: #fff; background: linear-gradient(140deg, rgba(40,70,80,.9), rgba(55,45,100,.9)); }
   .mbubble.ask { box-shadow: 0 0 0 2px rgba(254,188,46,.5); }
+  /* 데모 고정: 섹션에 닿으면 화면이 멈추고 다섯 장면을 다 보여 준 뒤 풀린다 (demo.js) */
+  .demo-pinned #demo { height: 165vh; padding: 0; }
+  .demo-pinned .demo-pin { position: sticky; top: 0; height: 100vh; display: flex; align-items: center; justify-content: center; padding-top: 64px; box-sizing: border-box; }
+  .demo-pinned .demo-panel { transform-origin: 50% 50%; flex: none; }
+  .demo-panel { position: relative; }
+  .demo-skip { position: absolute; top: 22px; right: 24px; z-index: 4; padding: 8px 16px; border-radius: 999px; font: inherit; font-size: 14px; color: var(--ink); cursor: pointer;
+               background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.18); }
+  .demo-skip:hover { background: rgba(255,255,255,.14); }
+  .demo-skip[hidden] { display: none; }
   .demo-note { margin: 18px 0 0; font-size: 14px; color: var(--soft); }
   /* ── 비교 ── */
   .plainpanel { padding-top: 24px; padding-bottom: 24px; }
@@ -384,7 +393,8 @@
   </header>
 </div>
 
-<section id="demo"><div class="glass panel">
+<section id="demo"><div class="demo-pin"><div class="glass panel demo-panel">
+  <button class="demo-skip" id="demoSkip" type="button" hidden></button>
   <h2 data-t="d.title">이렇게 시켜요</h2>
   <p class="sub" data-t="d.sub">명령을 눌러 보세요. 말하면 Aide가 화면을 보고, 누르고, 입력하고, 그리고, 답해요.</p>
   <div class="demo-body">
@@ -398,7 +408,7 @@
     </div>
   </div>
   <p class="demo-note" data-t="d.note">예시 화면이에요 — 실제 Aide가 하는 순서를 단순하게 다시 그렸어요. 진짜 앱은 지금 보고 있는 실제 창에서 이렇게 움직여요.</p>
-</div></section>
+</div></div></section>
 
 <section id="story">
   <div class="story-pin">

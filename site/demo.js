@@ -74,6 +74,8 @@
     cmdsEl.querySelectorAll("button").forEach(b => b.onclick = () => play(+b.dataset.i, true));
   }
 
+  const kScale = () => (screen.getBoundingClientRect().width / screen.offsetWidth) || 1;
+
   // ── 재생
   let run = 0, cur = 0, auto = true, visible = false;
   class Stop extends Error {}
@@ -83,14 +85,15 @@
       wait: async ms => { await new Promise(r => setTimeout(r, reduce ? ms * 0.3 : ms)); alive(); },
       one: s => screen.querySelector(s), all: s => [...screen.querySelectorAll(s)],
       async cursorTo(el, fx = 0.15) {
-        const r = el.getBoundingClientRect(), b = screen.getBoundingClientRect();
-        cursor.style.left = (r.left - b.left + r.width * fx) + "px"; cursor.style.top = (r.top - b.top + r.height * 0.55) + "px";
+        const r = el.getBoundingClientRect(), b = screen.getBoundingClientRect(), k = kScale();
+        cursor.style.left = (r.left - b.left + r.width * fx) / k + "px"; cursor.style.top = (r.top - b.top + r.height * 0.55) / k + "px";
         cursor.classList.add("on"); await c.wait(650);
       },
       click() { cursor.classList.remove("click"); void cursor.offsetWidth; cursor.classList.add("click"); },
       async type(el, text) { el.classList.add("focus"); for (const ch of text) { el.textContent += ch; await c.wait(45); } el.classList.remove("focus"); },
       circle(sel, pad = 1.5) {
-        const el = screen.querySelector(sel), r = el.getBoundingClientRect(), b = screen.getBoundingClientRect();
+        const el = screen.querySelector(sel), b = screen.getBoundingClientRect(), k = kScale(), r0 = el.getBoundingClientRect();
+        const r = { left: (r0.left - b.left) / k + b.left, top: (r0.top - b.top) / k + b.top, width: r0.width / k, height: r0.height / k };
         const w = r.width * pad + 16, h = r.height * pad + 14;
         const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
         svg.setAttribute("class", "m-circle"); svg.setAttribute("width", w); svg.setAttribute("height", h);
@@ -123,9 +126,56 @@
       await c.say(T(s.ans), "aide" + (s.ask ? " ask" : ""));
       drop.className = "mdrop on";
       cmdsEl.children[i].classList.add("done");
-      await c.wait(s.ask ? 3200 : 2600);
-      if (auto && visible) play((i + 1) % S.length);
+      seenNow.add(i); updateSkip();
+      if (locked && seenNow.size >= S.length) { await c.wait(2200); unlock(true); return; }
+      await c.wait(locked ? 1500 : s.ask ? 3200 : 2600);
+      if (locked) { const nx = [...S.keys()].map(k => (i + 1 + k) % S.length).find(k => !seenNow.has(k)); play(nx ?? (i + 1) % S.length); }
+      else if (auto && visible) play((i + 1) % S.length);
     } catch (e) { if (!(e instanceof Stop)) throw e; }
+  }
+
+  // ── 고정: 섹션 맨 위가 화면 맨 위에 닿으면 멈추고(아래로만 막음), 다섯 장면을 다 보면 풀린다.
+  //    위로는 언제든 갈 수 있고, "건너뛰기"·Esc 로 바로 빠져나간다. 움직임 줄이기면 고정하지 않는다.
+  const pin = !reduce, panel = root.querySelector(".demo-panel"), skip = $("#demoSkip");
+  const seenNow = new Set();
+  let locked = false, done = false, lastY = scrollY, navJump = 0;
+  const lockY = () => root.getBoundingClientRect().top + scrollY;
+  function fit() {   // 패널이 화면보다 크면 줄여서 한 화면에 다 보이게
+    if (!pin) return;
+    panel.style.transform = "";
+    const room = innerHeight - 64 - 24, k = Math.min(1, room / panel.offsetHeight);
+    panel.style.transform = k < 1 ? `scale(${k})` : "";
+  }
+  function updateSkip() {
+    skip.hidden = !locked;
+    skip.textContent = (lang() === "ko" ? "건너뛰기 ↓ · " : "Skip ↓ · ") + `${Math.min(seenNow.size + 1, S.length)}/${S.length}`;
+  }
+  function lock() {   // 멈추는 순간 첫 장면부터 다시 — 다섯 개를 처음부터 끝까지 보게
+    locked = true; scrollTo(0, lockY()); seenNow.clear(); visible = true; updateSkip(); play(0);
+  }
+  function unlock(finished) { locked = false; done = true; updateSkip(); if (finished) scrollBy({ top: innerHeight * 0.4, behavior: "smooth" }); }
+  if (pin) {
+    document.documentElement.classList.add("demo-pinned");
+    fit(); addEventListener("resize", fit); addEventListener("load", fit);
+    document.addEventListener("click", e => { const a = e.target.closest('a[href^="#"]'); if (a) navJump = performance.now(); });
+    addEventListener("scroll", () => {
+      const y = scrollY, L = lockY();
+      if (!locked && !done && performance.now() - navJump > 1200 && lastY < L - 1 && y >= L - 1) lock();
+      else if (locked && y > L + 1) scrollTo(0, L);                       // 아래로는 못 감
+      else if (locked && y < L - innerHeight * 0.25) { locked = false; updateSkip(); }   // 위로 나가면 풀림(다시 오면 또 멈춤)
+      lastY = scrollY;
+    }, { passive: true });
+    const down = dy => locked && dy > 0;
+    addEventListener("wheel", e => { if (down(e.deltaY)) e.preventDefault(); }, { passive: false });
+    let ty = 0;
+    addEventListener("touchstart", e => { ty = e.touches[0].clientY; }, { passive: true });
+    addEventListener("touchmove", e => { if (down(ty - e.touches[0].clientY)) e.preventDefault(); }, { passive: false });
+    addEventListener("keydown", e => {
+      if (!locked) return;
+      if (e.key === "Escape") { unlock(false); return; }
+      if ([" ", "PageDown", "ArrowDown", "End"].includes(e.key) && !e.target.closest("input,textarea,button")) e.preventDefault();
+    });
+    skip.onclick = () => { unlock(false); scrollBy({ top: innerHeight * 0.7, behavior: "smooth" }); };
   }
 
   new IntersectionObserver(([e]) => {
@@ -136,6 +186,6 @@
 
   // 재생 전에도 빈 상자로 보이지 않게 첫 장면 화면을 미리 깔아 둔다
   const still = () => { if (!visible) { screen.innerHTML = S[cur].screen(); title.textContent = S[cur].win; } };
-  window.aideDemo = { relang() { renderCmds(); still(); if (visible) play(cur); } };
+  window.aideDemo = { relang() { renderCmds(); still(); updateSkip(); fit(); if (visible) play(cur); } };
   renderCmds(); still();
 })();
