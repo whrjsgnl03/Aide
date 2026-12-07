@@ -12,7 +12,7 @@
   const T = (k, e) => (ko() ? k : e);
   const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
   const ss = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
-  const N = 6, BAND = 0.9;
+  const N = 6, BAND = 1.5;   // 장면 하나 = 화면 높이 1.5배 스크롤 (0.9 는 너무 민감했음)
 
   // ───────── 캔버스 안의 진짜 HTML ─────────
   const pin = document.createElement("div"); pin.className = "hic-pin";
@@ -71,6 +71,15 @@
 
   const top0 = () => story.getBoundingClientRect().top + scrollY;
   const prog = () => (scrollY - top0()) / (BAND * innerHeight);
+  // 스크롤을 그대로 따라가지 않고 부드럽게 쫓아간다 — 휠을 확 굴려도 장면이 툭 건너뛰지 않게
+  let ps = null, lastT = performance.now();
+  function smoothProg() {
+    const now = performance.now(), dt = Math.min(0.1, (now - lastT) / 1000); lastT = now;
+    const target = prog();
+    if (ps === null || Math.abs(target - ps) > 3) ps = target;   // 멀리 점프(메뉴 링크 등)는 바로
+    else ps += (target - ps) * Math.min(1, dt * 4);
+    return ps;
+  }
 
   // 띠 하나의 흔들림: 마우스 근처는 물처럼 밀리고, 누른 자리에서 물결
   function wobble(cx, cy, x0, x1) {
@@ -125,7 +134,7 @@
     ctx.reset(); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     mouse.sx += (mouse.x - mouse.sx) * 0.18; mouse.sy += (mouse.y - mouse.sy) * 0.18;
     if (mouse.x < -999) mouse.sx = mouse.sy = -9999;
-    const p = prog(), small = W < 860;
+    const p = smoothProg(), small = W < 860;
 
     // 자리: 넓으면 왼쪽 글 · 오른쪽 맥 화면, 좁으면 위 화면 · 아래 글
     const mw = small ? Math.min(W - 32, 520) : Math.min(560, W * 0.46);
