@@ -100,25 +100,24 @@
   .skip:focus { top: 16px; }
   :focus-visible { outline: 2px solid #9fe7f0; outline-offset: 3px; border-radius: 8px; }
   .download:focus-visible, .lang:focus-visible { outline-offset: 4px; border-radius: 999px; }
-  footer .maker { flex-basis: 100%; font-size: 13px; color: var(--faint); }
+  footer .maker { flex-basis: 100%; font-size: 14px; color: var(--soft); }
   footer .maker a { color: var(--soft); }
   .hero { display: grid; grid-template-columns: 1.05fr .95fr; gap: 40px; align-items: center; padding: 72px 0 80px; }
-  h1 { font-size: clamp(42px, 6.4vw, 72px); line-height: 1.05; letter-spacing: -.03em; margin: 0 0 20px; font-weight: 750; }
-  h1 .shine { background: var(--rim); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  h1 { font-size: clamp(40px, 5.6vw, 68px); line-height: 1.05; letter-spacing: -.03em; margin: 0 0 20px; font-weight: 750; }
+  h1 .shine { white-space: nowrap; background: var(--rim); -webkit-background-clip: text; background-clip: text; color: transparent; }
   .lede { font-size: 19px; color: var(--soft); margin: 0 0 32px; max-width: 30em; }
   .cta { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; }
   .download {
     display: inline-flex; align-items: center; gap: 12px; padding: 16px 28px; border-radius: 999px;
     color: #fff; text-decoration: none; font-weight: 650; font-size: 17px;
-    background: linear-gradient(140deg, rgba(84,204,219,.28), rgba(143,120,245,.26) 50%, rgba(245,133,194,.24));
+    background: linear-gradient(140deg, rgba(63,184,200,.92), rgba(125,99,232,.92) 55%, rgba(216,99,168,.9));
     transition: transform .2s cubic-bezier(.2,.8,.2,1.2), box-shadow .2s;
   }
   .download.glass { box-shadow: inset 0 1px 0 rgba(255,255,255,.45), inset 0 -10px 24px -12px rgba(143,120,245,.6), 0 18px 50px -12px rgba(143,120,245,.55); }
   .download:hover { transform: translateY(-2px) scale(1.02); }
   .download:active { transform: scale(.98); }
   .download svg { width: 20px; height: 20px; }
-  .download.soon { background: linear-gradient(140deg, rgba(255,255,255,.10), rgba(255,255,255,.04)); }
-  .download .meta { font-weight: 500; font-size: 13px; opacity: .7; }
+  .download .meta { font-weight: 550; font-size: 14px; opacity: .92; }
   .ghost { color: var(--soft); font-size: 15px; text-decoration: none; border-bottom: 1px solid rgba(255,255,255,.18); padding-bottom: 2px; }
   .ghost:hover { color: var(--ink); }
   .fine { margin-top: 18px; font-size: 14px; color: var(--soft); }
@@ -126,7 +125,7 @@
   .stage { position: relative; display: flex; flex-direction: column; align-items: center; }
   #drop { width: min(440px, 82vw); aspect-ratio: 1; touch-action: none; cursor: pointer; }
   .caption {
-    min-height: 46px; margin-top: 4px; padding: 11px 20px; border-radius: 999px;
+    min-height: 46px; margin-top: -26px; position: relative; z-index: 1; padding: 11px 20px; border-radius: 999px;
     font-size: 15px; color: var(--soft); text-align: center; max-width: 92%; transition: color .2s;
   }
   .caption.live { color: var(--ink); }
@@ -142,7 +141,7 @@
              background: linear-gradient(180deg, rgba(143,120,245,.55), rgba(143,120,245,.2)); }
 
   /* 섹션 = 큰 유리판 */
-  section { padding: 18px 0; }
+  section { padding: 36px 0; }
   .panel { max-width: 1080px; width: calc(100% - 48px); padding: 56px; border-radius: 36px; margin: 0 auto; }
   h2 { font-size: clamp(28px, 3.6vw, 40px); letter-spacing: -.02em; line-height: 1.2; margin: 0 0 12px; font-weight: 720; }
   .sub { color: var(--soft); margin: 0 0 36px; font-size: 17px; max-width: 36em; }
@@ -177,15 +176,15 @@
                         font-weight: 700; font-size: 14px; color: #fff; border: 1px solid rgba(255,255,255,.25);
                         background: linear-gradient(140deg, rgba(84,204,219,.5), rgba(143,120,245,.55) 60%, rgba(245,133,194,.5));
                         box-shadow: inset 0 1px 0 rgba(255,255,255,.5), 0 6px 16px -4px rgba(143,120,245,.7); }
-  ol.steps b { display: block; font-size: 16px; }
-  ol.steps span { color: var(--soft); font-size: 14.5px; }
+  ol.steps b { display: block; font-size: 17px; }
+  ol.steps span { color: var(--soft); font-size: 15.5px; line-height: 1.6; }
   .shot { width: 100%; border-radius: 16px; display: block; }
   .shotframe { padding: 10px; border-radius: 24px; }
   .shotcap { font-size: 13px; color: var(--faint); margin-top: 12px; text-align: center; }
 
   .twocol { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; }
   ul.plain { margin: 0; padding-left: 18px; color: var(--soft); font-size: 15px; }
-  ul.plain li { margin-bottom: 8px; }
+  ul.plain li { margin-bottom: 12px; font-size: 16px; line-height: 1.65; }
   ul.plain li::marker { color: var(--violet); }
   ul.plain b { color: var(--ink); }
 
@@ -195,11 +194,11 @@
   summary::-webkit-details-marker { display: none; }
   summary::after { content: "+"; color: var(--faint); font-weight: 400; font-size: 20px; line-height: 1; transition: transform .2s; }
   details[open] summary::after { transform: rotate(45deg); }
-  details p { margin: 10px 0 0; color: var(--soft); font-size: 15px; }
+  details p { margin: 10px 0 0; color: var(--soft); font-size: 16px; line-height: 1.65; }
 
   .final { text-align: center; margin: 18px auto 0; }
   .final .cta { justify-content: center; }
-  footer { padding: 36px 0 48px; color: var(--faint); font-size: 13px; }
+  footer { padding: 40px 0 56px; color: var(--soft); font-size: 14px; }
   footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
 
 
@@ -210,12 +209,14 @@
   .chap h2 { font-size: clamp(30px, 4.4vw, 56px); line-height: 1.12; margin: 0 0 14px; }
   .chap p { margin: 0; color: var(--soft); font-size: 18px; max-width: 26em; }
   .rail, .hint { display: none; }
-  .story-3d #story { height: calc(6 * 150vh + 100vh); padding: 0; }
+  .story-3d #story { height: calc(6 * 85vh + 100vh); padding: 0; }
+  .chap .ex { margin-top: 16px !important; display: inline-block; padding: 8px 14px; border-radius: 14px; font-size: 15px !important; color: var(--ink);
+              background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.12); }
   .chap p .ch { opacity: 0; transition: opacity .25s; }
   .chap p .ch.v { opacity: 1; }
   .voicebtn { display: none; }
-  .story-3d .voicebtn { display: inline-flex; align-items: center; gap: 8px; position: absolute; left: max(24px, calc(50vw - 516px)); bottom: 22px;
-                        padding: 9px 16px; border-radius: 999px; color: var(--soft); font: inherit; font-size: 13px; cursor: pointer; }
+  .story-3d .voicebtn { display: inline-flex; align-items: center; gap: 8px; position: absolute; left: max(24px, calc(50vw - 516px)); top: 96px;
+                        padding: 10px 18px; border-radius: 999px; color: var(--ink); font: inherit; font-size: 14.5px; cursor: pointer; }
   .voicebtn svg { width: 16px; height: 16px; }
   .voicebtn.on { color: #fff; background: linear-gradient(140deg, rgba(84,204,219,.3), rgba(143,120,245,.32), rgba(245,133,194,.28)); }
   .story-3d .story-pin { position: sticky; top: 0; height: 100vh; overflow: hidden; }
@@ -227,7 +228,7 @@
   .story-3d .rail { display: flex; flex-direction: column; gap: 10px; position: absolute; right: max(20px, calc(50vw - 560px)); top: 50%; transform: translateY(-50%); }
   .rail i { width: 6px; height: 6px; border-radius: 50%; background: rgba(255,255,255,.22); transition: all .35s; }
   .rail i.on { height: 22px; border-radius: 3px; background: linear-gradient(var(--teal), var(--violet), var(--pink)); box-shadow: 0 0 12px rgba(143,120,245,.8); }
-  .story-3d .hint { display: block; position: absolute; left: 0; right: 0; bottom: 28px; text-align: center; font-size: 13px; color: var(--faint); letter-spacing: .02em; }
+  .story-3d .hint { display: block; position: absolute; left: 0; right: 0; bottom: 28px; text-align: center; font-size: 14px; color: var(--soft); letter-spacing: .02em; }
   @media (max-width: 860px) {
     .story-3d .chap { left: 24px; right: 24px; width: auto; top: auto; bottom: 64px; text-align: center; transform: translateY(20px); }
     .story-3d .chap.on { transform: none; }
@@ -301,11 +302,12 @@
   .mbubble.you::before { content: "🎙 "; font-style: normal; }
   .mbubble.aide { color: #fff; background: linear-gradient(140deg, rgba(40,70,80,.9), rgba(55,45,100,.9)); }
   .mbubble.ask { box-shadow: 0 0 0 2px rgba(254,188,46,.5); }
-  .demo-note { margin: 18px 0 0; font-size: 13px; color: var(--faint); }
+  .demo-note { margin: 18px 0 0; font-size: 14px; color: var(--soft); }
   /* ── 비교 ── */
+  .plainpanel { padding-top: 24px; padding-bottom: 24px; }
   .cmp { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
-  .cmp > div { padding: 22px; border-radius: 20px; background: rgba(255,255,255,.03); border: 1px solid rgba(255,255,255,.07); }
-  .cmp b { font-size: 18px; } .cmp p { margin: 8px 0 0; color: var(--soft); font-size: 15px; }
+  .cmp > div { padding: 28px; border-radius: 24px; background: rgba(255,255,255,.045); border: 1px solid rgba(255,255,255,.1); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+  .cmp b { font-size: 20px; } .cmp p { margin: 10px 0 0; color: var(--soft); font-size: 16px; line-height: 1.6; }
   .cmp .me { background: linear-gradient(140deg, rgba(84,204,219,.14), rgba(143,120,245,.18), rgba(245,133,194,.12)); border-color: rgba(255,255,255,.18); }
   .cmp .me b { background: var(--rim); -webkit-background-clip: text; background-clip: text; color: transparent; }
   .prerelease { display: inline-block; margin: 0 0 14px; padding: 6px 14px; border-radius: 999px; font-size: 13px; color: #ffd78a; background: rgba(254,188,46,.1); border: 1px solid rgba(254,188,46,.3); }
@@ -401,12 +403,12 @@
 <section id="story">
   <div class="story-pin">
     <div class="chaps">
-      <div class="chap"><span class="num">01</span><h2 data-t="s.0t">부를 때만 나타나요</h2><p data-t="s.0p">평소엔 메뉴바에 조용히 있어요. 어떤 앱을 보고 있든 그 자리에서 불러요.</p></div>
-      <div class="chap"><span class="num">02</span><h2 data-t="s.1t">⌥ 길게 누르고 말하기</h2><p data-t="s.1p">떼면 질문이 가요. ⌥⌘ 는 글로 묻기, “하이 에이드”로 불러도 돼요.</p></div>
-      <div class="chap"><span class="num">03</span><h2 data-t="s.2t">보고 있는 화면을 같이 봐요</h2><p data-t="s.2p">“이거 뭐야?”가 그냥 통해요. Chrome은 사진 대신 글로 바로 읽어서 더 빨라요.</p></div>
-      <div class="chap"><span class="num">04</span><h2 data-t="s.3t">대신 클릭하고 입력해요</h2><p data-t="s.3p">내 마우스와 키보드는 그대로. 뒤에서 조용히 해요.</p></div>
-      <div class="chap"><span class="num">05</span><h2 data-t="s.4t">화면에 그려서 알려 줘요</h2><p data-t="s.4p">동그라미, 화살표, 번호로 “여기예요”.</p></div>
-      <div class="chap"><span class="num">06</span><h2 data-t="s.5t">쓰던 AI 구독 그대로</h2><p data-t="s.5p">Claude · Codex · Antigravity — API 키 없이, 기본 목소리까지 추가 요금 없어요. 설치는 2분 ↓</p></div>
+      <div class="chap"><span class="num">01</span><h2 data-t="s.0t">부를 때만 나타나요</h2><p data-t="s.0p">평소엔 메뉴바에 조용히 있어요. 어떤 앱을 보고 있든 그 자리에서 불러요.</p><p class="ex" data-t="s.0e">어디서든 — 문서 쓰다가, 영상 보다가, 터미널에서도 ⌥ 하나</p></div>
+      <div class="chap"><span class="num">02</span><h2 data-t="s.1t">⌥ 길게 누르고 말하기</h2><p data-t="s.1p">떼면 질문이 가요. ⌥⌘ 는 글로 묻기, “하이 에이드”로 불러도 돼요.</p><p class="ex" data-t="s.1e">예: ⌥ 누른 채 “이 메일 답장 써 줘” → 떼면 끝</p></div>
+      <div class="chap"><span class="num">03</span><h2 data-t="s.2t">보고 있는 화면을 같이 봐요</h2><p data-t="s.2p">“이거 뭐야?”가 그냥 통해요. Chrome은 사진 대신 글로 바로 읽어서 더 빨라요.</p><p class="ex" data-t="s.2e">예: “이 그래프 무슨 뜻이야?” · “이 오류 왜 나?”</p></div>
+      <div class="chap"><span class="num">04</span><h2 data-t="s.3t">대신 클릭하고 입력해요</h2><p data-t="s.3p">내 마우스와 키보드는 그대로. 뒤에서 조용히 해요.</p><p class="ex" data-t="s.3e">예: “이 양식 채워 줘” · “다운로드 폴더 정리해 줘”</p></div>
+      <div class="chap"><span class="num">05</span><h2 data-t="s.4t">화면에 그려서 알려 줘요</h2><p data-t="s.4p">동그라미, 화살표, 번호로 “여기예요”.</p><p class="ex" data-t="s.4e">예: “설정 버튼 어디야?” → 화면에 빨간 동그라미</p></div>
+      <div class="chap"><span class="num">06</span><h2 data-t="s.5t">쓰던 AI 구독 그대로</h2><p data-t="s.5p">Claude · Codex · Antigravity — API 키 없이, 기본 목소리까지 추가 요금 없어요. 설치는 2분 ↓</p><p class="ex" data-t="s.5e">오늘은 Claude, 내일은 Codex — 메뉴에서 바로 바꿔요</p></div>
     </div>
     <div class="rail" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
     <div class="hint" data-t="s.hint">물을 건드려 보세요 · 누르면 튀어요</div>
@@ -414,7 +416,7 @@
   </div>
 </section>
 
-<section id="compare"><div class="glass panel">
+<section id="compare"><div class="panel plainpanel">
   <h2 data-t="c.title">뭐가 달라요?</h2>
   <div class="cmp">
     <div><b data-t="c.1t">Siri</b><p data-t="c.1p">정해진 일(타이머, 메시지, 앱 열기)을 해요. 지금 보는 화면 속 버튼을 대신 누르진 못해요.</p></div>
@@ -436,7 +438,7 @@
     </ol>
   </div>
   <div>
-    <div class="shotframe glass"><img class="shot" id="shot" src="assets/setup-ko.png" alt="Aide 설정 도우미 화면" loading="lazy"></div>
+    <div class="shotframe glass"><img class="shot" id="shot" src="assets/setup-ko.png" alt="Aide 설정 도우미 화면" width="1200" height="904" decoding="async"></div>
     <div class="shotcap" data-t="i.cap">설정 도우미 — 단계를 끝낼수록 물방울이 차올라요</div>
   </div>
 </div></section>
@@ -508,6 +510,7 @@ const EN = {
   "c.3t": "Aide", "c.3p": "Call it from any app with ⌥, and it clicks, types and draws right in the screen you're looking at. On the subscription you already have.",
   "i.pre": "We're still preparing the first release. Once it's out, here's how to install it.",
   "dl.notify": "Get notified on GitHub", "dl.notifymeta": "· Watch › Releases",
+  "s.0e": "Anywhere — writing a doc, watching a video, in Terminal: just ⌥", "s.1e": "e.g. hold ⌥, “Draft a reply to this email” → let go, done", "s.2e": "e.g. “What does this chart mean?” · “Why this error?”", "s.3e": "e.g. “Fill in this form” · “Tidy up my Downloads folder”", "s.4e": "e.g. “Where's the settings button?” → a red circle on screen", "s.5e": "Claude today, Codex tomorrow — switch from the menu",
   "s.hint": "Touch the water · click to splash", "s.voice": "Read aloud",
   "nav.do": "What it does", "nav.install": "Install", "nav.faq": "FAQ",
   "hero.title": "Talk.<br><span class=\"shine\">Your Mac does it.</span>",
@@ -599,9 +602,10 @@ function showRelease() {
     } else { meta.textContent = ""; }
   });
 }
-fetch("https://api.github.com/repos/whrjsgnl03/Aide/releases/latest", { headers: { Accept: "application/vnd.github+json" } })
-  .then(r => r.ok ? r.json() : null)
-  .then(j => {
+// /releases/latest 는 릴리스가 없으면 404(콘솔 오류) → 목록을 받아 정식 버전 첫 번째를 고른다
+fetch("https://api.github.com/repos/whrjsgnl03/Aide/releases?per_page=10", { headers: { Accept: "application/vnd.github+json" } })
+  .then(r => r.ok ? r.json() : [])
+  .then(list => { const j = (list || []).find(x => !x.draft && !x.prerelease) || null;
     const asset = j && (j.assets || []).find(a => a.name === "Aide.dmg");
     release = asset ? { url: asset.browser_download_url, version: j.tag_name.replace(/^v/, ""),
                         size: Math.round(asset.size / 1e6) + " MB" } : null;
@@ -649,8 +653,10 @@ addEventListener("resize", resize); resize();
 let last = performance.now(), looping = false;
 function frame(now) {
   if (window.aideDrop.use3D) { ctx.clearRect(0, 0, canvas.width, canvas.height); return; }   // 3D 가 대신 그림
-  const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  if (!reduce) step(dt);
+  // rAF 시각이 직전 performance.now() 보다 이를 수 있다 → 음수 dt 면 sqrt 가 NaN 이 되어 물방울이 영영 사라짐
+  const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = Math.max(last, now);
+  if (!reduce && dt > 0) step(dt);
+  if (!Number.isFinite(modes[0].a)) for (const m of modes) m.a = m.va = m.c = m.vc = 0;
   const dpr = Math.min(devicePixelRatio || 1, 2);
   if (canvas.width !== Math.round(canvas.clientWidth * dpr)) resize();   // 크기가 늦게 정해져도 따라감
   const W = canvas.clientWidth, H = canvas.clientHeight, cx = W / 2, cy = H / 2, R = W * 0.3 * (1 + level * 0.05);

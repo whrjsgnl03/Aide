@@ -134,6 +134,8 @@
     if (!visible) run++;                                         // 화면 밖이면 멈춤
   }, { threshold: 0.35 }).observe(root.querySelector(".mac"));
 
-  window.aideDemo = { relang() { renderCmds(); if (visible) play(cur); } };
-  renderCmds();
+  // 재생 전에도 빈 상자로 보이지 않게 첫 장면 화면을 미리 깔아 둔다
+  const still = () => { if (!visible) { screen.innerHTML = S[cur].screen(); title.textContent = S[cur].win; } };
+  window.aideDemo = { relang() { renderCmds(); still(); if (visible) play(cur); } };
+  renderCmds(); still();
 })();

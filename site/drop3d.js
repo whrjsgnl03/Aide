@@ -14,6 +14,12 @@ function start() {
     renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: "high-performance" });
   } catch { return false; }
   if (!renderer.getContext()) return false;
+  // 소프트웨어 WebGL(GPU 없음)이면 3D 를 켜지 않는다 → 2D 물방울 + 글 목록 이야기로. 시험용으로 ?force3d 면 켬
+  try {
+    const gl = renderer.getContext(), ext = gl.getExtension("WEBGL_debug_renderer_info");
+    const name = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : "";
+    if (/swiftshader|llvmpipe|softpipe|software|basic render/i.test(name) && !/[?&]force3d/.test(location.search)) { renderer.dispose(); return false; }
+  } catch {}
 
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, small ? 1.5 : 1.75));
   renderer.setSize(innerWidth, innerHeight);
