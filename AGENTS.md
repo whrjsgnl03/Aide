@@ -651,6 +651,8 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
 
 55. **글로 물은 것도 읽기 + 떠 있는 창 음소거 버튼** (사용자: "텍스트로 친것도 말로 들을 수 있게 해줘 그리고 위에 새창 왼쪽에 음소거 버튼 만들어줘"): `SessionController.speakNew` 에서 `!currentTurnTyped` 조건 뺌(되물음 듣기 `onVoiceAnswer` 는 여전히 말로 물었을 때만). `ChatView` 머리의 새 대화 버튼 왼쪽에 스피커 버튼 — 누르면 `AideSettings.speakAnswers` 를 끄고(메뉴 "답 읽어 주기"와 같은 값) 읽던 것도 `speaker.stop()`, 음소거면 주황 `speaker.slash.fill`. 테스트 `typedAnswerIsNotSpoken` → `typedAnswerIsSpoken`. 검증: 빌드·테스트 286개, 정식 설치·재시작, DMG. 미확인: 버튼 모양(스냅숏 없음)·실제로 눌러 보기·글 질문 답이 소리로 나오는 것(사용자 확인).
 
+56. **문장마다 끊겨 읽음** (사용자: "왜 문장 문장을 끊어서 읽냐 킹받게"): 내장 목소리(Supertonic, 사용자 목소리 `local:M1`)가 만든 wav 마다 앞 581ms·뒤 546ms 무음 → 문장 사이 1.1초 끊김. `WAV.trimSilence`(앞 30ms·뒤 180ms만 남김)를 `SupertonicService.synthesize`·`--tts-test` 에 적용. 검증: 같은 문장 `--tts-test` 로 앞 29ms·뒤 180ms(길이 3.63→2.73초), 테스트 286개, 정식 설치·재시작, DMG. 미확인: 사용자 귀로 자연스러운지(말 끝이 잘리지 않는지).
+
 ### 2026-12-07 (Gemini 4 Neon)
 1. **배포 사이트 첫 화면 레이아웃·다운로드 버튼·스크롤 안내 추가** (사용자 요청: 알림 받기 → 다운로드 버튼, 첫 화면 요소 조금 내리기, 아래 "스크롤을 통해 설명 듣기" + 화살표)
    - 수정: `site/index.html`

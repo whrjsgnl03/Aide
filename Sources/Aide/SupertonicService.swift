@@ -27,7 +27,7 @@ final class SupertonicService {
             if self.isCurrent(gen), let e = self.loadedEngine() {
                 let t = Date()
                 do {
-                    let wav = try e.synthesize(text, voice: voice, lang: lang)
+                    let wav = WAV.trimSilence(try e.synthesize(text, voice: voice, lang: lang), sampleRate: e.sampleRate)
                     try WAV.write(wav, sampleRate: e.sampleRate, to: out)
                     url = out
                     AideLog.write(String(format: "로컬 음성 %.0fms · %@", Date().timeIntervalSince(t) * 1000, String(text.prefix(20))))
@@ -97,7 +97,7 @@ enum SupertonicSelfTest {
                 let wav = try e.synthesize(text, voice: voice, lang: lang)
                 let ms = Date().timeIntervalSince(t) * 1000
                 print(String(format: "%d회차 %.0fms → 소리 %.2fs", round, ms, Double(wav.count) / Double(e.sampleRate)))
-                if round == 3 { try WAV.write(wav, sampleRate: e.sampleRate, to: out) }
+                if round == 3 { try WAV.write(WAV.trimSilence(wav, sampleRate: e.sampleRate), sampleRate: e.sampleRate, to: out) }
             }
             exit(0)
         } catch { print("실패: \(error)"); exit(1) }
@@ -105,6 +105,17 @@ enum SupertonicSelfTest {
 }
 
 enum WAV {
+    /// 앞뒤 빈 소리 자르기 — Supertonic 은 문장마다 앞 0.58초·뒤 0.55초 무음이 붙어 문장 사이가 1초 넘게 끊겼다.
+    /// 앞은 30ms, 뒤는 문장 사이 자연스러운 숨 정도(180ms)만 남긴다.
+    static func trimSilence(_ s: [Float], sampleRate: Int, threshold: Float = 0.01,
+                            keepLead: Double = 0.03, keepTrail: Double = 0.18) -> [Float] {
+        guard let first = s.firstIndex(where: { abs($0) > threshold }),
+              let last = s.lastIndex(where: { abs($0) > threshold }) else { return s }
+        let a = max(0, first - Int(keepLead * Double(sampleRate)))
+        let b = min(s.count, last + 1 + Int(keepTrail * Double(sampleRate)))
+        return Array(s[a..<b])
+    }
+
     /// 16bit 모노 PCM wav
     static func write(_ samples: [Float], sampleRate: Int, to url: URL) throws {
         var d = Data()
