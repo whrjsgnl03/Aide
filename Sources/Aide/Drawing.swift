@@ -109,7 +109,27 @@ final class DrawingController {
         placeBoard(p)
     }
 
+    // 끌어서 옮긴 자리 (앱을 끌 때까지 기억 — 다음 그림도 거기에)
+    private var boardTopLeft: NSPoint?
+    private var boardDragStart: (topLeft: NSPoint, mouse: NSPoint)?
+
+    func boardDragChanged() {
+        guard let p = board else { return }
+        let m = NSEvent.mouseLocation   // 화면 절대 좌표로 계산해야 창이 움직여도 떨리지 않는다
+        if boardDragStart == nil { boardDragStart = (NSPoint(x: p.frame.minX, y: p.frame.maxY), m) }
+        guard let s = boardDragStart else { return }
+        let tl = NSPoint(x: s.topLeft.x + m.x - s.mouse.x, y: s.topLeft.y + m.y - s.mouse.y)
+        boardTopLeft = tl
+        p.setFrameTopLeftPoint(tl)
+    }
+
+    func boardDragEnded() { boardDragStart = nil }
+
     private func placeBoard(_ p: NSPanel) {
+        if let tl = boardTopLeft, NSScreen.screens.contains(where: { $0.frame.insetBy(dx: -40, dy: -40).contains(tl) }) {
+            p.setFrameTopLeftPoint(tl)   // 사용자가 옮겨 둔 자리 (화면을 빼서 사라졌으면 기본 자리로)
+            return
+        }
         let mouse = NSEvent.mouseLocation
         let screen = NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) } ?? NSScreen.main
         guard let vf = screen?.visibleFrame else { return }
@@ -130,7 +150,8 @@ final class DrawingController {
             p.hidesOnDeactivate = false
             p.contentView = NSHostingView(rootView: BoardView(model: boardModel, onClose: { [weak self] in
                 self?.boardModel.shapes.removeAll(); self?.board?.orderOut(nil)
-            }))
+            }, onDragChanged: { [weak self] in self?.boardDragChanged() },
+               onDragEnded: { [weak self] in self?.boardDragEnded() }))
             board = p
         }
         guard let p = board else { return }
@@ -179,10 +200,13 @@ struct ScreenDrawDismissView: View {
 struct BoardView: View {
     @ObservedObject var model: DrawingModel
     var onClose: () -> Void
+    var onDragChanged: () -> Void = {}
+    var onDragEnded: () -> Void = {}
 
     var body: some View {
         VStack(spacing: 6) {
             HStack {
+                Image(systemName: "line.3.horizontal").font(.system(size: 10, weight: .semibold)).foregroundStyle(.tertiary)
                 Text(L("그림판", "Board")).font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
                 Spacer()
                 Button(action: onClose) {
@@ -198,6 +222,12 @@ struct BoardView: View {
         }
         .padding(12)
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        // 어디를 잡아도 끌어서 옮긴다 (✕ 버튼 누르기는 그대로)
+        .contentShape(Rectangle())
+        .gesture(DragGesture(minimumDistance: 2, coordinateSpace: .global)
+            .onChanged { _ in onDragChanged() }
+            .onEnded { _ in onDragEnded() })
+        .help(L("끌어서 옮기기", "Drag to move"))
         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.white.opacity(0.08)))
     }
 }

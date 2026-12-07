@@ -266,6 +266,7 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
   - `screen`: 오른쪽 위 작은 floating 버튼 **`✕ 그림 지우기`**(`ScreenDrawDismissView`, non-activating `NSPanel`, `.statusBar + 1` — 그림 자체는 `ignoresMouseEvents = true`라 뒤 앱 클릭 통과)
   - `board`: 칠판 창 오른쪽 위 `✕` 버튼
   - 공통: **`Esc`** 키(듣기/작업/텍스트 입력 중이 아닐 때) 또는 새 질문 시작(`onClearDrawings`).
+- **그림판은 끌어서 옮길 수 있다**(2026-12-07~): 어디를 잡아도 됨(`BoardView` 의 `DragGesture` → `DrawingController.boardDragChanged`, 물방울 창과 같은 방식으로 `NSEvent.mouseLocation` 절대 좌표 사용). 옮긴 자리(`boardTopLeft`)는 앱을 끌 때까지 기억해서 다음 그림도 거기에 뜬다. 그 화면이 없어졌으면 기본 자리(말풍선 위 가운데).
 
 ### 8.5 물방울(음성 모드 로고) — 사용자가 많이 다듬은 부분
 - **Liquid Glass(`glassEffect`, `NSGlassEffectView`)는 non-activating 패널에서 회색 덩어리로 그려진다.** 쓰지 마라.
@@ -557,4 +558,7 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
    - 이미 돼 있던 것: ⌥ 누른 채 다른 키·마우스 클릭하면 듣기 취소.
    - 테스트 269개 통과. 정식 설치·재시작. 실제 ⌥ 눌러 보는 시험은 안 함(키 입력을 흉내 내면 사용자 키보드에 영향 → 단위 테스트로 대신).
    - 남은 관찰: 호출어 상시 대기가 계속 소리 나는 환경(음악·영상)에서 40초마다 인식기를 재활용(12-06 저녁 28번) — 배터리 영향 가능, 아직 손대지 않음.
+32. **그림판 끌어서 옮기기** (사용자: "그림판도 움직일 수 있도록 해줘")
+   - `Sources/Aide/Drawing.swift`: `BoardView` 전체에 끌기 제스처(✕ 는 그대로 눌림), 머리줄에 손잡이 표시, `boardTopLeft` 로 옮긴 자리 기억, `placeBoard` 가 그 자리를 우선.
+   - 검증: 빌드·테스트 269개 통과, Aide Dev 에서 AI 가 그림판에 동그라미·화살표를 그리는 것 확인. **끌어 옮기기 자체는 시험 못 함**(실제 마우스를 움직여야 해서) — 물방울 창과 같은 코드 방식. 정식 설치·재시작, DMG 새로 만듦.
 
