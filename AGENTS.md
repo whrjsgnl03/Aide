@@ -614,4 +614,7 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
    - 실행: `scripts/release.sh` → `dist/Aide.dmg`(389MB, 버전 1.0.0, `Aide Self Sign` 서명 검증 통과)를 `https://github.com/whrjsgnl03/Aide/releases/tag/v1.0.0` 로 발행.
    - 수정: `site/index.html` 바닥글에서 "첫 버전 준비 중" 문구 제거(한/영) 후 Vercel 재배포 및 GitHub 커밋·푸시.
    - 검증: `curl -sI -L .../releases/latest/download/Aide.dmg` → `HTTP/2 200`, `content-disposition: attachment; filename=Aide.dmg`, `388519424 bytes` 확인; GitHub API `/releases?per_page=10` 에서 `v1.0.0`·`389 MB` 정상 응답 확인.
+4. **GitHub `README.md` / `README.ko.md` 전면 리디자인** (사용자 요청: "md파일 더 꾸며줘 좀 조잡하다")
+   - 수정: `README.md`, `README.ko.md` — 앱 아이콘(`site/assets/icon-512.png`) 중앙 히어로 + `Aide.dmg` 원클릭 다운로드·웹사이트·플랫폼/Swift/MIT/언어 배지, 이모지 10줄 표 → 깔끔한 2열 하이라이트 그리드, GitHub 알림 콜아웃(`[!IMPORTANT]`/`[!NOTE]`), 설정 도우미 실제 스크린샷(`site/assets/setup-en.png`, `setup-ko.png`), `<kbd>` 단축키 표, 메뉴·빌드/폴더 구조는 접히는 `<details>`로 정리.
+   - 검증: GitHub 푸시 완료 (`README.md`, `README.ko.md`, `AGENTS.md`). 실제 GitHub 웹 렌더링은 저장소 페이지에서 확인.
 

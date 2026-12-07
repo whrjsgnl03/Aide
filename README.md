@@ -1,196 +1,182 @@
+<div align="center">
+
+<img src="site/assets/icon-512.png" width="112" height="112" alt="Aide">
+
 # Aide
 
-**Voice assistant for Mac. Hold ⌥ and talk — it sees your screen and does things for you.**
+**Talk. Your Mac does it.**<br>
+A voice assistant in your macOS menu bar — powered by the AI subscription you already have.
 
-**Website & download: https://aide-mauve.vercel.app** · [한국어 설명은 여기 → README.ko.md](README.ko.md)
+<p>
+  <a href="https://github.com/whrjsgnl03/Aide/releases/latest/download/Aide.dmg"><img src="https://img.shields.io/github/v/release/whrjsgnl03/Aide?label=Download%20Aide.dmg&style=for-the-badge&color=7d63e8&logo=apple&logoColor=white" alt="Download Aide.dmg"></a>
+  <a href="https://aide-mauve.vercel.app"><img src="https://img.shields.io/badge/Website-Live-18181b?style=for-the-badge&logo=vercel&logoColor=white" alt="Website"></a>
+</p>
 
-Aide lives in your menu bar. Ask a question out loud, and an AI answers — and reads the answer back to you.
-Ask it to *do* something ("open my last email", "fill this form", "find the cheapest one on this page"),
-and it looks at your screen and clicks and types for you.
+<p>
+  <img src="https://img.shields.io/badge/macOS-13%2B%20%C2%B7%20Apple%20Silicon-27272a?style=flat-square" alt="macOS 13+ Apple Silicon">
+  <img src="https://img.shields.io/badge/Swift-6-27272a?style=flat-square&logo=swift&logoColor=white" alt="Swift 6">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-27272a?style=flat-square" alt="MIT License"></a>
+  <a href="README.ko.md"><img src="https://img.shields.io/badge/%ED%95%9C%EA%B5%AD%EC%96%B4-README.ko.md-27272a?style=flat-square" alt="한국어 README"></a>
+</p>
 
-It runs on the AI subscription you already have (Claude Code, OpenAI Codex or Google Antigravity),
-so there are no API keys or per-request costs.
-
----
-
-## What it can do
-
-| | |
-|---|---|
-| 🎙 **Talk to it** | Hold **⌥ Option**, speak, let go. Or just say **"Hey Aide"**. |
-| ⌨️ **Type to it** | Press **⌥⌘ (Option + Command)** to open a chat window. Press again to close. |
-| 👀 **See your screen** | It sends a picture of the window you're looking at, so "what is this?" just works. |
-| 🖱 **Do things for you** | Clicks, types and moves through apps in the background, without taking over your mouse. |
-| 🌐 **Drive Chrome fast** | With the Aide Chrome extension it reads and clicks web pages directly — much faster than screenshots. |
-| ✏️ **Draw on screen** | It can circle, point and number things right on your screen, or sketch a diagram on a board. |
-| 🔊 **Read answers aloud** | Mac voices, a built-in offline voice (Supertonic 3), or Gemini / OpenAI voices with your own key. |
-| 💧 **Water-drop face** | While you talk, a water drop with the AI's logo floats on screen and ripples with your voice. Click it to open the chat. |
-| 🌏 **Korean / English** | The whole app — menus, the AI's answers, speech recognition, voices — switches between Korean and English. |
-| 💬 **Remembers conversations** | Each conversation is kept as a room you can go back to. Say "new conversation" to start fresh. |
-
-Press **Esc** any time to stop it.
+</div>
 
 ---
 
-## What you need
+Hold <kbd>⌥</kbd> anywhere on your Mac and speak. Aide looks at the window in front of you, answers aloud, and clicks, types, or draws right on your screen to get it done.
 
-- **A Mac with Apple Silicon** (M1 or later). Intel Macs are not supported yet.
-- **macOS** — built and tested on macOS 27. Older versions (from macOS 13) may work but are untested.
-- **At least one AI CLI, installed and logged in** (this is what Aide talks to):
-  - [Claude Code](https://docs.claude.com/en/docs/claude-code) — `claude`
-  - [OpenAI Codex CLI](https://github.com/openai/codex) — `codex`
-  - Google Antigravity CLI — `agy`
-- **[cua-driver](https://cua.ai)** — the tool that lets the AI see and control apps.
-  Aide can install it for you from the menu (*AI Connection › Install cua-driver*).
-- **Google Chrome** (optional) — for the fast browser extension.
+It runs directly on your existing **Claude Code**, **OpenAI Codex**, or **Google Antigravity** subscription — no API keys, no per-request billing, and no third-party server.
+
+---
+
+## Highlights
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <strong>Call from any app</strong><br>
+      Hold <kbd>⌥</kbd> to talk, press <kbd>⌥</kbd>+<kbd>⌘</kbd> to type, or enable hands-free <em>"Hey Aide"</em>. When Aide asks a follow-up question, it automatically listens for your reply.
+    </td>
+    <td width="50%" valign="top">
+      <strong>Sees &amp; controls your screen</strong><br>
+      Sends your active window automatically, then clicks and types in the background without stealing your mouse or keyboard focus.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <strong>Fast Chrome control</strong><br>
+      With the built-in Chrome extension, Aide reads pages as text and clicks elements directly in your logged-in Chrome — much faster than screenshots.
+    </td>
+    <td width="50%" valign="top">
+      <strong>Draws right on screen</strong><br>
+      Circles, arrows, highlights, and numbered callouts directly over any app, or a draggable sketch board for diagrams. Stays visible until you close it.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <strong>Built-in offline voice</strong><br>
+      Ships with <strong>Supertonic 3</strong> on-device TTS (free, offline, instant), plus macOS voices and optional Gemini / OpenAI voices using your own Keychain-stored key.
+    </td>
+    <td width="50%" valign="top">
+      <strong>Your AI, your language</strong><br>
+      Switch freely between Claude, Codex, and Antigravity without losing conversation history. Full Korean &amp; English support across UI, speech, and voices.
+    </td>
+  </tr>
+</table>
+
+> [!IMPORTANT]
+> **Safe by default.** Aide handles reversible tasks immediately, and **always asks first** before paying, sending messages or email, permanently deleting files, or submitting forms. Press <kbd>Esc</kbd> at any time to stop immediately.
 
 ---
 
 ## Install
 
-1. Download **`Aide.dmg`** from the [website](https://aide-mauve.vercel.app) or [Releases](https://github.com/whrjsgnl03/Aide/releases) and open it.
-2. Drag **Aide** into the **Applications** folder.
-3. Open Aide. Because the app is not notarized by Apple yet, macOS will block it the first time:
-   open **System Settings › Privacy & Security**, scroll down, and click **Open Anyway**.
-4. The Aide icon appears in the menu bar.
+1. **[Download `Aide.dmg`](https://github.com/whrjsgnl03/Aide/releases/latest/download/Aide.dmg)** (or visit the [website](https://aide-mauve.vercel.app) / [Releases](https://github.com/whrjsgnl03/Aide/releases)) and open it.
+2. Drag **Aide** into your **Applications** folder and launch it.
+3. Follow the built-in **Setup Guide** — one button per step with live status checks.
 
-### First-time setup
+> [!NOTE]
+> Because Aide is self-signed and not yet notarized by Apple, macOS blocks the very first launch. Open **System Settings › Privacy & Security**, scroll down, and click **Open Anyway**.
 
-A **Setup Guide** opens the first time you launch Aide and walks you through everything below, one button per step,
-with live checkmarks. You can reopen it any time from the menu (*Setup Guide…*). The steps:
+<div align="center">
+  <img src="site/assets/setup-en.png" width="660" alt="Aide Setup Guide">
+  <br>
+  <sub>The built-in Setup Guide walks you through permissions, AI login, cua-driver, and the optional Chrome extension.</sub>
+</div>
 
-1. **Permissions** — turn on each one Aide asks for:
-   - **Accessibility** (to see and control apps)
-   - **Microphone** (to hear you)
-   - **Speech Recognition** (to turn your voice into text)
-2. **AI Connection** — check that your CLI is found, then click **Test Connection**.
-   If cua-driver is missing, click **Install cua-driver** and follow the terminal window.
-3. **Check cua-driver permissions…** — cua-driver needs its own Accessibility and Screen Recording permissions.
-4. **Chrome Extension › Install…** (optional) — Chrome's extension page opens with instructions:
-   turn on *Developer mode*, click *Load unpacked*, paste the folder path (it's already copied), and select.
-   The menu shows **✓ connected** when it works.
-5. **Language** — *Same as Mac* by default. Pick **한국어** or **English** to change it.
+### Requirements
+
+- **Apple Silicon Mac** (M1 or later) · built for macOS 13+ (tested on macOS 27)
+- **At least one AI CLI** installed and logged in: [Claude Code](https://docs.claude.com/en/docs/claude-code) (`claude`), [OpenAI Codex](https://github.com/openai/codex) (`codex`), or Google Antigravity (`agy`)
+- **[cua-driver](https://cua.ai)** for screen viewing & control (one-click install inside the Setup Guide)
+- **Google Chrome** *(optional)* for the fast browser extension
 
 ---
 
-## How to use
+## Controls
 
-| Do this | To |
+| Action | Result |
 |---|---|
-| Hold **⌥** for a moment, speak, release | Ask by voice |
-| Say **"Hey Aide"** (or "하이 에이드"), then your question | Ask hands-free (off by default — turn it on in the Setup Guide or the menu) |
-| Press **⌥⌘** | Open / close the chat window |
-| Click the **water drop** | Open the chat window |
-| Drag the water drop | Move it |
-| Press **Esc** | Stop what it's doing |
-| Say or type **"new conversation"** | Start a fresh conversation |
+| Hold <kbd>⌥</kbd> · speak · release | Ask by voice |
+| Say **"Hey Aide"** *(or "하이 에이드")* | Hands-free voice call *(off by default — enable in Setup Guide or menu)* |
+| <kbd>⌥</kbd> + <kbd>⌘</kbd> | Toggle text chat window |
+| Click the **water drop** | Open chat window *(drag to reposition)* |
+| <kbd>Esc</kbd> | Stop current action or clear screen drawings |
+| Say or type **"new conversation"** | Start a fresh conversation room |
 
-Things to try:
-
-- "What's on my screen?"
-- "Summarize the page I'm reading in Chrome."
-- "Circle the settings button."
-- "Rename these files by date."
-- "Draw how TCP handshake works."
-
-Aide does most things without asking. It **always asks first** before anything you can't undo —
-paying, sending email or messages, permanently deleting files, or submitting forms.
+**Things to try:**
+> *"What's on my screen?"* · *"Summarize this Chrome tab in 3 lines."* · *"Circle the settings button."* · *"Rename these files by date."* · *"Draw how a TCP handshake works."*
 
 ---
 
-## Menu overview
+## Privacy & Updates
 
-- **AI** — pick Claude, Codex or AGY.
-- **Model** / **Thinking level** — faster or smarter. `low` is the default and fastest.
-- **Tools** — *Everything* (skills, browser, web search, shell, screen) or *Fast* (screen control only).
-- **"Hey Aide" wake word** — on/off.
-- **Read answers aloud** — on/off.
-- **Voice** — Mac voices, local Supertonic voices (built in, free, offline), Gemini or OpenAI voices (need your own API key, stored in the Mac's Keychain).
-- **Language** — Same as Mac / 한국어 / English.
-- **New Conversation**
-- **AI Connection** — where each CLI is, connection tests, custom paths.
-- **Chrome Extension** — install and status.
-- **Permissions** — quick links to System Settings.
+- **No backend server** — Speech recognition runs on-device via Apple `SFSpeechRecognizer`, and the built-in Supertonic 3 voice runs 100% offline.
+- **Direct to your AI only** — Your prompt and window screenshot go solely to the AI CLI you chose (`claude` / `codex` / `agy`).
+- **Local-only Chrome bridge** — The extension connects exclusively on `127.0.0.1` with a random per-install secret token (`0600`).
+- **Keychain storage** — Optional Gemini / OpenAI voice keys live in the macOS Keychain, never in plaintext files.
+- **Verified auto-updates** — Aide checks GitHub Releases daily and updates in the background when idle, only after verifying the new app is signed with the **exact same code-signing certificate**.
 
 ---
 
-## Updates
+<details>
+<summary><strong>Menu Bar Reference</strong></summary>
 
-Aide checks GitHub for a new version when it starts and once a day.
+<br>
 
-- When there's a new version, Aide tells you, and the menu shows **Install Aide x.y.z**.
-- With **Update Automatically** on (the default), it downloads the update in the background and installs it
-  the next time you haven't used Aide for 2 minutes. It restarts by itself.
-- Before installing, Aide checks that the new app is **signed with the same certificate** as the one you have.
-  If it isn't, the update is refused.
-- Turn **Update Automatically** off in the menu if you'd rather update by hand. You can always choose **Check for Updates…**.
+- **AI / Model / Thinking level** — Switch between Claude, Codex, and AGY, pick a model, and choose reasoning effort (`low` default for speed).
+- **Tools** — *Everything* (skills, Chrome, web search, shell, screen) or *Fast* (screen control only).
+- **"Hey Aide" wake word** — Toggle hands-free wake word listening.
+- **Read answers aloud / Voice** — Mac voices, built-in offline Supertonic 3, or Gemini / OpenAI voices.
+- **Language** — Same as Mac, 한국어, or English.
+- **AI Connection / Chrome Extension / Permissions / Setup Guide…** — Diagnostics, one-click installs, and System Settings shortcuts.
+- **Updates** — Automatic updates toggle and manual check.
 
-## Privacy and security
+</details>
 
-- Aide has **no server**. Your voice is turned into text **on your Mac** (Apple's on-device speech recognition when available).
-- Your question and a screenshot of the target window go **only to the AI CLI you chose** (Claude, Codex or AGY), under that service's own terms.
-- The built-in voice runs **fully offline**. Gemini / OpenAI voices send the answer text to that service.
-- API keys for voices are kept in the **macOS Keychain**, never in files.
-- Update checks only ask GitHub for the latest release; nothing about you is sent.
-- The Chrome extension talks to Aide **only on your own Mac** (`127.0.0.1`) and must present a random secret token. Nothing else on your network can reach it.
-- Aide only listens to the microphone while you hold ⌥. The "Hey Aide" wake word is **off by default**; if you turn it on, the microphone keeps listening for it (the orange mic dot in the menu bar shows this), and what it hears never leaves your Mac.
+<details>
+<summary><strong>Build from Source &amp; Project Layout</strong></summary>
 
----
+<br>
 
-## Build from source
-
-Requirements: Xcode (Swift 5.9+), Apple Silicon Mac.
+**Requirements:** Xcode (Swift 5.9+), Apple Silicon Mac.
 
 ```bash
 git clone https://github.com/whrjsgnl03/Aide.git
 cd Aide
 
 swift build                 # compile
-swift test                  # run the tests
+swift test                  # run all unit tests
 
-scripts/build-app.sh --dev  # test build → build.noindex/Aide Dev.app (separate settings, not installed)
-scripts/build-app.sh        # build and install → ~/Applications/Aide.app
-scripts/make-dmg.sh         # make the installer → dist/Aide.dmg
+scripts/build-app.sh --dev  # dev build → build.noindex/Aide Dev.app (isolated settings)
+scripts/build-app.sh        # build & install → ~/Applications/Aide.app
+scripts/make-dmg.sh         # package installer → dist/Aide.dmg
 ```
 
-To publish a new version: raise the number in `VERSION`, commit, then run
-`scripts/release.sh "what changed"`. It builds the DMG and creates the GitHub Release (`vX.Y.Z`) that installed copies update from.
-It refuses to run without the "Aide Self Sign" certificate, because auto-update only installs apps signed with the same certificate.
+- First app build runs `scripts/fetch-supertonic.sh` to download ONNX Runtime + Supertonic 3 models (~450 MB once into `build.noindex/vendor/`, git-ignored).
+- If a code-signing certificate named **`Aide Self Sign`** exists in your Keychain, builds sign with it so macOS permissions survive rebuilds.
+- Publishing a release: bump `VERSION`, commit, and run `scripts/release.sh "release notes"`.
 
-The first app build runs `scripts/fetch-supertonic.sh`, which downloads about 450 MB once
-(ONNX Runtime from Microsoft's official NuGet package, and the Supertonic 3 voice model from Hugging Face)
-into `build.noindex/vendor/`. These are not stored in git.
-
-Signing: if your Keychain has a code-signing certificate named **"Aide Self Sign"**, builds use it, so macOS
-permissions survive rebuilds. Otherwise the app is ad-hoc signed and you may need to re-grant permissions after each build.
-
-### Project layout
-
-```
-Sources/AideCore/     Logic with no UI — AI backends, prompts, wake word, voice choice, text cleanup (unit-tested)
-Sources/Aide/         The app — menu bar, windows, water drop, audio, speech, Chrome bridge, built-in voice engine
-Sources/COnnxRuntime/ ONNX Runtime C headers (the library itself is loaded at run time from the app bundle)
-site/                 The website (Vercel: `cd site && vercel deploy --prod`)
-Resources/            App icon, menu icon, Chrome extension
-scripts/              Build, DMG and download scripts
-Tests/AideCoreTests/  Tests
+```text
+Sources/AideCore/     Headless logic — AI backends, prompts, wake word, voice, updates (tested)
+Sources/Aide/         macOS app — menu bar, liquid orb, audio, speech, Chrome bridge, Supertonic engine
+Sources/COnnxRuntime/ ONNX Runtime C headers (libonnxruntime.dylib loaded at runtime from bundle)
+site/                 Landing page (Vercel: cd site && vercel deploy --prod)
+Resources/            App icon, menu bar icon, Chrome extension
+scripts/              Build, DMG, vendor fetch, and release scripts
+Tests/AideCoreTests/  Swift Testing suite
 ```
 
-**Working on Aide with an AI coding agent?** Read [`AGENTS.md`](AGENTS.md) first — it is the full hand-off
-document: how every part works, rules that must not be broken, past mistakes, and a log of every change.
+> Working on Aide with an AI coding agent? Read [`AGENTS.md`](AGENTS.md) first for architecture, strict rules, and full change history.
+
+</details>
 
 ---
 
-## License
+## License & Credits
 
-Aide's own code is released under the [MIT License](LICENSE).
-
-## Credits and licenses
-
-- **Supertonic 3** text-to-speech by [Supertone](https://github.com/supertone-inc/supertonic) —
-  inference code adapted from their official Swift example (MIT). The voice model is under the
-  **BigScience Open RAIL-M** license, which includes use restrictions that apply to anyone using it;
-  the full text ships inside the app at `Aide.app/Contents/Resources/Licenses/`.
-- **ONNX Runtime** by Microsoft (MIT) — license and third-party notices ship in the same folder.
-- **cua-driver** by [Cua](https://cua.ai) — installed separately.
-- AI logos shown in the water drop are taken from the AI apps installed on your own Mac, and belong to their owners.
+- **Aide** is released under the [MIT License](LICENSE).
+- **[Supertonic 3](https://github.com/supertone-inc/supertonic)** by Supertone — Swift inference adapted from their official example (MIT); voice model under **BigScience Open RAIL-M** (full license & use restrictions bundled in `Aide.app/Contents/Resources/Licenses/`).
+- **[ONNX Runtime](https://onnxruntime.ai)** by Microsoft (MIT) — notices bundled in the same folder.
+- **[cua-driver](https://cua.ai)** by Cua — installed separately.
+- AI provider logos displayed inside the water drop are extracted locally from the AI apps installed on your Mac and belong to their respective owners.
