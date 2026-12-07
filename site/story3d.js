@@ -108,72 +108,60 @@ export function createStory({ scene, camera, renderer, small, reduce }) {
   let lang = document.documentElement.lang === "ko" ? "ko" : "en";
   let shapes = ORDER.map(k => SHAPES[k](N, lang));
 
-  // ── 입자 = 작은 유리 구슬. 물방울과 같은 환경을 비추는 같은 재질(광택·무지갯빛)이라 한 세상에 있는 것처럼 보인다.
-  //    불투명이라 물방울(투과 재질) 너머로 굴절돼 보인다.
-  const bead = new THREE.IcosahedronGeometry(1, small ? 0 : 1);
-  const aFrom = new THREE.InstancedBufferAttribute(new Float32Array(shapes[0]), 3);
-  const aTo = new THREE.InstancedBufferAttribute(new Float32Array(shapes[1]), 3);
+  // ── 물: 입자를 화면에 바로 그리지 않고 "물이 얼마나 고였나" 지도(waterScene → 밀도 텍스처)에 뿌린다.
+  //    drop3d.js 가 그 지도의 경계를 매끈한 수면으로 만들어 굴절·반사광·가장자리 빛을 입힌다 → 이어진 물줄기·물웅덩이.
+  const waterScene = new THREE.Scene();
+  const geo = new THREE.BufferGeometry();
+  const aFrom = new THREE.BufferAttribute(new Float32Array(shapes[0]), 3);
+  const aTo = new THREE.BufferAttribute(new Float32Array(shapes[1]), 3);
   const seed = new Float32Array(N); for (let i = 0; i < N; i++) seed[i] = Math.random();
-  bead.setAttribute("aFrom", aFrom);
-  bead.setAttribute("aTo", aTo);
-  bead.setAttribute("aSeed", new THREE.InstancedBufferAttribute(seed, 1));
-
+  geo.setAttribute("position", aFrom);
+  geo.setAttribute("aTo", aTo);
+  geo.setAttribute("aSeed", new THREE.BufferAttribute(seed, 1));
   const U = {
     uMix: { value: 0 }, uTime: { value: 0 }, uAlpha: { value: 0 }, uEnergy: { value: 0 }, uSpin: { value: 0 },
     uMouse: { value: new THREE.Vector3(99, 99, 0) }, uBurst: { value: new THREE.Vector4(0, 0, 0, -99) },
-    uOffset: { value: new THREE.Vector3() }, uScale: { value: 1 }, uSize: { value: small ? 0.03 : 0.024 },
-    uDrop: { value: new THREE.Vector3(0, 0, 0) }, uDropR: { value: 0.5 }, uHold: { value: 0 },
+    uOffset: { value: new THREE.Vector3() }, uScale: { value: 1 }, uSize: { value: small ? 0.19 : 0.16 },
+    uDrop: { value: new THREE.Vector3(0, 0, 0) }, uDropR: { value: 0.5 }, uHold: { value: 0 }, uProj: { value: 500 },
   };
-  const mat = new THREE.MeshPhysicalMaterial({
-    color: 0xffffff, metalness: 0.15, roughness: 0.06, clearcoat: 1, clearcoatRoughness: 0.04,
-    iridescence: 1, iridescenceIOR: 1.35, iridescenceThicknessMinimum: 160, iridescenceThicknessMaximum: 520,
-    envMapIntensity: 2.2, specularIntensity: 1,
-  });
-  mat.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, U);
-    sh.vertexShader = sh.vertexShader
-      .replace("#include <common>", `#include <common>
-        attribute vec3 aFrom; attribute vec3 aTo; attribute float aSeed;
-        uniform float uMix, uTime, uAlpha, uEnergy, uSpin, uScale, uSize, uDropR, uHold;
-        uniform vec3 uMouse, uOffset, uDrop; uniform vec4 uBurst;
-        varying float vGlow;
-        vec3 toWorld(vec3 l){ float c = cos(uSpin), s = sin(uSpin); l.xz = mat2(c, -s, s, c) * l.xz; return (l + uOffset) * uScale; }`)
-      .replace("#include <begin_vertex>", `
+  const pts = new THREE.Points(geo, new THREE.ShaderMaterial({
+    uniforms: U, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
+    vertexShader: `
+      attribute vec3 aTo; attribute float aSeed;
+      uniform float uMix, uTime, uAlpha, uEnergy, uSpin, uScale, uSize, uDropR, uHold, uProj;
+      uniform vec3 uMouse, uOffset, uDrop; uniform vec4 uBurst;
+      varying float vW;
+      vec3 toWorld(vec3 l){ float c = cos(uSpin), s = sin(uSpin); l.xz = mat2(c, -s, s, c) * l.xz; return (l + uOffset) * uScale; }
+      void main(){
         float m = uMix, e = m * m * (3.0 - 2.0 * m);
         float lag = clamp(e * 1.3 - aSeed * 0.3, 0.0, 1.0);
         vec3 n = vec3(sin(aSeed * 91.0 + uTime * 0.7), cos(aSeed * 53.0 + uTime * 0.6), sin(aSeed * 27.0 + uTime * 0.5));
-        vec3 A = toWorld(aFrom), B = toWorld(aTo);
-        // 모양이 바뀔 땐 물방울로 빨려 들어갔다가 거기서 뿜어져 나와 새 모양이 된다
-        vec3 ctrl = uDrop + n * uDropR * 2.2;
+        vec3 A = toWorld(position), B = toWorld(aTo);
+        vec3 ctrl = uDrop + n * uDropR * 1.6;                              // 물방울에서 흘러나와 새 모양으로
         float u = 1.0 - lag;
         vec3 c = u * u * A + 2.0 * u * lag * ctrl + lag * lag * B;
         float fly = sin(3.14159 * lag);
-        c += n * (0.012 + uEnergy * 0.06) * uScale;                       // 잔잔한 떨림
-        // 물방울이 내려앉은 자리: 표면장력처럼 밀려나 둘러싸고, 물결이 퍼진다
-        vec2 dd = c.xy - uDrop.xy; float dist = length(dd), R = uDropR * 1.12;
-        c.xy += dd / max(dist, 1e-3) * smoothstep(R * 2.4, 0.0, dist) * R * 0.85 * uHold;
-        c.z += sin(dist * 10.0 - uTime * 4.0) * 0.06 * exp(-max(dist - R, 0.0) * 1.6) * uHold;
-        // 마우스가 밀어냄, 누르면 터짐
+        c += n * (0.01 + uEnergy * 0.05) * uScale;                         // 수면이 일렁이게
+        vec2 dd = c.xy - uDrop.xy; float dist = length(dd);
+        c.xy += dd / max(dist, 1e-3) * sin(dist * 9.0 - uTime * 3.5) * 0.025 * exp(-dist * 1.2) * uHold;   // 물방울에서 퍼지는 물결
         vec2 md = c.xy - uMouse.xy; float ml = length(md);
-        c.xy += md / max(ml, 1e-3) * smoothstep(1.2, 0.0, ml) * 0.7;
+        c.xy += md / max(ml, 1e-3) * smoothstep(1.0, 0.0, ml) * 0.55;      // 손가락으로 물을 가르듯
         float bt = uTime - uBurst.w;
         if (bt > 0.0 && bt < 3.0) { vec3 bd = c - uBurst.xyz; float bl = length(bd);
-          c += bd / max(bl, 1e-3) * exp(-bt * 1.8) * 2.4 * smoothstep(3.5, 0.0, bl) * (0.4 + aSeed); }
-        float size = uSize * uScale * (0.55 + aSeed * 0.9) * uAlpha * (1.0 - 0.55 * fly);   // 물방울을 지날 땐 작아짐
-        vGlow = smoothstep(R * 3.2, R * 0.8, length(c - uDrop)) * (0.6 + fly);
-        vec3 transformed = position * size + c;`)
-      .replace("#include <beginnormal_vertex>", `#include <beginnormal_vertex>`);
-    sh.fragmentShader = sh.fragmentShader
-      .replace("#include <common>", `#include <common>
-        varying float vGlow;`)
-      .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
-        totalEmissiveRadiance += vec3(0.55, 0.47, 0.98) * vGlow * 0.55;   // 물방울 가까이는 빛을 받아 밝아짐`);
-  };
-  const pts = new THREE.InstancedMesh(bead, mat, N);
-  const tint = [new THREE.Color(0x9fe6ee), new THREE.Color(0xbdb0ff), new THREE.Color(0xffc2e2), new THREE.Color(0xffffff)];
-  for (let i = 0; i < N; i++) pts.setColorAt(i, tint[(Math.random() * tint.length) | 0]);
+          c += bd / max(bl, 1e-3) * exp(-bt * 1.8) * 2.2 * smoothstep(3.5, 0.0, bl) * (0.4 + aSeed); }
+        vec4 mv = modelViewMatrix * vec4(c, 1.0);
+        gl_Position = projectionMatrix * mv;
+        float r = uSize * uScale * (0.75 + aSeed * 0.5) * (1.0 - 0.35 * fly);
+        gl_PointSize = r * 2.0 * uProj / -mv.z;
+        vW = uAlpha * 0.42 * (0.8 + 0.4 * aSeed);
+      }`,
+    fragmentShader: `
+      varying float vW;
+      void main(){ vec2 q = gl_PointCoord * 2.0 - 1.0; float r2 = dot(q, q); if (r2 > 1.0) discard;
+        float k = 1.0 - r2; gl_FragColor = vec4(vW * k * k, 0.0, 0.0, 1.0); }`,
+  }));
   pts.frustumCulled = false;
-  scene.add(pts);
+  waterScene.add(pts);
 
   // 마우스 → z=0 평면 위 좌표
   const ray = new THREE.Raycaster(), plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0), ndc = new THREE.Vector2(), hit = new THREE.Vector3();
@@ -257,7 +245,8 @@ export function createStory({ scene, camera, renderer, small, reduce }) {
 
   const setDrop = (pos, r, hold) => { U.uDrop.value.copy(pos); U.uDropR.value = r; U.uHold.value = hold; };
   return {
-    setDrop,
+    setDrop, waterScene, uniforms: U,
+    get active() { return pts.visible; },
     update(dt, t, energy) {
       time = t; U.uTime.value = t;
       relang(document.documentElement.lang === "ko" ? "ko" : "en");

@@ -68,7 +68,68 @@ function start() {
       }`,
   }));
   bg.frustumCulled = false; bg.renderOrder = -10;
-  scene.add(bg);
+  const bgScene = new THREE.Scene(); bgScene.add(bg);
+
+  // ── 물 합성: 배경(rtBG) + 물 밀도(rtD) → 수면(rtComp). 본 장면은 그 결과를 화면 가득 깔고 그 위에 물방울을 그린다
+  //    (물방울은 투과 재질이라 이 바닥 그림 = 배경+물을 굴절시켜 보여 준다)
+  const rtOpts = { depthBuffer: false };
+  const rtBG = new THREE.WebGLRenderTarget(1, 1, rtOpts), rtComp = new THREE.WebGLRenderTarget(1, 1, rtOpts);
+  const rtD = new THREE.WebGLRenderTarget(1, 1, { ...rtOpts, type: THREE.HalfFloatType });
+  const ortho = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  const fullVS = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.9999, 1.0); }`;
+  const CU = { tBG: { value: rtBG.texture }, tD: { value: rtD.texture }, uTexel: { value: new THREE.Vector2() },
+               uAspect: { value: 1 }, uDrop: { value: new THREE.Vector3(0.5, 0.5, 0) }, uDropW: { value: 0 }, uTime: { value: 0 } };
+  const compScene = new THREE.Scene();
+  compScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+    uniforms: CU, depthTest: false, depthWrite: false, vertexShader: fullVS,
+    fragmentShader: `
+      uniform sampler2D tBG, tD; uniform vec2 uTexel; uniform float uAspect, uDropW, uTime; uniform vec3 uDrop; varying vec2 vUv;
+      float dens(vec2 uv){
+        float d = texture2D(tD, uv).r;
+        vec2 q = (uv - uDrop.xy) * vec2(uAspect, 1.0);                     // 물방울 둘레도 같은 물 → 물줄기가 물방울에 붙는다
+        d += uDropW * 1.4 * exp(-dot(q, q) / (uDrop.z * uDrop.z) * 1.1);
+        return d;
+      }
+      float hgt(vec2 uv){ return smoothstep(0.42, 2.6, dens(uv)); }       // 밀도를 0~1 높이로: 안쪽은 평평, 가장자리만 경사
+      void main(){
+        vec3 bg = texture2D(tBG, vUv).rgb;
+        float d = dens(vUv);
+        float m = smoothstep(0.46, 0.52, d);
+        if (m < 0.002) { gl_FragColor = vec4(bg, 1.0); return; }
+        vec2 e = uTexel * 5.0;
+        float gx = hgt(vUv + vec2(e.x, 0.0)) - hgt(vUv - vec2(e.x, 0.0));
+        float gy = hgt(vUv + vec2(0.0, e.y)) - hgt(vUv - vec2(0.0, e.y));
+        vec3 n = normalize(vec3(-gx * 1.8, -gy * 1.8, 1.0));                 // 가장자리는 가파르고 가운데는 평평 = 물기둥
+        vec2 off = n.xy * 0.09;
+        vec3 refr = vec3(texture2D(tBG, vUv + off).r, texture2D(tBG, vUv + off * 1.06).g, texture2D(tBG, vUv + off * 1.12).b);
+        refr = refr * 0.86 + vec3(0.025, 0.045, 0.07);                         // 맑은 물: 뒤 배경이 휘어 보이고 살짝 어두워짐
+        float fres = pow(1.0 - n.z, 2.0);
+        vec3 sky = vec3(.75, .9, 1.0);
+        vec3 L1 = normalize(vec3(-0.5, 0.65, 0.6)), L2 = normalize(vec3(0.55, -0.4, 0.7));
+        vec3 H1 = normalize(L1 + vec3(0.0, 0.0, 1.0)), H2 = normalize(L2 + vec3(0.0, 0.0, 1.0));
+        float spec = pow(max(dot(n, H1), 0.0), 50.0) * 1.1 + pow(max(dot(n, H2), 0.0), 30.0) * 0.25;
+        float slope = length(n.xy);
+        float focus = max(0.0, dot(n.xy / max(slope, 1e-4), -L1.xy)) * smoothstep(0.05, 0.5, slope);   // 빛이 모이는 반대편 가장자리
+        vec3 caust = mix(vec3(.45,.85,.95), vec3(.95,.6,.9), vUv.x) * focus * 0.55;
+        vec3 col = refr + sky * fres * 0.3 + vec3(spec) + caust;
+        float outline = smoothstep(0.46, 0.49, d) * (1.0 - smoothstep(0.49, 0.56, d));   // 물 가장자리의 어두운 선
+        col *= 1.0 - outline * 0.45;
+        col += sky * smoothstep(0.52, 0.56, d) * (1.0 - smoothstep(0.56, 0.64, d)) * 0.08; // 그 안쪽의 가는 빛
+        gl_FragColor = vec4(mix(bg, col, m), 1.0);
+      }`,
+  })));
+  // 본 장면 바닥: 배경+물 그림을 화면 가득 (불투명이어야 물방울 굴절에 들어간다)
+  const floorMat = new THREE.ShaderMaterial({ uniforms: { tMap: { value: rtBG.texture } }, depthTest: false, depthWrite: false, vertexShader: fullVS,
+    fragmentShader: `uniform sampler2D tMap; varying vec2 vUv; void main(){ gl_FragColor = vec4(texture2D(tMap, vUv).rgb, 1.0); }` });
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), floorMat);
+  floor.frustumCulled = false; floor.renderOrder = -10;
+  scene.add(floor);
+  const sizeTargets = () => {
+    const pr = renderer.getPixelRatio(), w = Math.round(innerWidth * pr), h = Math.round(innerHeight * pr);
+    rtBG.setSize(w, h); rtComp.setSize(w, h); rtD.setSize(Math.round(w / 3), Math.round(h / 3));   // 낮은 해상도 + 선형 보간 = 수면이 매끈해짐
+    CU.uTexel.value.set(2 / w, 2 / h); CU.uAspect.value = innerWidth / innerHeight;
+  };
+  sizeTargets();
 
   // ── 물방울
   const drop = new THREE.Group();
@@ -193,6 +254,7 @@ function start() {
     renderer.setSize(innerWidth, innerHeight);
     camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
     bgU.uRes.value.set(innerWidth, innerHeight);
+    sizeTargets();
   });
 
   let tapSlot = 0, energy = 0, amp = 0.07, lvl = 0, time = 0, last = performance.now();
@@ -252,6 +314,21 @@ function start() {
     camera.position.x = mouseS.x * 0.35; camera.position.y = mouseS.y * 0.25; camera.lookAt(0, 0, 0);
     dust.rotation.y = mouseS.x * 0.08 + sy * 0.00008;
 
+    // 그리기: 배경 → (이야기 중이면) 물 밀도 → 수면 합성 → 물방울
+    renderer.setRenderTarget(rtBG); renderer.render(bgScene, camera);
+    const water = story && story.active;
+    if (water) {
+      story.uniforms.uProj.value = rtD.height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+      renderer.setRenderTarget(rtD); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(story.waterScene, camera);
+      renderer.setClearColor(0x000000, 1);
+      const sp = cur.p.clone().project(camera);
+      const rUv = cur.s / (2 * camera.position.distanceTo(cur.p) * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+      CU.uDrop.value.set(sp.x * 0.5 + 0.5, sp.y * 0.5 + 0.5, rUv * 0.95);
+      CU.uDropW.value = st ? st.w : 0; CU.uTime.value = time;
+      renderer.setRenderTarget(rtComp); renderer.render(compScene, ortho);
+      floorMat.uniforms.tMap.value = rtComp.texture;
+    } else floorMat.uniforms.tMap.value = rtBG.texture;
+    renderer.setRenderTarget(null);
     renderer.render(scene, camera);
   }
   renderer.setAnimationLoop(render);
