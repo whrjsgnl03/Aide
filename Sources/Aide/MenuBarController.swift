@@ -12,6 +12,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     var notifyVoiceChanged: (() -> Void)?
     var onWakeWordToggled: ((Bool) -> Void)?
     var onRunRoutine: ((Routine) -> Void)?
+    var onOpenMain: ((MainSection?) -> Void)?
     var onUndo: ((ActionRecord) -> Void)?
 
     init(session: SessionController, connections: Connections, notify: @escaping (String) -> Void) {
@@ -48,6 +49,10 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
         let current = AideSettings.provider
+        let open = add(menu, L("Aide 열기…", "Open Aide…"), #selector(openMain))
+        open.keyEquivalent = "o"
+        add(menu, L("설정…", "Settings…"), #selector(openSettings)).keyEquivalent = ","
+        menu.addItem(.separator())
 
         menu.addItem(header("AI"))
         for p in Provider.allCases {
@@ -274,6 +279,8 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         menu.addItem(li)
     }
 
+    @objc private func openMain() { onOpenMain?(nil) }
+    @objc private func openSettings() { onOpenMain?(.settings) }
     @objc private func runRoutine(_ s: NSMenuItem) {
         let list = Routines.load()
         guard list.indices.contains(s.tag) else { return }

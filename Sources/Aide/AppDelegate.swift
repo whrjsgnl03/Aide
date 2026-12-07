@@ -78,6 +78,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         bubble.beginTyping()
     }
 
+    /// 메인 창 (메뉴 › Aide 열기, Dock·Finder 에서 다시 열기)
+    func openMain(_ section: MainSection? = nil) {
+        var a = MainActions()
+        a.submit = { [weak self] t in
+            guard let self else { return }
+            // 메인 창에서 물은 것은 화면 사진 없이 (맨 앞이 Aide 자신이라). 화면이 필요하면 AI 가 cua 로 본다.
+            self.session.submitTyped(t, frontApp: nil, windowTitle: nil)
+        }
+        a.stop = { [weak self] in self?.session.escapePressed() }
+        a.selectRoom = { [weak self] id in self?.selectRoom(id) }
+        a.newRoom = { [weak self] in self?.session.newConversation() }
+        a.deleteRoom = { [weak self] id in self?.deleteRoom(id) }
+        a.switchProvider = { [weak self] p in self?.switchProvider(p) }
+        a.wakeToggled = { [weak self] on in
+            guard let self else { return }
+            if on { if !self.wake.isRunning { self.wake.start() } } else { self.wake.stop() }
+        }
+        a.voiceChanged = { [weak self] in self?.speaker.warmUpIfLocal(); self?.speaker.warmAcks() }
+        a.runRoutine = { [weak self] r in self?.runFromMenu(Routines.prompt(for: r), shownAs: r.name) }
+        a.undo = { [weak self] rec in
+            self?.runFromMenu(ActionLog.undoPrompt(rec), shownAs: L("되돌리기: \(rec.request)", "Undo: \(rec.request)"))
+        }
+        a.notify = { [weak self] in self?.notify($0) }
+        a.setupGuide = { [weak self] in self?.showSetupGuide() }
+        MainWindow.show(session: session, conversations: conversations, orb: orb, connections: connections, actions: a, section: section)
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        openMain()
+        return true
+    }
+
     /// 처음 설정 도우미 (처음 켤 때, 또는 메뉴 › 설정 도우미)
     func showSetupGuide() {
         Onboarding.show(connections: connections,
@@ -243,6 +275,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.notifyVoiceChanged = { [weak self] in self?.speaker.warmUpIfLocal(); self?.speaker.warmAcks() }
         menu.onProviderPicked = { [weak self] p in self?.switchProvider(p) }
         menu.onSetupGuide = { [weak self] in self?.showSetupGuide() }
+        menu.onOpenMain = { [weak self] s in self?.openMain(s) }
         menu.onRunRoutine = { [weak self] r in self?.runFromMenu(Routines.prompt(for: r), shownAs: r.name) }
         menu.onUndo = { [weak self] rec in
             self?.runFromMenu(ActionLog.undoPrompt(rec), shownAs: L("되돌리기: \(rec.request)", "Undo: \(rec.request)"))
@@ -423,6 +456,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let due = Schedules.due(list, now: Date())
         guard due.changed else { return }
         try? Schedules.save(due.remaining)
+        MainWindow.refresh()
         guard let first = due.fire.first else { return }
         let late = due.late.contains(first.id)
         AideLog.write("schedule: \(first.kind.rawValue) [\(first.id)] \(first.text)\(late ? " (늦음)" : "")")
@@ -672,6 +706,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func refreshBubble() {
         menu.refresh()
+        // 메인 창에서 글로 묻는 중이면 아래 말풍선은 띄우지 않는다 (같은 답이 두 군데 보이지 않게)
+        if MainWindow.isKey, !session.textMode, !session.isNotice, session.phase != .listening {
+            if bubble.isVisible { bubble.hide(after: nil) }
+            return
+        }
         if bubble.windowShadow != session.textMode { bubble.windowShadow = session.textMode }
         if !session.textMode { finishTypingFocus() }
         switch session.phase {

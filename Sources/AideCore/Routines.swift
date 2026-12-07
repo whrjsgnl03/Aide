@@ -39,7 +39,7 @@ public enum Routines {
     public static func save(_ list: [Routine], to url: URL = defaultURL) throws { try AideFiles.save(list, to: url) }
 
     /// 비교용: 소문자, 공백·문장부호 없앰
-    static func key(_ s: String) -> String {
+    public static func key(_ s: String) -> String {
         String(s.lowercased().unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) }.map(Character.init))
     }
 

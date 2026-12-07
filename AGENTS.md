@@ -122,6 +122,7 @@ Aide는 사용자가 직접 만든 **macOS 메뉴바 음성 비서**다. "자비
 | `MenuBarController.swift` | 메뉴: AI 선택·모델·effort, 도구 모드, 목소리, 음성 API 키, AI 연결 테스트, Chrome 확장, 권한 |
 | `Keychain.swift` | 키 저장/읽기 — **`/usr/bin/security` CLI로만** (§9) |
 | `Connections.swift` | CLI 연결 테스트, cua-driver 설치, `CuaSession.end()` |
+| `MainWindow.swift` | **메인 창** (§8.13): 대화 / 루틴·예약 / 한 일 / 설정, `--render-main` 스냅숏 |
 | `ScreenGrab.swift`, `Drawing.swift`, `HotkeyMonitor.swift`, `Permissions.swift`, `AideLog.swift` | 보조 |
 
 ---
@@ -368,6 +369,13 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
 - **예약 실행**: `AppDelegate.checkSchedules` 10초마다 파일을 읽음. 사용자가 듣기·답 받기·읽기 중이거나 텍스트 창에 키보드가 있으면 다음 확인으로 미룸. `remind` = Glass 소리 + 말풍선 `⏰ …` + 읽기, `task` = `session.runInstruction`(음성 턴처럼 답을 읽음). 반복(daily/weekdays/weekly)은 다음 시각으로 옮기고, 놓친 `task` 는 3시간 넘게 늦으면 안 함(알림은 "늦은 알림"으로라도). 한 번에 하나씩. 맥이 켜져 있고 Aide 가 실행 중일 때만. 메뉴 › 예약 › 취소.
 - **선택한 글·파일**: `ScreenGrab.start` 가 스크린샷과 함께 `SelectionReader.read` — 맨 앞 앱의 초점 요소 `kAXSelectedTextAttribute`(손쉬운 사용 API, 클립보드·키보드 안 건드림, 0.3초 제한), Finder 면 `osascript` 로 선택 항목 경로(1.5초 제한, 처음 한 번 "Finder 제어" 허락 창 — Info.plist `NSAppleEventsUsageDescription`). `take` 가 `(URL?, SelectionContext?)` 를 넘기고 질문 머리에 `[사용자가 선택해 둔 글]`(6000자까지) / `[Finder 에서 선택한 파일]`(20개까지). 관계없으면 무시하라고 지시문에 있음.
 - **최근 한 일**: 백엔드 파서가 도구 입력을 짧게 요약해 `.toolUse(name:detail:)` 로 넘김(Claude `input`, Codex `arguments`·`commandExecution`·`fileChange`, AGY `parameters`). `ActionLog.isAction` = 바꾸는 도구만(cua 클릭·입력, chrome_click/type, Bash/Write/Edit, AGY run_command/write…; 읽기·보기·스크롤·aide_* 제외; Codex 셸 명령이 읽기만이면 `Read`). 그런 턴이 끝나면(멈춤·오류 포함) `actions.json` 에 40개까지. 메뉴 › 최근 한 일 › 각 항목 › **되돌리기 (AI 에게 부탁)** = `ActionLog.undoPrompt` 를 AI 에 보냄(진짜 되돌리기 기능이 아니라 AI 가 할 수 있는 만큼 — 보낸 메일 등은 못 한다고 말하게 함). 말로 "방금 거 되돌려 줘"도 대화가 이어져 있어 된다.
+
+### 8.13 메인 창 (2026-12-07~)
+- `Sources/Aide/MainWindow.swift`. 여는 법: 메뉴 맨 위 **Aide 열기…(⌘O)** / **설정…(⌘,)**, Finder·Spotlight 로 Aide 를 다시 열 때(`applicationShouldHandleReopen`). 창이 떠 있는 동안만 `.regular`(Dock·⌘Tab 에 보임), 닫으면 `.accessory` 로 돌아간다. 크기·자리 기억(`AideMainWindow`).
+- 디자인: 항상 다크, 검정 + 물방울 색 빛 4개(`Aurora`, 웹사이트 `.aurora` 와 같은 색) + 유리판(`.glass()`), 강조는 청록→보라→분홍 그라데이션(`Tone.flow`). 아이콘 카드 금지 — 이동은 글자 목록 + 왼쪽 그라데이션 막대. 왼쪽 위에 **진짜 물방울**(`OrbView`, 지금 AI 로고, 상태 따라 출렁임) + 상태 점.
+- 화면: ① 대화 — 대화방 목록(진짜 로고) + 메시지 + 입력칸(Enter 보내기, 바쁠 땐 멈춤 버튼). 메인 창에서 물으면 스크린샷 없이 `submitTyped`. 메인 창이 앞에 있으면 아래 말풍선은 안 띄움(`refreshBubble`, 알림·듣기는 예외) ② 루틴·예약 — 목록·실행·지우기, **직접 만들기/직접 예약** 폼(시각만 고르고 지났으면 내일) ③ 한 일 — 시간순 타임라인 + 되돌리기 ④ 설정 — AI(로고 선택·모델·생각 수준·도구), 목소리(읽기·목소리 고르기=미리 듣기·API 키), 호출어·언어, 연결·권한(상태 점 + 열기/설치), 업데이트. 메뉴바 메뉴의 설정은 그대로 둠.
+- `MainModel` 이 1.5초마다 파일·상태를 다시 읽는다(창 열린 동안만).
+- 모양 확인: `.build/debug/Aide --render-main out.png [chat|auto|activity|settings] [ko|en] [--sample]` — 화면 밖 창을 찍는다(사용자 화면에 안 뜸, 포커스 안 뺏음). `--sample` 은 루틴·예약·한 일 예시를 메모리에만 넣는다(**진짜 파일을 건드리지 말 것** — 설치된 Aide 가 읽는다). 끝나면 `defaults delete Aide appLanguage`.
 
 ## 9. 보안·비밀 정보
 
@@ -616,6 +624,12 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
    - 왜 AI 도구로: 한국어 시간·이름 표현("30분 뒤", "매일 밤 11시", "방금 거 ○○로")을 직접 파싱하면 크고 잘 틀림 → AI 가 이해하고 도구로 파일에 쓰고, 앱은 실행만.
    - 검증: `swift test` 286개 통과. Aide Dev + Claude 실제 실행: "1분 뒤에 물 마시라고 알려 줘 + '시간 확인' 루틴 저장" → 두 파일에 저장됨 → 1분 뒤 `⏰ 물 마실 시간이에요` 뜨고 목록에서 빠짐(로그 확인). "시간 확인 해 줘" → 저장된 요청으로 답. "작업 폴더에 파일 만들어 줘" → `actions-dev.json` 에 `Write — …` 기록 → 되돌리기 부탁 문구 → AI 가 휴지통으로 옮김(파일 사라짐 확인). 선택 글 읽기는 뒤에 열어 둔 TextEdit 로 같은 AX 호출 확인(포커스 안 뺏음). MCP 도우미 `tools/list` 에 aide_* 확인. 정식 설치·재시작(본체 pid 83506), DMG 새로 만듦(374MB).
    - 미확인: Finder 선택 파일(허락 창이 떠야 해서 안 해 봄), Chrome 에서 선택한 글이 AX 로 읽히는지, 메뉴 클릭(루틴 실행·예약 취소·되돌리기 버튼) 자체, Codex·AGY 로 aide_* 도구 사용, 반복 예약이 실제로 다음 날 다시 울리는지(단위 테스트로만), 예약 소리·읽기를 귀로.
+
+47. **메인 창** (사용자: "메인 GUI가 있으면 좋을 듯 없으니까 굉장히 싼티나 설정이나 대화 같은 그런 기능을 하는 메인 GUI로 다가 쌈뽕하게")
+   - 추가 `Sources/Aide/MainWindow.swift`(구조는 §8.13). 수정: `AppDelegate`(`openMain`, 다시 열기, 메인 창 앞일 때 말풍선 숨김, 예약 울리면 창 새로고침), `MenuBarController`(Aide 열기·설정 메뉴), `main.swift`(`--render-main`), `Routines.key` 공개.
+   - 검증: 빌드·테스트 286개 통과. `--render-main` 으로 네 화면(빈 상태 + `--sample` 채운 상태) 캡처해 확인. 정식 설치·재시작(본체 pid 85009), DMG 새로 만듦.
+   - 미확인: 실제로 창을 열어 눌러 보기(창이 앞으로 오며 포커스를 가져가서 안 함 — §3-3), 창 안 물방울이 실제로 출렁이는지(캡처는 정지 화면), 대화 입력·멈춤, 설정 바꾸기·목소리 미리 듣기, 직접 예약 폼, Dock 아이콘 전환, 영어 화면.
+   - 시험하다 배운 것: 예시 데이터를 진짜 `routines.json` 등에 쓰려다 막힘 → 설치된 Aide 가 그 파일을 읽어 실제로 울릴 수 있으니 스냅숏 안 메모리로만(`--sample`).
 
 ### 2026-12-07 (Gemini 4 Neon)
 1. **배포 사이트 첫 화면 레이아웃·다운로드 버튼·스크롤 안내 추가** (사용자 요청: 알림 받기 → 다운로드 버튼, 첫 화면 요소 조금 내리기, 아래 "스크롤을 통해 설명 듣기" + 화살표)
