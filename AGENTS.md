@@ -607,4 +607,7 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
      - `.hero-screen`(`min-height: calc(100svh - 70px)`, `flex-direction: column`, `.hero { margin: auto 0; }`, 좌우 패딩 24px 유지)으로 첫 화면 요소를 세로 중앙 쪽으로 내림.
      - 첫 화면 하단에 `.scroll-cue`(`"스크롤을 통해 설명 듣기"` / `"Scroll to see how it works"` + 부드럽게 위아래로 움직이는 화살표 SVG, 클릭 시 `#story` 이동, `prefers-reduced-motion` 존중) 추가.
    - 검증: 인라인 JS `node --check` 통과, headless Chrome 1440×900·모바일 캡처로 중앙 배치·다운로드 버튼·스크롤 안내·좌우 여백 확인, Vercel 프로덕션 배포 및 GitHub 커밋·푸시. (GitHub Release `v1.0.0` 자체는 규칙 §3-10에 따라 사용자 확인 후 올리기로 보류)
+2. **스크롤 안내 화살표 다듬기** (사용자: "화살표가 조잡하냐")
+   - 수정: `site/index.html` — 일반 두꺼운 화살표 아이콘을 얇은 1px 세로 그라데이션 선(`.scroll-stem`) 위로 청록→보라 빛줄기가 흐르고 아래에 가느다란 V 꺾쇠(12×7, `stroke-width 1.4`)가 이어지는 미니멀 디자인으로 교체.
+   - 검증: headless Chrome 1440×900 캡처로 확인, Vercel 배포 및 GitHub 커밋·푸시.
 
