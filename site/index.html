@@ -456,6 +456,23 @@
   .sr-ready [data-sr], .sr-ready #compare h2, .sr-ready #compare .cmp > div { opacity: 0; will-change: transform, opacity; }
   .prerelease { display: inline-block; margin: 0 0 14px; padding: 6px 14px; border-radius: 999px; font-size: 13px; color: #ffd78a; background: rgba(254,188,46,.1); border: 1px solid rgba(254,188,46,.3); }
   .prerelease[hidden] { display: none; }
+
+  /* ── v1.1 메인 창 & 자동화 (#workspace) ── */
+  .vbadge { display: inline-block; margin: 0 0 14px; padding: 4px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 650; letter-spacing: .04em;
+            color: #c4b5fd; background: rgba(143,120,245,.16); border: 1px solid rgba(143,120,245,.4); }
+  .ws-tabs { display: inline-flex; flex-wrap: wrap; gap: 6px; padding: 5px; border-radius: 999px; margin-bottom: 22px;
+             background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.1); }
+  .ws-tabs button { font: inherit; font-size: 14px; font-weight: 550; color: var(--soft); background: transparent; border: 0;
+                    padding: 8px 18px; border-radius: 999px; cursor: pointer; transition: color .2s, background .2s; }
+  .ws-tabs button:hover { color: var(--ink); }
+  .ws-tabs button.on { color: #fff; background: linear-gradient(120deg, rgba(84,204,219,.45), rgba(143,120,245,.65));
+                       box-shadow: inset 0 1px 0 rgba(255,255,255,.3); }
+  .ws-frame { padding: 10px; border-radius: 22px; background: rgba(0,0,0,.32); border: 1px solid rgba(255,255,255,.1); margin-bottom: 34px; }
+  .ws-frame img { width: 100%; height: auto; border-radius: 14px; display: block; transition: opacity .2s; }
+  .ws-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 26px 40px; }
+  .ws-grid b { display: block; font-size: 17px; margin-bottom: 5px; }
+  .ws-grid p { margin: 0; color: var(--soft); font-size: 15px; line-height: 1.6; }
+  @media (max-width: 720px) { .ws-grid { grid-template-columns: 1fr; gap: 20px; } .ws-tabs { border-radius: 18px; } }
   @media (max-width: 500px) { .download .meta { display: none; } .download { padding: 15px 24px; } }
   @media (max-width: 860px) {
     .cmp { grid-template-columns: 1fr; }
@@ -574,6 +591,24 @@
   </div>
 </div></div></section>
 
+<section id="workspace"><div class="glass panel ws">
+  <span class="vbadge">v1.1</span>
+  <h2 data-t="w.title">한눈에 보고, 이름 하나로 반복해요</h2>
+  <p class="sub" data-t="w.sub">필요할 땐 메인 창(⌘O)에서 대화·루틴·예약·한 일을 관리해요. 메뉴바 아이콘은 숨기고 Dock으로만 쓸 수도 있어요.</p>
+  <div class="ws-tabs" id="wsTabs" role="tablist">
+    <button type="button" class="on" data-tab="auto" role="tab" aria-selected="true" data-t="w.t1">루틴 · 예약</button>
+    <button type="button" data-tab="activity" role="tab" aria-selected="false" data-t="w.t2">한 일 · 되돌리기</button>
+    <button type="button" data-tab="settings" role="tab" aria-selected="false" data-t="w.t3">설정 · AI 전환</button>
+  </div>
+  <div class="ws-frame"><img id="wsShot" src="assets/main-auto-ko.png" alt="Aide 메인 창 화면" width="1280" height="845" decoding="async"></div>
+  <div class="ws-grid">
+    <div><b data-t="w.1t">루틴 &amp; 예약 자동 실행</b><p data-t="w.1p">“아침 정리 해 줘” 한마디로 자주 시키는 일을 실행하고, “30분 뒤에 알려 줘”·“매일 밤 11시에 정리해 줘”처럼 시간에 맞춰 알아서 실행해요.</p></div>
+    <div><b data-t="w.2t">선택한 글·파일 바로 이해</b><p data-t="w.2p">드래그해 둔 글이나 Finder에서 고른 파일이 질문에 자동으로 붙어요. 복사·붙여넣기 없이 “이거 요약해 줘”가 바로 통해요.</p></div>
+    <div><b data-t="w.3t">한 일 타임라인 &amp; 되돌리기</b><p data-t="w.3p">Aide가 대신 클릭하고 수정한 내역이 시간순으로 남아요. 마음에 안 들면 버튼 한 번으로 되돌리기를 부탁할 수 있어요.</p></div>
+    <div><b data-t="w.4t">메뉴바 아이콘 켜고 끄기</b><p data-t="w.4p">상단 메뉴바가 복잡하면 아이콘을 숨기고 Dock에서만 열 수 있어요. ⌥ · ⌥⌘ · 호출어는 아이콘과 상관없이 그대로 동작해요.</p></div>
+  </div>
+</div></section>
+
 <section id="install"><div class="glass panel install">
   <div>
     <p class="prerelease" id="prerelease" hidden data-t="i.pre">아직 첫 버전을 준비하고 있어요. 출시되면 이렇게 설치해요.</p>
@@ -659,6 +694,12 @@ const EN = {
   "c.title": "How is it different?", "c.1t": "Siri", "c.1p": "Does set things (timers, messages, opening apps). It can't press the buttons in the screen you're looking at.",
   "c.2t": "AI chatbot apps", "c.2p": "Answer smartly in a chat window. Actually carrying the answer out — copying, clicking — is mostly up to you.",
   "c.3t": "Aide", "c.3p": "Call it from any app with ⌥, and it clicks, types and draws right in the screen you're looking at. On the subscription you already have.",
+  "w.title": "See everything, automate with a word", "w.sub": "Open the main window (⌘O) to manage conversations, routines, schedules and recent actions — or hide the menu bar icon and keep Aide in the Dock.",
+  "w.t1": "Routines & Schedule", "w.t2": "Activity & Undo", "w.t3": "Settings",
+  "w.1t": "Routines & scheduled jobs", "w.1p": "Save recurring tasks under a short name (“Morning cleanup”), or schedule one-off reminders and daily jobs by voice.",
+  "w.2t": "Selected text & Finder files", "w.2p": "Highlighted text or selected Finder items attach automatically — just ask “summarize this” without copy-pasting.",
+  "w.3t": "Activity timeline & undo", "w.3p": "Every click, edit and command Aide ran is logged in order. Ask Aide to undo any action with a single click.",
+  "w.4t": "Menu bar icon toggle", "w.4p": "Prefer a clean menu bar? Hide the icon and open Aide from the Dock instead. ⌥, ⌥⌘ and wake word keep working.",
   "i.pre": "We're still preparing the first release. Once it's out, here's how to install it.",
   "dl.notify": "Get notified on GitHub", "dl.notifymeta": "· Watch › Releases",
   "s.0e": "Anywhere — writing a doc, watching a video, in Terminal: just ⌥", "s.1e": "e.g. hold ⌥, “Draft a reply to this email” → let go, done", "s.2e": "e.g. “What does this chart mean?” · “Why this error?”", "s.3e": "e.g. “Fill in this form” · “Tidy up my Downloads folder”", "s.4e": "e.g. “Where's the settings button?” → a red circle on screen", "s.5e": "Claude today, Codex tomorrow — switch from the menu",
@@ -723,6 +764,7 @@ function applyLang() {
   document.documentElement.lang = lang;
   document.getElementById("lang").textContent = lang === "ko" ? "English" : "한국어";
   document.getElementById("shot").src = `assets/setup-${lang}.png`;
+  updateWsShot();
   document.title = lang === "ko" ? "Aide — 말하면, 맥이 해요" : "Aide — Talk. Your Mac does it.";
   showRelease();
   window.aideWeb?.relang();
@@ -738,6 +780,23 @@ function applyLang() {
   document.addEventListener("click", e => { if (!e.target.closest("nav")) setMenu(false); });
   document.addEventListener("keydown", e => { if (e.key === "Escape" && nl.classList.contains("open")) { setMenu(false); mb.focus(); } }); }
 document.getElementById("lang").onclick = () => { lang = lang === "ko" ? "en" : "ko"; localStorage.setItem("aide.lang", lang); applyLang(); };
+
+let wsTab = "auto";
+function updateWsShot() {
+  const img = document.getElementById("wsShot");
+  if (img) img.src = `assets/main-${wsTab}-${lang}.png`;
+}
+document.querySelectorAll("#wsTabs button").forEach(b => {
+  b.onclick = () => {
+    wsTab = b.dataset.tab;
+    document.querySelectorAll("#wsTabs button").forEach(x => {
+      const on = x === b;
+      x.classList.toggle("on", on);
+      x.setAttribute("aria-selected", on);
+    });
+    updateWsShot();
+  };
+});
 
 /* ───────── 최신 버전 (GitHub Release) ───────── */
 const FALLBACK_DMG = "https://github.com/whrjsgnl03/Aide/releases/latest/download/Aide.dmg";

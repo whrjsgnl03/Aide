@@ -106,6 +106,14 @@
     addReveal(instPanel.querySelector(".shotframe"), { dy: 28, scale: 0.97, stagger: 40 });
   }
 
+  // #workspace (v1.1 메인 창 & 자동화) — 같은 방식의 글래스 패널 등장
+  const wsPanel = document.querySelector("#workspace .panel");
+  if (wsPanel) {
+    addReveal(wsPanel, { dy: 72, scale: 0.92, span: 0.36, startAt: 0.90 });
+    addReveal(wsPanel.querySelector(".ws-frame"), { dy: 20, stagger: 28, span: 0.28, startAt: 0.88 });
+    wsPanel.querySelectorAll(".ws-grid > div").forEach((el, i) => addReveal(el, { dy: 16, stagger: (i % 2) * 24 + Math.floor(i / 2) * 24 + 36, span: 0.26, startAt: 0.88 }));
+  }
+
   // #need ("필요한 것" · "권한과 안전") — 글래스 패널 자체가 크게 떠오르고, 안의 항목이 뒤따라 드러난다
   const needPanel = document.querySelector("#need .panel");
   if (needPanel) {

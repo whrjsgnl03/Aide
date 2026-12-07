@@ -62,7 +62,23 @@ It runs directly on your existing **Claude Code**, **OpenAI Codex**, or **Google
       Switch freely between Claude, Codex, and Antigravity without losing conversation history. Full Korean &amp; English support across UI, speech, and voices.
     </td>
   </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <strong>Routines &amp; scheduled jobs</strong><br>
+      Save recurring workflows under a short name (<em>"Morning cleanup"</em>), or schedule one-off reminders and daily jobs by voice. Highlighted text and Finder-selected files attach automatically.
+    </td>
+    <td width="50%" valign="top">
+      <strong>Main window, activity log &amp; undo</strong><br>
+      Open the liquid-glass main window (<kbd>⌘</kbd>+<kbd>O</kbd>) to manage chats, routines, schedules, settings, and every recent action with one-click Undo. Hide the menu bar icon anytime to use Dock-only mode.
+    </td>
+  </tr>
 </table>
+
+<div align="center">
+  <img src="site/assets/main-auto-en.png" width="760" alt="Aide Main Window — Routines and Schedule">
+  <br>
+  <sub>Main window (<kbd>⌘</kbd>+<kbd>O</kbd>) — conversations, routines &amp; schedules, recent actions with Undo, and settings.</sub>
+</div>
 
 > [!IMPORTANT]
 > **Safe by default.** Aide handles reversible tasks immediately, and **always asks first** before paying, sending messages or email, permanently deleting files, or submitting forms. Press <kbd>Esc</kbd> at any time to stop immediately.
@@ -99,7 +115,8 @@ It runs directly on your existing **Claude Code**, **OpenAI Codex**, or **Google
 |---|---|
 | Hold <kbd>⌥</kbd> · speak · release | Ask by voice |
 | Say **"Hey Aide"** *(or "하이 에이드")* | Hands-free voice call *(off by default — enable in Setup Guide or menu)* |
-| <kbd>⌥</kbd> + <kbd>⌘</kbd> | Toggle text chat window |
+| <kbd>⌥</kbd> + <kbd>⌘</kbd> | Toggle floating text chat window *(supports ⌘C/⌘V/⌘A/⌘Z)* |
+| <kbd>⌘</kbd> + <kbd>O</kbd> / <kbd>⌘</kbd> + <kbd>,</kbd> | Open main window / Settings |
 | Click the **water drop** | Open chat window *(drag to reposition)* |
 | <kbd>Esc</kbd> | Stop current action or clear screen drawings |
 | Say or type **"new conversation"** | Start a fresh conversation room |
@@ -124,6 +141,8 @@ It runs directly on your existing **Claude Code**, **OpenAI Codex**, or **Google
 
 <br>
 
+- **Open Aide… (<kbd>⌘O</kbd>) / Settings… (<kbd>⌘,</kbd>) / Hide from Menu Bar** — Full main window for conversations, routines, schedules, activity timeline, and Dock-only mode.
+- **Routines / Scheduled / Recent Actions** — Run saved routines, cancel upcoming schedules, or ask Aide to undo a recent action.
 - **AI / Model / Thinking level** — Switch between Claude, Codex, and AGY, pick a model, and choose reasoning effort (`low` default for speed).
 - **Tools** — *Everything* (skills, Chrome, web search, shell, screen) or *Fast* (screen control only).
 - **"Hey Aide" wake word** — Toggle hands-free wake word listening.

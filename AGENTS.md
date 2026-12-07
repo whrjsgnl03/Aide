@@ -677,4 +677,8 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
 11. **1번(`#story`)·2번(`#cases`)·설치(`#install`) 애니메이션 속도·감도 완전 통일** (사용자: "1번 애니메이션이랑 2번 애니메이션이랑 왜 속도가 다르냐")
     - 원인: 2번(`cases-canvas.js`)이 `BAND=2.9`·`dt×2.4`였고 1번(`story-canvas.js`)은 `BAND=3.3`·`dt×2`여서 수동/자동 스크롤 모두 2번이 더 빨랐음.
     - 수정: `site/cases-canvas.js`를 `BAND=3.3`·`dt×2`로 1번과 완전히 맞추고, `site/auto-scroll.js`도 `#story`/`#cases` `0.78H`/s, `#install` `0.685H`/s로 세 애니메이션 모두 장면당 `4.23초`로 통일. `node --check` 통과, Vercel 배포 및 GitHub 커밋·푸시.
+12. **v1.1.0 새 기능(메인 창·루틴·예약·선택 글/파일·한 일/되돌리기·메뉴바 아이콘 토글) 웹사이트 및 README 반영** (사용자: "음 반영 ㄱㄱ")
+    - 추가: 실제 앱 오프스크린 렌더(`--render-main ... --sample`, 1280px 리사이즈) 6장 — `site/assets/main-{auto,activity,settings}-{ko,en}.png` (`chat` 탭은 실제 사용자 대화가 포함돼 제외·삭제).
+    - 수정: `site/index.html`(`#workspace` v1.1 유리판 섹션 + 3탭 실제 스크린샷 전환 + 2×2 핵심 설명 + 한/영 문구), `site/scroll-reveal.js`(`#workspace` 글래스 패널 동일 등장 적용), `site/aide-web.js`(루틴/예약·한 일/되돌리기·메인 창/메뉴바 숨기기 질문 응답 추가), `site/auto-scroll.js`(`#wsTabs` 클릭 시 자동 스크롤 정지), `site/assets/og.png`(v1.1.0 최신 첫 화면 1200×630으로 갱신), `README.md` / `README.ko.md`(v1.1 하이라이트·메인 창 스크린샷·단축키 `⌘O`/`⌘,`·메뉴 참고 반영).
+    - 검증: `node --check` 통과, Chrome DevTools로 `#workspace` 글래스 등장·탭 전환·영어 이미지 전환·예외 0건 확인 및 캡처 육안 검수. Vercel 배포 및 GitHub 커밋·푸시.
 

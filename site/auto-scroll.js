@@ -134,7 +134,7 @@
   // 메뉴 이동·체험판 조작·입력 시에도 자동 스크롤을 멈춰 방해하지 않는다
   document.addEventListener("click", e => {
     if (e.target.closest("#autoScrollBtn")) return;
-    if (e.target.closest('a[href^="#"], #try, #aideDock, details summary')) pauseByUser();
+    if (e.target.closest('a[href^="#"], #try, #aideDock, #wsTabs, details summary')) pauseByUser();
   });
   document.addEventListener("focusin", e => {
     if (e.target.closest("input, textarea")) pauseByUser();
