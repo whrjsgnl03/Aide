@@ -42,13 +42,13 @@
   }
 
   function targetSpeed() {
-    // HTML-in-Canvas 구간은 장면당 약 5초 내외로 읽고 애니메이션을 다 볼 수 있게 조절
-    if (inPinnedRange(storyEl, "hic-on")) return innerHeight * 0.62;
-    if (inPinnedRange(casesEl, "hic-cases-on")) return innerHeight * 0.56;
-    if (inPinnedRange(compareEl, "cmp-pinned")) return innerHeight * 0.34;
-    if (inPinnedRange(installEl, "hic-install-on")) return innerHeight * 0.58;
+    // HTML-in-Canvas 구간은 장면당 약 4초로 경쾌하면서도 읽을 수 있게 조절
+    if (inPinnedRange(storyEl, "hic-on")) return innerHeight * 0.78;
+    if (inPinnedRange(casesEl, "hic-cases-on")) return innerHeight * 0.74;
+    if (inPinnedRange(compareEl, "cmp-pinned")) return innerHeight * 0.40;
+    if (inPinnedRange(installEl, "hic-install-on")) return innerHeight * 0.74;
     // 일반 읽기 구간
-    return 180;
+    return 235;
   }
 
   function maxScroll() {
@@ -155,6 +155,6 @@
     setButtonVisible(true);
   } else {
     // 첫 화면을 잠깐 본 뒤 부드럽게 시작
-    start(900);
+    start(700);
   }
 })();
