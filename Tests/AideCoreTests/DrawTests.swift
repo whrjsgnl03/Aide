@@ -136,3 +136,44 @@ import Testing
         #expect(arrows.allSatisfy { $0.0.y <= 440 })
     }
 }
+
+@Suite struct DrawAnchorTests {
+    @Test func decodesFindAsAnchored() throws {
+        let c = try DrawCommand.decode(#"{"target":"screen","shapes":[{"type":"highlight","find":"강한 빛","color":"orange"},{"type":"text","find":"온도","text":"추울수록 몸집↑"},{"type":"number","find":"빛과 생물","n":2}]}"#)
+        #expect(c.shapes.count == 3)
+        guard case .anchored(let a) = c.shapes[0] else { Issue.record("not anchored"); return }
+        #expect(a.kind == .highlight && a.find == "강한 빛" && a.color == .orange)
+        guard case .anchored(let t) = c.shapes[1] else { Issue.record("not anchored"); return }
+        #expect(t.label == "추울수록 몸집↑")
+    }
+    @Test func resolvesAroundFoundText() {
+        let r = DRect(100, 200, 80, 20)
+        let h = AnchoredShape(kind: .highlight, find: "x", color: .yellow, label: nil, n: nil, hint: nil, size: 18)
+        #expect(h.resolve(r) == .highlight(rect: DRect(97, 198, 86, 24), color: .yellow))
+        let a = AnchoredShape(kind: .arrow, find: "x", color: .red, label: nil, n: nil, hint: nil, size: 18)
+        guard case .arrow(let from, let to, _) = a.resolve(r) else { Issue.record("not arrow"); return }
+        #expect(to.x > 180 && from.x > to.x && to.y == 210)   // 오른쪽에서 글자를 가리킨다
+        let t = AnchoredShape(kind: .text, find: "x", color: .white, label: "설명", n: nil, hint: nil, size: 18)
+        guard case .text(let at, _, _, _) = t.resolve(r, screenWidth: 230) else { Issue.record("not text"); return }
+        #expect(at.y > 220)   // 오른쪽에 자리가 없으면 아래로
+    }
+}
+
+@Suite struct TextMatchTests {
+    @Test func toleratesOCRMistakes() {
+        let line = "강한 빚을 받는 잎은 울타리조직이 발달해 두껍고, 약한 빚을 받는 잎은 얇고 넓다."
+        let r = TextMatch.find("강한 빛을 받는 잎은", in: line)
+        #expect(r.map { String(line[$0]) } == "강한 빚을 받는 잎은")
+        #expect(TextMatch.find("개체 → 개체군", in: "개체 - 개체군 - 군집 - 생태계") != nil)   // 기호는 무시
+        #expect(TextMatch.find("잎·꽃의 털", in: "툰드라의 털송이풀은 잎•꽃의 털로 체온") != nil)
+    }
+    @Test func rejectsDifferentText() {
+        #expect(TextMatch.find("사막여우", in: "북극여우(몸집 큼·귀 작음)") == nil)
+        #expect(TextMatch.find("빛", in: "빚") == nil)   // 짧은 말은 정확히
+    }
+    @Test func prefersExactOverFuzzy() {
+        let line = "약한 빚 그리고 약한 빛"
+        let r = TextMatch.find("약한 빛", in: line)!
+        #expect(line.distance(from: line.startIndex, to: r.lowerBound) > 3)
+    }
+}

@@ -20,6 +20,37 @@ public enum DrawShape: Equatable {
     case text(at: Pt, text: String, size: Double, color: DrawColor)
     case number(at: Pt, n: Int, color: DrawColor)
     case line(points: [Pt], color: DrawColor)
+    /// 화면 위 글자를 가리키는 도형 — Aide 가 그 글자 위치를 찾아(OCR) 실제 도형으로 바꾼다
+    case anchored(AnchoredShape)
+}
+
+/// {"type":"highlight","find":"화면에 보이는 글자"} — 좌표 대신 글자로 가리킨다
+public struct AnchoredShape: Equatable {
+    public enum Kind: String { case highlight, box, circle, number, arrow, text }
+    public var kind: Kind
+    public var find: String
+    public var color: DrawColor
+    public var label: String?      // text 의 글
+    public var n: Int?             // number
+    public var hint: Pt?           // AI 가 같이 준 대략 위치(같은 글자가 여러 개면 가까운 것)
+    public var size: Double
+
+    /// 찾은 글자 상자(화면 좌표, 왼쪽 위 0,0) → 그릴 도형
+    public func resolve(_ r: DRect, screenWidth: Double = .infinity) -> DrawShape {
+        switch kind {
+        case .highlight: return .highlight(rect: DRect(r.x - 3, r.y - 2, r.w + 6, r.h + 4), color: color)
+        case .box: return .box(rect: DRect(r.x - 6, r.y - 5, r.w + 12, r.h + 10), color: color)
+        case .circle: return .circle(center: Pt(r.x + r.w / 2, r.y + r.h / 2), radius: max(r.w, r.h) / 2 + 10, color: color)
+        case .number: return .number(at: Pt(r.x - 18, r.y + r.h / 2), n: n ?? 1, color: color)
+        case .arrow: return .arrow(from: Pt(r.x + r.w + 80, r.y + r.h / 2), to: Pt(r.x + r.w + 6, r.y + r.h / 2), color: color)
+        case .text:
+            let t = label ?? find
+            let w = t.reduce(0.0) { $0 + ($1.isASCII ? 0.6 : 1.0) } * size
+            let right = r.x + r.w + 16 + w / 2
+            if right + w / 2 < screenWidth { return .text(at: Pt(right, r.y + r.h / 2), text: t, size: size, color: color) }
+            return .text(at: Pt(r.x + r.w / 2, r.y + r.h + size), text: t, size: size, color: color)   // 오른쪽 자리가 없으면 아래
+        }
+    }
 }
 
 public struct DrawCommand: Equatable {
@@ -58,6 +89,12 @@ public struct DrawCommand: Equatable {
 
     static func shape(_ s: [String: Any]) -> DrawShape? {
         let color = DrawColor(rawValue: s["color"] as? String ?? "") ?? .yellow
+        if let f = (s["find"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !f.isEmpty,
+           let kind = AnchoredShape.Kind(rawValue: s["type"] as? String ?? "") {
+            let hint: Pt? = pt(s["at"]) ?? pt(s["center"]) ?? rect(s["rect"]).map { Pt($0.x + $0.w / 2, $0.y + $0.h / 2) }
+            return .anchored(AnchoredShape(kind: kind, find: f, color: color, label: s["text"] as? String,
+                                           n: s["n"] as? Int, hint: hint, size: num(s["size"]) ?? 18))
+        }
         switch s["type"] as? String {
         case "arrow": guard let f = pt(s["from"]), let t = pt(s["to"]) else { return nil }; return .arrow(from: f, to: t, color: color)
         case "circle": guard let c = pt(s["center"]), let r = num(s["radius"]) else { return nil }; return .circle(center: c, radius: r, color: color)

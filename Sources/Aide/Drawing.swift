@@ -27,10 +27,23 @@ final class DrawingController {
 
     static let boardSize = CGSize(width: 720, height: 440)
 
+    private let anchors = TextAnchor()
+
     func apply(_ cmd: DrawCommand) {
         let model = cmd.target == .screen ? screenModel : boardModel
         if cmd.clear { model.shapes.removeAll() }
-        model.shapes += cmd.shapes.map { PlacedShape(shape: $0) }
+        // 글자로 가리킨 도형("find")은 화면에서 그 글자를 찾아 정확한 자리에 그린다
+        let pending = cmd.shapes.compactMap { if case .anchored(let a) = $0 { return a } else { return nil } }
+        let plain = cmd.shapes.filter { if case .anchored = $0 { return false } else { return true } }
+        if !pending.isEmpty, cmd.target == .screen {
+            anchors.resolve(pending) { [weak self] shapes in
+                guard let self, !shapes.isEmpty else { return }
+                self.screenModel.shapes += shapes.map { PlacedShape(shape: $0) }
+                self.showOverlays()
+            }
+        }
+        model.shapes += plain.map { PlacedShape(shape: $0) }
+        if plain.isEmpty, !pending.isEmpty { return }   // 찾는 동안 기다린다
         switch cmd.target {
         case .screen:
             if screenModel.shapes.isEmpty { clearScreen() } else { showOverlays() }
@@ -46,6 +59,7 @@ final class DrawingController {
     }
 
     func clearScreen() {
+        anchors.cancel()
         screenModel.shapes.removeAll()
         overlays.forEach { $0.orderOut(nil) }
         dismissPanel?.orderOut(nil)
@@ -289,6 +303,8 @@ struct ShapeView: View {
             }
             .trim(from: 0, to: progress)
             .stroke(color(c), style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
+        case .anchored:
+            EmptyView()   // 그리기 전에 TextAnchor 가 실제 도형으로 바꾼다
         }
     }
 
