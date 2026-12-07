@@ -637,6 +637,8 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
 
 49. **떠 있는 대화 창에서 ⌘C/⌘V 안 됨** (사용자: "이 떠있는 창에 왜 command c command v가 안되냐"): 원인 — 메뉴바 전용 앱이라 메인 메뉴(편집)가 없어서 단축키가 갈 곳이 없었다. `BubblePanel.swift` 에 `EditKeys`(⌘C/V/X/A/Z, ⇧⌘Z → 표준 동작) + 패널 `performKeyEquivalent`, `AppDelegate` 시작 때 숨은 편집·윈도우 메뉴(⌘W 닫기·⌘M 최소화·⌘Q). 검증: 빌드·테스트 286개, 정식 설치·재시작, DMG. 미확인: 실제로 창에 붙여 넣기(키를 쳐야 해서 사용자 확인).
 
+50. **v1.1.0 출시** (사용자: "업데이트ㄱㄱ"): `VERSION` 1.0.0 → 1.1.0 커밋 후 `scripts/release.sh` → https://github.com/whrjsgnl03/Aide/releases/tag/v1.1.0 (Aide.dmg 389MB, 서명·버전 확인은 스크립트가 함). `releases/latest/download/Aide.dmg` 200 확인 → 사이트 다운로드 버튼도 자동으로 1.1.0. 1.0.0 을 깐 사람은 자동 업데이트(하루 한 번 확인)로 받는다. 이 맥의 정식 Aide 도 1.1.0 으로 다시 설치·재시작.
+
 ### 2026-12-07 (Gemini 4 Neon)
 1. **배포 사이트 첫 화면 레이아웃·다운로드 버튼·스크롤 안내 추가** (사용자 요청: 알림 받기 → 다운로드 버튼, 첫 화면 요소 조금 내리기, 아래 "스크롤을 통해 설명 듣기" + 화살표)
    - 수정: `site/index.html`
