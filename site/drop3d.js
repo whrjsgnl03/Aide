@@ -145,10 +145,10 @@ function start() {
               uTapS: { value: new Array(6).fill(0) } };
   const mat = new THREE.MeshPhysicalMaterial({
     color: 0xffffff, metalness: 0, roughness: 0.04,
-    transmission: 1, thickness: 0.9, ior: 1.33, dispersion: 0.35,
+    transmission: 1, thickness: 0.9, ior: 1.33, dispersion: 0.12,
     attenuationColor: new THREE.Color(0xd2c8ff), attenuationDistance: 9,
-    iridescence: 0.8, iridescenceIOR: 1.3, iridescenceThicknessMinimum: 120, iridescenceThicknessMaximum: 480,
-    clearcoat: 1, clearcoatRoughness: 0.03, specularIntensity: 1, envMapIntensity: 1.35,
+    iridescence: 0.18, iridescenceIOR: 1.3, iridescenceThicknessMinimum: 120, iridescenceThicknessMaximum: 480,
+    clearcoat: 1, clearcoatRoughness: 0.03, specularIntensity: 1, envMapIntensity: 1.1,
   });
   mat.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, U);
@@ -177,15 +177,15 @@ function start() {
           return 42.0 * dot(m*m, vec4(dot(p0,x0), dot(p1,x1), dot(p2,x2), dot(p3,x3)));
         }
         float field(vec3 n){
-          float d = snoise(n * 0.9 + vec3(0.0, uTime * 0.22, uTime * 0.15)) * 0.75
-                  + snoise(n * 1.8 - vec3(uTime * 0.31)) * 0.22
+          float d = snoise(n * 0.9 + vec3(0.0, uTime * 0.08, uTime * 0.06)) * 0.75
+                  + snoise(n * 1.8 - vec3(uTime * 0.11)) * 0.22
                   + snoise(n * 3.4 + vec3(uTime * 0.8)) * 0.03 * (1.0 + uLevel * 2.5);
           d *= uAmp;
           for (int i = 0; i < 6; i++) {                         // 누른 자리에서 퍼지는 물결
             float t = uTime - uTaps[i].w;
             if (t < 0.0 || t > 3.5) continue;
             float ang = acos(clamp(dot(n, uTaps[i].xyz), -1.0, 1.0));
-            d += uTapS[i] * 0.05 * exp(-t * 1.4) * sin(ang * 5.0 - t * 8.0) * exp(-ang * 0.6);
+            d += uTapS[i] * 0.02 * exp(-t * 1.4) * sin(ang * 5.0 - t * 8.0) * exp(-ang * 0.6);
           }
           return d;
         }
@@ -286,7 +286,7 @@ function start() {
       energy = Math.min(1.2, energy + t.strength * 0.15);
     }
     const listening = drive > 15;
-    amp += ((0.045 + drive * 0.0026 + level * 0.035) - amp) * Math.min(1, dt * 4);
+    amp += ((0.014 + drive * 0.0012 + level * 0.02) - amp) * Math.min(1, dt * 4);
     lvl += (level - lvl) * Math.min(1, dt * 10);
     energy += ((listening ? 0.55 + level * 0.5 : 0) - energy) * Math.min(1, dt * 1.5);
     U.uTime.value = time; U.uAmp.value = amp; U.uLevel.value = lvl;
@@ -299,8 +299,8 @@ function start() {
     const k = THREE.MathUtils.smoothstep(sy, vh * 0.15, vh * 0.95);
     const heroP = toWorld(r.left + r.width / 2, r.top + r.height / 2);
     const heroS = r.width * 0.33 * worldPerPx();
-    const parkP = small ? toWorld(innerWidth * 0.5, vh * 0.55) : toWorld(innerWidth * 0.84, vh * 0.55);
-    const parkS = heroS * (small ? 1.2 : 1.3);
+    const parkP = small ? toWorld(innerWidth * 0.5, vh * 0.55) : toWorld(innerWidth * 0.9, vh * 0.78);
+    const parkS = heroS * (small ? 0.7 : 0.62);
     let tp = heroP.lerp(parkP, k), ts = THREE.MathUtils.lerp(heroS, parkS, k);
     if (st && st.w > 0) { tp = tp.lerp(st.pos, st.w); ts = THREE.MathUtils.lerp(ts, st.scale * (1 + st.absorb * 0.35), st.w); }
     ts *= 1 + lvl * 0.08;
@@ -313,11 +313,11 @@ function start() {
     bgU.uScroll.value = sy / docH;
 
     mouseS.lerp(mouse, Math.min(1, dt * 3));
-    body.rotation.y = time * 0.12 + mouseS.x * 0.5;
-    body.rotation.x = Math.sin(time * 0.2) * 0.15 - mouseS.y * 0.35;
-    logo.position.y = Math.sin(time * 1.3) * 0.04;
+    body.rotation.y = time * 0.04 + mouseS.x * 0.2;
+    body.rotation.x = Math.sin(time * 0.1) * 0.05 - mouseS.y * 0.15;
+    logo.position.y = Math.sin(time * 0.6) * 0.008;
     logo.rotation.y = mouseS.x * 0.25; logo.rotation.x = -mouseS.y * 0.2;
-    camera.position.x = mouseS.x * 0.35; camera.position.y = mouseS.y * 0.25; camera.lookAt(0, 0, 0);
+    camera.position.x = mouseS.x * 0.12; camera.position.y = mouseS.y * 0.08; camera.lookAt(0, 0, 0);
     dust.rotation.y = mouseS.x * 0.08 + sy * 0.00008;
 
     // 그리기: 배경 → (이야기 중이면) 물 밀도 → 수면 합성 → 물방울
