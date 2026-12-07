@@ -79,8 +79,8 @@
       cmd: { ko: "이 오류 뭐야?", en: "What's this error?" },
       win: "Terminal — zsh",
       screen: () => `<div class="m-term"><p>$ python3 app.py</p><p>Traceback (most recent call last):</p><p>  File "app.py", line 1, in &lt;module&gt;</p>
-        <p>    import requests</p><p class="err">ModuleNotFoundError: No module named 'requests'</p><p>$ <span class="caret"></span></p></div>`,
-      act(c, a) { c.one(".err").classList.toggle("hl", a > 0.15); c.circle(".err", 1.08, seg(a, 0.3, 0.9)); },
+        <p>    import requests</p><p><span class="err">ModuleNotFoundError: No module named 'requests'</span></p><p>$ <span class="caret"></span></p></div>`,
+      act(c, a) { c.one(".err").classList.toggle("hl", a > 0.15); c.circle(".err", 1, seg(a, 0.3, 0.9)); },
       ans: { ko: "requests 패키지가 없어서 나는 오류예요. pip install requests 로 설치하면 돼요. 실행할까요?",
              en: "The requests package isn't installed. Run pip install requests to fix it. Want me to run it?" },
       ask: true,
@@ -104,14 +104,18 @@
       if (!svg) {
         const el = screen.querySelector(sel), b = screen.getBoundingClientRect(), k = kScale(), r0 = el.getBoundingClientRect();
         const r = { left: (r0.left - b.left) / k, top: (r0.top - b.top) / k, width: r0.width / k, height: r0.height / k };
-        const w = r.width * pad + 16, h = r.height * pad + 14;
+        // 거의 정사각형이면 동그라미, 길쭉하면 둥근 네모(납작한 타원은 어색하다)
+        const wide = r.width / r.height > 2.2;
+        const w = wide ? r.width + 20 : r.width * pad + 16, h = wide ? r.height + 14 : r.height * pad + 14;
         svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
         svg.setAttribute("class", "m-circle"); svg.dataset.for = sel; svg.setAttribute("width", w); svg.setAttribute("height", h);
         svg.style.left = (r.left + r.width / 2 - w / 2) + "px"; svg.style.top = (r.top + r.height / 2 - h / 2) + "px";
-        svg.innerHTML = `<ellipse cx="${w / 2}" cy="${h / 2}" rx="${w / 2 - 4}" ry="${h / 2 - 4}" pathLength="1"/>`;
+        svg.innerHTML = wide
+          ? `<rect x="3" y="3" width="${w - 6}" height="${h - 6}" rx="9" pathLength="1"/>`
+          : `<ellipse cx="${w / 2}" cy="${h / 2}" rx="${w / 2 - 4}" ry="${h / 2 - 4}" pathLength="1"/>`;
         screen.append(svg);
       }
-      svg.querySelector("ellipse").style.strokeDashoffset = String(1 - prog);
+      svg.firstElementChild.style.strokeDashoffset = String(1 - prog);
       svg.style.opacity = prog > 0 ? 1 : 0;
     },
   };
