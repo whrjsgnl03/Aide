@@ -4,7 +4,7 @@ public enum AgentEvent: Equatable {
     case session(String)         // 대화 ID (다시 켤 때 이어 붙이기용)
     case messageStarted          // 새 답 메시지 시작: 앞서 나온 중간 말을 다음 글로 갈아끼운다
     case textDelta(String)
-    case toolUse(name: String)
+    case toolUse(name: String, detail: String? = nil)   // detail: 무엇에 썼는지 짧게 (한 일 기록용)
     case turnFinished
     case error(String)
     case exited

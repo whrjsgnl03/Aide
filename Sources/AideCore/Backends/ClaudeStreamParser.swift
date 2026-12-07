@@ -23,7 +23,7 @@ public enum ClaudeStreamParser {
                   let content = msg["content"] as? [[String: Any]] else { return [] }
             return content.compactMap { c in
                 guard c["type"] as? String == "tool_use", let name = c["name"] as? String else { return nil }
-                return .toolUse(name: name)
+                return .toolUse(name: name, detail: ActionLog.summarize(c["input"]))
             }
         case "result":
             if obj["is_error"] as? Bool == true,

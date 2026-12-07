@@ -17,7 +17,11 @@ import Testing
         #expect(CodexRPC.threadId(fromThreadStart: result) == "01a23e4d-3ca4-7711-ba0a-4653ce387e38")
     }
     @Test func unrelatedNotification() { #expect(CodexRPC.parse(line: lines[5]) == .ignored) }
-    @Test func commandExecutionIgnored() { #expect(CodexRPC.parse(line: lines[6]) == .ignored) }
+    @Test func readOnlyCommandIsNotAnAction() {
+        guard case .event(.toolUse(let n, let d)) = CodexRPC.parse(line: lines[6]) else { Issue.record("not tool"); return }
+        #expect(n == "Read" && !ActionLog.isAction(n))
+        #expect(d?.contains("SKILL.md") == true)
+    }
     @Test func failedTurnIsError() {
         let l = #"{"method":"turn/completed","params":{"threadId":"t","turn":{"id":"u","status":"failed","error":{"message":"로그인 필요"}}}}"#
         #expect(CodexRPC.parse(line: l) == .event(.error("로그인 필요")))

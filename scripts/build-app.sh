@@ -53,6 +53,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>NSHighResolutionCapable</key><true/>
   <key>NSPrincipalClass</key><string>NSApplication</string>
   <key>NSMicrophoneUsageDescription</key><string>말로 질문하려면 마이크가 필요해요.</string>
+  <key>NSAppleEventsUsageDescription</key><string>Finder 에서 고른 파일을 AI 에게 알려 주려면 Finder 의 선택 항목을 읽어야 해요.</string>
   <key>NSSpeechRecognitionUsageDescription</key><string>말한 내용을 글로 바꾸려면 음성 인식이 필요해요.</string>
 </dict>
 </plist>

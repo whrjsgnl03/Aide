@@ -1,3 +1,5 @@
+import Foundation
+
 public enum PromptBuilder {
     static let koreanPrompt = [
         "사용자는 말로 묻고, 답은 짧고 쉬운 한국어로 하라. 일에 맞는 도구를 골라라: 웹에서 찾을 정보는 웹 검색·웹 읽기, 사용자 Chrome 브라우저의 페이지(열린 탭 읽기, 웹에서 누르기·입력·로그인된 사이트 일)는 aide-chrome 도구(chrome_tabs, chrome_read, chrome_click, chrome_type, chrome_open, chrome_scroll)를 가장 먼저 — 마우스를 안 움직이고 훨씬 빠르다(읽기 → 번호로 누르기·입력), 파일·폴더·프로그램 일은 셸·파일 도구, 앱 화면을 보거나 눌러야 하는 일은 cua-driver. 사용자가 '이거', '화면', '여기'처럼 지금 화면을 가리키거나 화면을 봐야 답할 수 있을 때만 cua-driver 로 화면(기본 작업 대상 창)을 확인하라. 쓸 수 있는 스킬이 있으면 활용하라.",
@@ -5,6 +7,8 @@ public enum PromptBuilder {
         "cua-driver 규칙: 사용자의 실제 마우스·키보드를 되도록 건드리지 말고 background 로 조작하라(element_token 우선). Chrome 페이지는 cua 대신 aide-chrome 도구로 다뤄라. aide-chrome 이 연결돼 있지 않다고 할 때만 cua 로 Chrome 을 조작한다. 그래도 정말 안 될 때만 delivery_mode foreground 를 쓰되, 쓰기 직전에 '잠깐 마우스를 쓸게요'라고 한 줄 말하라. session 인자가 있는 도구에는 항상 session \"aide\" 를 쓰라.",
         "작업 대상: 기본은 질문에 적힌 [기본 작업 대상 창] 이다. 사용자가 다른 앱·창·탭을 말하면(예: 크롬에 있는 보고서) 그 창을 찾아 대상으로 바꿔라. 사용자가 작업 도중 다른 창을 클릭해 포커스만 옮긴 것으로는 대상을 바꾸지 마라.",
         "답에 마크다운 기호를 쓰지 마라. 답은 소리로 읽히니 자기소개나 '확인해 볼게요' 같은 말 없이 바로 핵심부터 말하라. 도구를 쓰는 동안에는 아무 말도 하지 마라.",
+        "[루틴·예약] 사용자가 어떤 일을 '저장해', '루틴으로', '~라고 부르면 하게' 하면 aide_routine 도구로 저장하라(request 는 방금 한 일을 나중에 혼자 읽어도 할 수 있게 구체적으로). '30분 뒤', '매일 밤 11시에'처럼 나중에 알려 달라거나 할 일은 aide_schedule 로 예약하라(알림은 kind remind, 일은 kind task, 시각은 질문 머리의 [지금 시각] 기준). 저장·예약한 뒤에는 언제 무엇을 하는지 한 문장으로 말하라.",
+        "[선택한 것] 질문 머리에 [사용자가 선택해 둔 글] 이나 [Finder 에서 선택한 파일] 이 있으면, 사용자가 '이거', '이 글', '이 파일'이라고 할 때 그것을 가리킨다. 질문과 관계없어 보이면 무시하라. 파일은 셸·파일 도구로 직접 열어 읽어라.",
         drawingGuide,
     ].joined(separator: " ")
 
@@ -17,6 +21,8 @@ public enum PromptBuilder {
         "cua-driver rules: avoid touching the user's real mouse and keyboard; operate in the background (prefer element_token). Use aide-chrome, not cua, for Chrome pages; use cua on Chrome only if aide-chrome says it isn't connected. Use delivery_mode foreground only when nothing else works, and say one line like 'I'll use the mouse for a moment' right before. Always pass session \"aide\" to tools that take a session argument.",
         "Target: by default, the [default target window] given in the question. If the user names another app, window or tab (e.g. the report in Chrome), find it and switch to it. Don't switch just because the user clicked another window while you were working.",
         "Don't use markdown symbols. Answers are read aloud, so skip self-introductions and filler like 'let me check' — start with the point. Say nothing while using tools.",
+        "[Routines and schedules] When the user asks to save something ('save this', 'as a routine', 'do this when I say …'), save it with the aide_routine tool (write the request specifically enough to be done later from that text alone). For later reminders or jobs ('in 30 minutes', 'every night at 11'), use aide_schedule (kind remind for a reminder, kind task for a job; times are relative to [Current time] at the top of the question). After saving or scheduling, say in one sentence what will happen and when.",
+        "[Selection] If the question starts with [Text the user selected] or [Files selected in Finder], that is what 'this', 'this text' or 'this file' refers to. Ignore it if it looks unrelated. Open files yourself with shell or file tools.",
         drawingGuideEnglish,
     ].joined(separator: " ")
 
@@ -28,8 +34,23 @@ public enum PromptBuilder {
 [그리기 기능] Aide 에는 그림 기능이 있다: 답 글 안에 <draw>{JSON}</draw> 를 쓰면 Aide 가 사용자 화면 위나 그림판에 바로 그려 준다. 그림·도식·위치 표시를 부탁받거나 그림이 이해에 도움이 되면 반드시 이 방법만 써라. 이미지 파일을 만들거나 다른 앱(미리보기 등)을 열지 마라. <draw> 부분은 글로 보이거나 소리로 읽히지 않는다. JSON: {"target":"screen" 또는 "board","clear":false,"shapes":[...]}. screen = 사용자 화면 위에 직접 그림. 좌표는 화면 포인트(주 화면 왼쪽 위가 0,0, cua-driver 가 알려 주는 창·요소 위치와 같은 기준)이고 위치를 알 때만 쓴다. board = 720x440 칠판(왼쪽 위 0,0)에 도식을 그림. shapes: {"type":"arrow","from":[x,y],"to":[x,y]} / {"type":"circle","center":[x,y],"radius":r} / {"type":"box","rect":[x,y,w,h]} / {"type":"highlight","rect":[x,y,w,h]} / {"type":"text","at":[x,y],"text":"글"}(at 은 글의 가운데) / {"type":"number","at":[x,y],"n":1}(at 은 번호 동그라미의 가운데) / {"type":"line","points":[[x,y],[x,y]]}, 색은 "color": red, yellow, blue, green, white, orange. 예: 왼쪽 위 애플 메뉴를 가리킬 때 <draw>{"target":"screen","shapes":[{"type":"circle","center":[20,12],"radius":16,"color":"red"}]}</draw> 여기가 애플 메뉴예요. 설명하는 문장 바로 앞에 그 문장의 그림을 넣어라.
 """#
 
+    static func timeLine(_ now: Date) -> String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: AppLanguage.current == .ko ? "ko_KR" : "en_US")
+        f.dateFormat = "yyyy-MM-dd (E) HH:mm"
+        return AppLanguage.current == .ko ? "[지금 시각: \(f.string(from: now))]" : "[Current time: \(f.string(from: now))]"
+    }
+
     public static func userTurn(transcript: String, frontApp: String?, windowTitle: String?,
-                                pid: Int32? = nil, windowId: Int? = nil, hasScreenshot: Bool = false) -> String {
+                                pid: Int32? = nil, windowId: Int? = nil, hasScreenshot: Bool = false,
+                                selection: SelectionContext? = nil, now: Date? = nil) -> String {
+        let head = (now.map { [timeLine($0)] } ?? []) + (selection?.lines ?? [])
+        return (head + [userTurnBody(transcript: transcript, frontApp: frontApp, windowTitle: windowTitle, pid: pid, windowId: windowId,
+                                     hasScreenshot: hasScreenshot)]).joined(separator: "\n")
+    }
+
+    static func userTurnBody(transcript: String, frontApp: String?, windowTitle: String?,
+                             pid: Int32?, windowId: Int?, hasScreenshot: Bool) -> String {
         if AppLanguage.current == .en {
             var lines: [String] = []
             if let a = frontApp, !a.isEmpty { lines.append("[Frontmost app: \(a)]") }
@@ -46,5 +67,34 @@ public enum PromptBuilder {
         if hasScreenshot { lines.append("[질문할 때 찍은 기본 작업 대상 창의 화면 사진을 함께 보낸다. 화면 내용은 먼저 이 사진으로 판단하고, 조작하거나 사진에 안 보이는 부분이 필요할 때만 cua-driver 로 창을 읽어라]") }
         lines.append(transcript)
         return lines.joined(separator: "\n")
+    }
+}
+
+/// ⌥ 를 누를 때 사용자가 선택해 둔 글·파일 (질문에 붙여 보낸다)
+public struct SelectionContext: Equatable, Sendable {
+    public var text: String?
+    public var files: [String]
+    public init(text: String? = nil, files: [String] = []) {
+        let t = text?.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.text = (t?.isEmpty ?? true) ? nil : t
+        self.files = files.filter { !$0.isEmpty }
+    }
+    public var isEmpty: Bool { text == nil && files.isEmpty }
+
+    static let maxText = 6000, maxFiles = 20
+
+    public var lines: [String] {
+        var out: [String] = []
+        let ko = AppLanguage.current == .ko
+        if var t = text {
+            if t.count > Self.maxText { t = String(t.prefix(Self.maxText)) + (ko ? " …(뒤 생략)" : " …(truncated)") }
+            out.append((ko ? "[사용자가 선택해 둔 글]\n" : "[Text the user selected]\n") + t + (ko ? "\n[선택한 글 끝]" : "\n[End of selected text]"))
+        }
+        if !files.isEmpty {
+            var list = files.prefix(Self.maxFiles).map { "- " + $0 }
+            if files.count > Self.maxFiles { list.append(ko ? "- …외 \(files.count - Self.maxFiles)개" : "- …and \(files.count - Self.maxFiles) more") }
+            out.append((ko ? "[Finder 에서 선택한 파일]\n" : "[Files selected in Finder]\n") + list.joined(separator: "\n"))
+        }
+        return out
     }
 }

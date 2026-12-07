@@ -77,6 +77,8 @@ public enum ChromeMCP {
          "inputSchema": obj(["tab": tabProp, "dy": ["type": "integer"], "to": ["type": "string"]])],
     ]
     static let toolNames = Set(tools.compactMap { $0["name"] as? String })
+    /// MCP 에 내놓는 전체 도구 (Chrome + Aide 자체 도구)
+    static var allTools: [[String: Any]] { tools + AideTools.tools }
 
     /// 한 줄(JSON-RPC)을 처리해 답 한 줄을 돌려준다. 알림이면 nil.
     public static func handle(line: String, call: (String, [String: Any]) -> CallResult) -> String? {
@@ -90,13 +92,14 @@ public enum ChromeMCP {
             result = ["protocolVersion": params["protocolVersion"] as? String ?? "2025-06-18",
                       "capabilities": ["tools": [String: Any]()],
                       "serverInfo": ["name": "aide-chrome", "version": "1.0"],
-                      "instructions": "사용자의 실제 Chrome 을 Aide 확장으로 다룬다. 웹페이지 읽기·클릭·입력은 이 도구를 먼저 쓴다 (빠르고 마우스를 안 움직인다)."]
+                      "instructions": "사용자의 실제 Chrome 을 Aide 확장으로 다룬다. 웹페이지 읽기·클릭·입력은 이 도구를 먼저 쓴다 (빠르고 마우스를 안 움직인다). aide_routine(자주 하는 일 저장)·aide_schedule(나중에 알림·작업 예약)도 여기 있다."]
         case "tools/list":
-            result = ["tools": tools]
+            result = ["tools": allTools]
         case "tools/call":
             let name = params["name"] as? String ?? ""
             let args = params["arguments"] as? [String: Any] ?? [:]
-            let r = toolNames.contains(name) ? call(name, args) : CallResult(text: "모르는 도구: \(name)", isError: true)
+            let r = AideTools.names.contains(name) ? AideTools.call(name, args)
+                : toolNames.contains(name) ? call(name, args) : CallResult(text: "모르는 도구: \(name)", isError: true)
             result = ["content": [["type": "text", "text": r.text]], "isError": r.isError]
         case "ping":
             result = [:]

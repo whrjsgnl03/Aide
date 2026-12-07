@@ -15,7 +15,7 @@ import Testing
         var p = AgyStreamParser()
         let e = p.events(fromLine: lines[2])
         #expect(e.count == 1)
-        if case .toolUse(let n) = e.first { #expect(ToolKind.classify(n) == .look) } else { Issue.record("no tool") }
+        if case .toolUse(let n, _) = e.first { #expect(ToolKind.classify(n) == .look) } else { Issue.record("no tool") }
     }
     @Test func firstTextOfStepStartsMessage() {
         var p = AgyStreamParser()

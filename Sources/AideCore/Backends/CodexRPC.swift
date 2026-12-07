@@ -48,7 +48,15 @@ public enum CodexRPC {
             let item = params["item"] as? [String: Any] ?? [:]
             switch item["type"] as? String {
             case "agentMessage": return .event(.messageStarted)
-            case "mcpToolCall": return .event(.toolUse(name: item["tool"] as? String ?? "mcp"))
+            case "mcpToolCall": return .event(.toolUse(name: item["tool"] as? String ?? "mcp", detail: ActionLog.summarize(item["arguments"])))
+            case "commandExecution":
+                // 읽기·찾기만 하는 명령은 '한 일'이 아니다
+                let kinds = (item["commandActions"] as? [[String: Any]] ?? []).compactMap { $0["type"] as? String }
+                let readOnly = !kinds.isEmpty && kinds.allSatisfy { ["read", "listFiles", "search"].contains($0) }
+                return .event(.toolUse(name: readOnly ? "Read" : "shell", detail: ActionLog.summarize(item["command"])))
+            case "fileChange":
+                let paths = (item["changes"] as? [[String: Any]] ?? []).compactMap { $0["path"] as? String }
+                return .event(.toolUse(name: "apply_patch", detail: paths.isEmpty ? nil : ActionLog.summarize(paths.joined(separator: ", "))))
             default: return .ignored
             }
         case "turn/completed":

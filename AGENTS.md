@@ -62,7 +62,7 @@ Aide는 사용자가 직접 만든 **macOS 메뉴바 음성 비서**다. "자비
 - AppKit + SwiftUI. `LSUIElement` 메뉴바 앱 (Dock 아이콘 없음).
 - 음성 인식: `SFSpeechRecognizer` ko-KR, 기기 내 인식. 오디오: `AVAudioEngine`(듣는 동안만 생성, 끝나면 버림).
 - 음성 출력(TTS): 맥 기본 목소리 / OpenAI TTS / **Gemini TTS(스트리밍)** / 로컬 Supertonic.
-- 테스트: **swift-testing** (`import Testing`, `@Test`, `#expect`). 현재 **269개 테스트, 61개 스위트**.
+- 테스트: **swift-testing** (`import Testing`, `@Test`, `#expect`). 현재 **286개 테스트, 64개 스위트**.
 - 서명: 로그인 키체인의 자체 서명 인증서 **"Aide Self Sign"** → 다시 빌드해도 macOS 권한(손쉬운 사용·마이크 등)이 유지된다.
 
 ---
@@ -102,6 +102,7 @@ Aide는 사용자가 직접 만든 **macOS 메뉴바 음성 비서**다. "자비
 | `GeminiTTS.swift`, `LocalTTS.swift`, `RemoteVoice.swift`, `VoicePicker.swift`, `VoiceKeys.swift` | 목소리 관련 |
 | `OptionHoldDetector.swift`, `ComboTapDetector.swift`, `WakeWord.swift` | ⌥ 길게 누르기 / ⌥⌘ 감지 / "하이 에이드" 호출어·VAD·질문 수집 상태 머신 (순수 로직, 테스트 있음) |
 | `Environment.swift` | **CLI 실행 환경 정리**: `ANTHROPIC_*`, `OPENAI_*`, `GEMINI_*`, `MONOROUTER_*`, `LITELLM_*`, `CLAUDE_CODE_*`, `CMUX_*` 제거 → CLI가 API 키가 아니라 **구독**으로 돈다 |
+| `Routines.swift`, `Schedules.swift`, `ActionLog.swift`, `AideTools.swift` | 루틴·예약·최근 한 일 (§8.12). `AideFiles` = 작은 JSON 저장. `AideTools` = AI 가 쓰는 `aide_routine`/`aide_schedule` MCP 도구 |
 | `ToolKind.swift` | 도구 이름 → "보는 중(look)" / "조작 중(act)" 분류 (상태 표시용) |
 | `LineProcess.swift`, `TurnTracker.swift`, `SpokenText.swift`, `NewConversationCommand.swift` | 보조 |
 
@@ -361,6 +362,13 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
 - 한국어/English: 한국어는 HTML에, 영어는 스크립트의 `EN` 표에 (`data-t` 키). **글을 고치면 두 언어 다.** 설정 도우미 그림은 `--render-setup site/assets/setup-ko.png ko`/`en`으로 다시 만든다.
 - 확인 방법: `cd site && python3 -m http.server 8765` + **puppeteer-core**(설치된 Chrome)로 스크롤·`window.aideWeb.ask("…")`·칩 누르기까지 시험(스크래치에 `npm i puppeteer-core`). 단순 캡처는 headless Chrome `--screenshot`(**`--disable-gpu` 필수** — 없으면 캔버스가 비어 찍힌다. 창 높이를 아주 크게(2000+) 잡아도 물방울이 안 찍힐 때가 있다). ⚠ headless 에선 `requestAnimationFrame`이 안 돌아 물방울이 정지 화면으로 찍히고, iframe 안 캔버스는 비어 보인다(실제 브라우저 문제 아님). 그래서 첫 장면을 바로 그리게 해 두었다.
 
+### 8.12 루틴 · 예약 · 선택한 글/파일 · 최근 한 일 (2026-12-07~)
+- **AI 도구로 저장**: `aide-chrome` MCP 도우미(`Aide --chrome-mcp`)가 Chrome 도구와 함께 `aide_routine`(save/list/delete), `aide_schedule`(add/list/cancel)도 내놓는다(`ChromeMCP.allTools`). 이 둘은 Chrome·통로를 거치지 않고 **도우미가 바로 파일을 고친다** — `~/Library/Application Support/Aide/routines.json`, `schedules.json`(개발용은 `-dev.json`). 시간 계산·말 이해는 AI 가 하므로 질문 머리에 `[지금 시각: …]`을 붙인다(`PromptBuilder.userTurn(now:)`). 시스템 지시문에 언제 쓰는지 한 줄씩(한/영 둘 다).
+- **루틴 실행은 앱이 직접**: `SessionController.send` 가 말을 `Routines.match` 로 확인 — 루틴 이름 + "해 줘/실행/돌려/루틴/을·를/run…" 만 있으면 저장된 요청(`Routines.prompt`)을 보내고, 화면에는 사용자가 한 말이 보인다. 다른 말이 섞이면("아침 정리 어떻게 해?") 안 맞음. 메뉴 › 루틴 › 지금 실행/지우기.
+- **예약 실행**: `AppDelegate.checkSchedules` 10초마다 파일을 읽음. 사용자가 듣기·답 받기·읽기 중이거나 텍스트 창에 키보드가 있으면 다음 확인으로 미룸. `remind` = Glass 소리 + 말풍선 `⏰ …` + 읽기, `task` = `session.runInstruction`(음성 턴처럼 답을 읽음). 반복(daily/weekdays/weekly)은 다음 시각으로 옮기고, 놓친 `task` 는 3시간 넘게 늦으면 안 함(알림은 "늦은 알림"으로라도). 한 번에 하나씩. 맥이 켜져 있고 Aide 가 실행 중일 때만. 메뉴 › 예약 › 취소.
+- **선택한 글·파일**: `ScreenGrab.start` 가 스크린샷과 함께 `SelectionReader.read` — 맨 앞 앱의 초점 요소 `kAXSelectedTextAttribute`(손쉬운 사용 API, 클립보드·키보드 안 건드림, 0.3초 제한), Finder 면 `osascript` 로 선택 항목 경로(1.5초 제한, 처음 한 번 "Finder 제어" 허락 창 — Info.plist `NSAppleEventsUsageDescription`). `take` 가 `(URL?, SelectionContext?)` 를 넘기고 질문 머리에 `[사용자가 선택해 둔 글]`(6000자까지) / `[Finder 에서 선택한 파일]`(20개까지). 관계없으면 무시하라고 지시문에 있음.
+- **최근 한 일**: 백엔드 파서가 도구 입력을 짧게 요약해 `.toolUse(name:detail:)` 로 넘김(Claude `input`, Codex `arguments`·`commandExecution`·`fileChange`, AGY `parameters`). `ActionLog.isAction` = 바꾸는 도구만(cua 클릭·입력, chrome_click/type, Bash/Write/Edit, AGY run_command/write…; 읽기·보기·스크롤·aide_* 제외; Codex 셸 명령이 읽기만이면 `Read`). 그런 턴이 끝나면(멈춤·오류 포함) `actions.json` 에 40개까지. 메뉴 › 최근 한 일 › 각 항목 › **되돌리기 (AI 에게 부탁)** = `ActionLog.undoPrompt` 를 AI 에 보냄(진짜 되돌리기 기능이 아니라 AI 가 할 수 있는 만큼 — 보낸 메일 등은 못 한다고 말하게 함). 말로 "방금 거 되돌려 줘"도 대화가 이어져 있어 된다.
+
 ## 9. 보안·비밀 정보
 
 - **키체인 접근은 `/usr/bin/security` CLI로만**. Security 프레임워크를 직접 쓰면 accessory 앱에서 비밀번호 창이 반복해서 뜬다.
@@ -602,6 +610,12 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
 43. **이 페이지 Aide 말풍선이 두 겹으로 보임** (사용자 캡처: "말풍선이 2개가 겹쳐있지?"): 생각 중 "···"를 `.abubble::after` 로 붙였는데 `.glass::after` 가 마우스 반사광 층이라, 그 층이 글자를 품고 말풍선 모양으로 하나 더 보였음 → `<span class="dots">` 로 바꿈(**`.glass` 요소의 `::before/::after` 는 건드리지 말 것**). 말풍선에서 `lq`(굴절 필터)도 뺌. 캡처로 한 겹 확인, 배포.
 44. **말풍선이 아직 두 겹** (사용자 캡처: "아직도 겹치는데?"): 43번은 진짜 원인이 아니었음. 질문 글을 `<span class="you">` 로 감쌌는데, 옛 대화 예시 섹션용 **전역 `.you`/`.aide` 스타일**(패딩·배경·테두리·둥근 모서리)이 남아 있어서 말풍선 안에 작은 말풍선이 생겼음. 설명 애니메이션 말풍선(`hc-say you/aide`)도 같은 스타일을 받고 있었음. → 클래스 이름 `aq`(이 페이지 Aide), `s-you`/`s-aide`/`s-ask`(설명 애니메이션)로 바꾸고, 쓰는 곳이 없는 `.talk`·`.turn`·`.you`·`.aide` CSS 삭제. 생각 중 상태에서 `.aq` 계산된 스타일이 배경·패딩·테두리 0 인 것 확인, 배포. **교훈: 43번에서 캡처를 '생각 중' 순간에 못 찍고 답 상태만 보고 고쳤다고 함 — 사용자가 말한 그 순간을 재현해서 확인할 것.**
 45. **스크롤 조금 더 둔감하게** (사용자: "조금만 더 둔감하게"): 설명 애니메이션 장면당 2.8 → 3.3 화면, 설치 안내 단계당 2.4 → 2.9 화면. `node --check` 통과, 배포.
+
+46. **Aide 새 기능 4개: 루틴·선택한 글/파일 넘기기·예약·최근 한 일과 되돌리기** (사용자: "Aide에 뭔가 더 추가할만한 기능이 있나" → 제안 6개 중 "1,2,3,4 ㄱㄱ")
+   - 추가: `AideCore/Routines.swift`, `Schedules.swift`, `ActionLog.swift`, `AideTools.swift`, `Tests/AideCoreTests/RoutineScheduleTests.swift`(17개). 수정: `Agent.swift`(`toolUse` 에 `detail`), 세 파서, `ChromeBridge.swift`(aide_* 도구 연결), `PromptBuilder.swift`(지시문 두 줄 한/영, 지금 시각, `SelectionContext`), `SessionController.swift`(`routines`, `onActions`, `runInstruction`, selection), `Aide/ScreenGrab.swift`(`SelectionReader`), `AppDelegate.swift`(예약 타이머, 메뉴 실행·되돌리기), `MenuBarController.swift`(루틴·예약·최근 한 일 메뉴), `scripts/build-app.sh`(Info.plist Finder 허락 문구). 설계는 §8.12.
+   - 왜 AI 도구로: 한국어 시간·이름 표현("30분 뒤", "매일 밤 11시", "방금 거 ○○로")을 직접 파싱하면 크고 잘 틀림 → AI 가 이해하고 도구로 파일에 쓰고, 앱은 실행만.
+   - 검증: `swift test` 286개 통과. Aide Dev + Claude 실제 실행: "1분 뒤에 물 마시라고 알려 줘 + '시간 확인' 루틴 저장" → 두 파일에 저장됨 → 1분 뒤 `⏰ 물 마실 시간이에요` 뜨고 목록에서 빠짐(로그 확인). "시간 확인 해 줘" → 저장된 요청으로 답. "작업 폴더에 파일 만들어 줘" → `actions-dev.json` 에 `Write — …` 기록 → 되돌리기 부탁 문구 → AI 가 휴지통으로 옮김(파일 사라짐 확인). 선택 글 읽기는 뒤에 열어 둔 TextEdit 로 같은 AX 호출 확인(포커스 안 뺏음). MCP 도우미 `tools/list` 에 aide_* 확인. 정식 설치·재시작(본체 pid 83506), DMG 새로 만듦(374MB).
+   - 미확인: Finder 선택 파일(허락 창이 떠야 해서 안 해 봄), Chrome 에서 선택한 글이 AX 로 읽히는지, 메뉴 클릭(루틴 실행·예약 취소·되돌리기 버튼) 자체, Codex·AGY 로 aide_* 도구 사용, 반복 예약이 실제로 다음 날 다시 울리는지(단위 테스트로만), 예약 소리·읽기를 귀로.
 
 ### 2026-12-07 (Gemini 4 Neon)
 1. **배포 사이트 첫 화면 레이아웃·다운로드 버튼·스크롤 안내 추가** (사용자 요청: 알림 받기 → 다운로드 버튼, 첫 화면 요소 조금 내리기, 아래 "스크롤을 통해 설명 듣기" + 화살표)

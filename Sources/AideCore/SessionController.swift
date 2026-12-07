@@ -38,6 +38,12 @@ public final class SessionController: ObservableObject {
     public var onTurnEnded: (() -> Void)?
     /// 새 질문·멈춤·닫기 때 그림 지우기
     public var onClearDrawings: (() -> Void)?
+    /// 저장된 루틴 (말이 루틴 이름이면 저장된 요청을 보낸다)
+    public var routines: () -> [Routine] = { [] }
+    /// 무언가를 바꾸는 도구를 쓴 턴이 끝났을 때 (요청, 한 일, 답) — "최근 한 일" 기록
+    public var onActions: ((String, [String], String) -> Void)?
+    private var turnRequest = ""
+    private var turnActions: [String] = []
     private var spokenCount = 0          // 현재 메시지에서 이미 읽은 문장 수
     private var currentTurnTyped = false   // 텍스트로 물은 턴은 소리 내어 읽지 않는다
 
@@ -97,8 +103,16 @@ public final class SessionController: ObservableObject {
     public func cancelTyping() { closeTextMode() }
 
     public func submitTyped(_ text: String, frontApp: String?, windowTitle: String?, pid: Int32? = nil, windowId: Int? = nil,
-                            screenshot: URL? = nil) {
-        send(text, typed: true, frontApp: frontApp, windowTitle: windowTitle, pid: pid, windowId: windowId, screenshot: screenshot)
+                            screenshot: URL? = nil, selection: SelectionContext? = nil) {
+        send(text, typed: true, frontApp: frontApp, windowTitle: windowTitle, pid: pid, windowId: windowId, screenshot: screenshot,
+             selection: selection)
+    }
+
+    /// 사용자가 말하지 않은 지시를 보낸다 (예약된 작업, 되돌리기). 화면에는 shownAs 로 보인다. 답은 음성 턴처럼 읽는다.
+    public func runInstruction(_ prompt: String, shownAs: String, frontApp: String? = nil, windowTitle: String? = nil,
+                               pid: Int32? = nil, windowId: Int? = nil) {
+        send(prompt, typed: false, frontApp: frontApp, windowTitle: windowTitle, pid: pid, windowId: windowId, screenshot: nil,
+             display: shownAs)
     }
 
     public func partialTranscript(_ text: String) {
@@ -107,23 +121,29 @@ public final class SessionController: ObservableObject {
     }
 
     public func finalTranscript(_ text: String, frontApp: String?, windowTitle: String?, pid: Int32? = nil, windowId: Int? = nil,
-                                screenshot: URL? = nil) {
-        send(text, typed: false, frontApp: frontApp, windowTitle: windowTitle, pid: pid, windowId: windowId, screenshot: screenshot)
+                                screenshot: URL? = nil, selection: SelectionContext? = nil) {
+        send(text, typed: false, frontApp: frontApp, windowTitle: windowTitle, pid: pid, windowId: windowId, screenshot: screenshot,
+             selection: selection)
     }
 
     private func send(_ text: String, typed: Bool, frontApp: String?, windowTitle: String?, pid: Int32?, windowId: Int?,
-                      screenshot: URL?) {
+                      screenshot: URL?, selection: SelectionContext? = nil, display: String? = nil) {
         interruptIfBusy()   // 답하는 중에 새로 물으면 앞 답은 멈춘다
         currentTurnTyped = typed
-        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        userText = t
+        var t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        var shown = display ?? t
+        if display == nil, let r = Routines.match(t, in: routines()) {
+            t = Routines.prompt(for: r)
+            shown = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        userText = shown
         guard !t.isEmpty else {
             // 말로 했는데 아무것도 못 받아 적었으면 조용히 사라지지 말고 알려 준다
             if typed { phase = textMode ? .typing : .hidden } else { fail(L("못 알아들었어요. Option 을 누른 채 다시 말해 주세요.", "I didn't catch that. Hold Option and try again.")) }
             return
         }
 
-        if NewConversationCommand.matches(t) {
+        if display == nil, NewConversationCommand.matches(t) {
             newConversation()
             answerText = L("새 대화를 시작했어요.", "Started a new conversation.")
             isNotice = true
@@ -135,7 +155,9 @@ public final class SessionController: ObservableObject {
         lastActivity = now()
 
         guard let b = ensureBackend() else { return }
-        onUserTurn?(t)
+        onUserTurn?(shown)
+        turnRequest = shown
+        turnActions = []
         isNotice = false
         answerText = ""
         rawAnswer = ""
@@ -145,7 +167,7 @@ public final class SessionController: ObservableObject {
         spokenCount = 0
         do {
             try b.send(PromptBuilder.userTurn(transcript: t, frontApp: frontApp, windowTitle: windowTitle, pid: pid, windowId: windowId,
-                                              hasScreenshot: screenshot != nil), image: screenshot)
+                                              hasScreenshot: screenshot != nil, selection: selection, now: now()), image: screenshot)
             turnInFlight = true
             phase = .thinking
         } catch {
@@ -205,6 +227,7 @@ public final class SessionController: ObservableObject {
     private func interruptIfBusy() {
         guard turnInFlight, let b = backend else { return }
         if !answerText.isEmpty { onAnswer?(answerText + L(" (중단됨)", " (stopped)")) }
+        recordActions(answer: answerText + L(" (중단됨)", " (stopped)"))
         onTurnEnded?()
         turnInFlight = false
         ignoreUntilFinish += 1
@@ -235,6 +258,13 @@ public final class SessionController: ObservableObject {
         ignoreUntilFinish = 0
     }
 
+    /// 이번 턴에 무언가를 바꿨으면 기록으로 넘긴다 (한 번만)
+    private func recordActions(answer: String) {
+        guard !turnActions.isEmpty else { return }
+        onActions?(turnRequest, turnActions, answer)
+        turnActions = []
+    }
+
     private func fail(_ message: String) {
         turnInFlight = false
         phase = .error(message)
@@ -260,7 +290,7 @@ public final class SessionController: ObservableObject {
             if !gotSession { saveSession(nil) }
             backendDead = true
             ignoreUntilFinish = 0
-            if turnInFlight { fail(L("AI 연결이 끊겼어요. 다시 말하면 새로 연결해요.", "Lost the AI connection. Ask again to reconnect.")); onTurnEnded?() }
+            if turnInFlight { recordActions(answer: ""); fail(L("AI 연결이 끊겼어요. 다시 말하면 새로 연결해요.", "Lost the AI connection. Ask again to reconnect.")); onTurnEnded?() }
             return
         }
         if ignoreUntilFinish > 0 {
@@ -281,17 +311,20 @@ public final class SessionController: ObservableObject {
             answerText = visible
             commands.forEach { onDraw?($0) }
             speakNew(SpokenText.completeSentences(answerText))
-        case .toolUse(let name):
+        case .toolUse(let name, let detail):
             phase = ToolKind.classify(name) == .look ? .looking : .working
+            if ActionLog.isAction(name) { turnActions.append(ActionLog.describe(name, detail: detail)) }
         case .turnFinished:
             turnInFlight = false
             phase = .answered
             if !answerText.isEmpty { onAnswer?(answerText) }
+            recordActions(answer: answerText)
             onTurnEnded?()
             speakNew(SpokenText.allSentences(answerText))
             if !currentTurnTyped, !textMode, !answerText.isEmpty { onVoiceAnswer?(answerText) }
         case .error(let m):
             backendDead = true
+            recordActions(answer: m)
             fail(m)
             onTurnEnded?()
         case .exited, .session:

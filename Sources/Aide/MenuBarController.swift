@@ -11,6 +11,8 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     private let notify: (String) -> Void
     var notifyVoiceChanged: (() -> Void)?
     var onWakeWordToggled: ((Bool) -> Void)?
+    var onRunRoutine: ((Routine) -> Void)?
+    var onUndo: ((ActionRecord) -> Void)?
 
     init(session: SessionController, connections: Connections, notify: @escaping (String) -> Void) {
         self.session = session
@@ -171,6 +173,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         langItem.submenu = langs
         menu.addItem(langItem)
         add(menu, L("새 대화", "New Conversation"), #selector(newConversation))
+        addRoutineMenus(menu)
 
         menu.addItem(.separator())
         let conn = NSMenuItem(title: L("AI 연결", "AI Connection") + (Connections.cuaDriverPath == nil ? L("  ⚠︎ cua-driver 필요", "  ⚠︎ cua-driver needed") : ""), action: nil, keyEquivalent: "")
@@ -212,6 +215,85 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         menu.addItem(header("Aide \(up.currentVersion)"))
         add(menu, L("설정 도우미…", "Setup Guide…"), #selector(setupGuide))
         add(menu, L("Aide 종료", "Quit Aide"), #selector(quit))
+    }
+
+    // MARK: 루틴 · 예약 · 최근 한 일
+
+    private func addRoutineMenus(_ menu: NSMenu) {
+        menu.addItem(.separator())
+        let routines = Routines.load()
+        let ri = NSMenuItem(title: L("루틴", "Routines") + (routines.isEmpty ? "" : " (\(routines.count))"), action: nil, keyEquivalent: "")
+        let rm = NSMenu(); rm.autoenablesItems = false
+        if routines.isEmpty {
+            rm.addItem(header(L("아직 없어요 — 일을 시킨 뒤 \"방금 거 ○○ 루틴으로 저장해\"", "None yet — after a task, say \"save that as the ○○ routine\"")))
+        }
+        for (n, r) in routines.enumerated() {
+            let it = NSMenuItem(title: r.name, action: nil, keyEquivalent: "")
+            let sub = NSMenu(); sub.autoenablesItems = false
+            sub.addItem(header(String(r.request.prefix(120))))
+            let run = add(sub, L("지금 실행", "Run Now"), #selector(runRoutine(_:))); run.tag = n
+            let del = add(sub, L("지우기", "Delete"), #selector(deleteRoutine(_:))); del.tag = n
+            it.submenu = sub
+            rm.addItem(it)
+        }
+        ri.submenu = rm
+        menu.addItem(ri)
+
+        let sched = Schedules.load()
+        let si = NSMenuItem(title: L("예약", "Scheduled") + (sched.isEmpty ? "" : " (\(sched.count))"), action: nil, keyEquivalent: "")
+        let sm = NSMenu(); sm.autoenablesItems = false
+        if sched.isEmpty { sm.addItem(header(L("없어요 — \"30분 뒤에 알려 줘\"처럼 말해 보세요", "None — try \"remind me in 30 minutes\""))) }
+        for t in sched {
+            let icon = t.kind == .remind ? "⏰ " : "▶︎ "
+            let it = NSMenuItem(title: icon + Schedules.describe(t) + "  " + String(t.text.prefix(40)), action: nil, keyEquivalent: "")
+            let sub = NSMenu(); sub.autoenablesItems = false
+            sub.addItem(header(String(t.text.prefix(120))))
+            let c = add(sub, L("예약 취소", "Cancel"), #selector(cancelSchedule(_:))); c.representedObject = t.id
+            it.submenu = sub
+            sm.addItem(it)
+        }
+        si.submenu = sm
+        menu.addItem(si)
+
+        let log = ActionLog.load().prefix(12)
+        let li = NSMenuItem(title: L("최근 한 일", "Recent Actions"), action: nil, keyEquivalent: "")
+        let lm = NSMenu(); lm.autoenablesItems = false
+        if log.isEmpty { lm.addItem(header(L("아직 없어요 — Aide 가 화면·파일을 바꾸면 여기 남아요", "Nothing yet — changes Aide makes to apps or files show up here"))) }
+        let f = DateFormatter(); f.dateFormat = "M/d HH:mm"
+        for rec in log {
+            let it = NSMenuItem(title: f.string(from: rec.date) + "  " + String(rec.request.prefix(40)), action: nil, keyEquivalent: "")
+            let sub = NSMenu(); sub.autoenablesItems = false
+            for a in rec.actions.prefix(15) { sub.addItem(header("• " + a)) }
+            if rec.actions.count > 15 { sub.addItem(header(L("…외 \(rec.actions.count - 15)개", "…and \(rec.actions.count - 15) more"))) }
+            sub.addItem(.separator())
+            let u = add(sub, L("되돌리기 (AI 에게 부탁)", "Undo (ask the AI)"), #selector(undoRecord(_:))); u.representedObject = rec.id.uuidString
+            it.submenu = sub
+            lm.addItem(it)
+        }
+        li.submenu = lm
+        menu.addItem(li)
+    }
+
+    @objc private func runRoutine(_ s: NSMenuItem) {
+        let list = Routines.load()
+        guard list.indices.contains(s.tag) else { return }
+        onRunRoutine?(list[s.tag])
+    }
+    @objc private func deleteRoutine(_ s: NSMenuItem) {
+        var list = Routines.load()
+        guard list.indices.contains(s.tag) else { return }
+        list.remove(at: s.tag)
+        try? Routines.save(list)
+    }
+    @objc private func cancelSchedule(_ s: NSMenuItem) {
+        guard let id = s.representedObject as? String else { return }
+        var list = Schedules.load()
+        list.removeAll { $0.id == id }
+        try? Schedules.save(list)
+    }
+    @objc private func undoRecord(_ s: NSMenuItem) {
+        guard let id = s.representedObject as? String, let rec = ActionLog.load().first(where: { $0.id.uuidString == id }) else { return }
+        onUndo?(rec)
     }
 
     // MARK: AI 연결

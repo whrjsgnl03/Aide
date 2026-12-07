@@ -30,13 +30,12 @@ public struct AgyStreamParser {
                 return [.textDelta(text)]
             case "tool":
                 guard su["state"] as? String == "ACTIVE", let name = su["tool_name"] as? String else { return [] }
-                if name == "call_mcp_tool",
-                   let params = (su["tool_info"] as? [String: Any])?["parameters"] as? [String: Any],
-                   let inner = params["ToolName"] as? String {
-                    return [.toolUse(name: inner)]
+                let params = (su["tool_info"] as? [String: Any])?["parameters"] as? [String: Any]
+                if name == "call_mcp_tool", let params, let inner = params["ToolName"] as? String {
+                    return [.toolUse(name: inner, detail: ActionLog.summarize(params["Arguments"] ?? params["arguments"]))]
                 }
                 // agy 내장 도구(read_file, run_command 등)는 화면 조작이 아니다 → 대문자 표기로 '보는 중' 처리
-                return [.toolUse(name: "AGY." + name)]
+                return [.toolUse(name: "AGY." + name, detail: ActionLog.summarize(params))]
             default:
                 return []
             }

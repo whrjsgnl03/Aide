@@ -165,6 +165,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                         AideSettings.setSession(id, for: AideSettings.provider)
                                         self?.conversations.update { $0.setSession(id) }
                                     })
+        session.routines = { Routines.load() }
+        session.onActions = { req, acts, ans in ActionLog.append(ActionRecord(request: req, actions: acts, answer: ans)) }
         session.onUserTurn = { [weak self] t in self?.conversations.update { $0.append(role: .user, text: t) } }
         session.onAnswer = { [weak self] t in self?.conversations.update { $0.append(role: .assistant, text: t) } }
         // 답이 끝나면 AI 의 cua 세션을 닫아 화면에 cua 커서가 남지 않게
@@ -241,6 +243,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.notifyVoiceChanged = { [weak self] in self?.speaker.warmUpIfLocal(); self?.speaker.warmAcks() }
         menu.onProviderPicked = { [weak self] p in self?.switchProvider(p) }
         menu.onSetupGuide = { [weak self] in self?.showSetupGuide() }
+        menu.onRunRoutine = { [weak self] r in self?.runFromMenu(Routines.prompt(for: r), shownAs: r.name) }
+        menu.onUndo = { [weak self] rec in
+            self?.runFromMenu(ActionLog.undoPrompt(rec), shownAs: L("되돌리기: \(rec.request)", "Undo: \(rec.request)"))
+        }
+        startScheduleTimer()
         menu.onWakeWordToggled = { [weak self] on in
             if on { self?.wake.start() } else { self?.wake.stop() }
         }
@@ -374,9 +381,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             NSLog("AIDE target pid=\(tg.pid ?? -1) window=\(tg.windowId ?? -1)")
             let useShot = env["AIDE_NOSHOT"] == nil
             if useShot { self.grab.start(pid: tg.pid, windowId: tg.windowId) }
-            self.grab.take(wait: useShot ? 1.0 : 0) { shot in
-                NSLog("AIDE sent shot=\(shot != nil)")
-                self.session.finalTranscript(q, frontApp: app, windowTitle: title, pid: tg.pid, windowId: tg.windowId, screenshot: shot)
+            self.grab.take(wait: useShot ? 1.0 : 0) { shot, sel in
+                NSLog("AIDE sent shot=\(shot != nil) selection=\(sel?.lines.joined(separator: " | ") ?? "-")")
+                self.session.finalTranscript(q, frontApp: app, windowTitle: title, pid: tg.pid, windowId: tg.windowId, screenshot: shot,
+                                             selection: sel)
                 if self.session.isBusy, AideSettings.speakAnswers { self.speaker.acknowledge(Ack.phrase(0)) }
             }
             if let esc = env["AIDE_ESC"].flatMap(Double.init) {
@@ -391,6 +399,65 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 }
             }
         }
+    }
+
+    // MARK: 예약 (aide_schedule 이 schedules.json 에 쓴 것)
+
+    private var scheduleTimer: Timer?
+
+    private func startScheduleTimer() {
+        let t = Timer(timeInterval: 10, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.checkSchedules() }
+        }
+        RunLoop.main.add(t, forMode: .common)
+        scheduleTimer = t
+    }
+
+    /// 때가 된 예약: 알림은 띄우고 읽어 주고, 작업은 AI 에 보낸다. 사용자가 뭔가 하는 중이면 다음 확인으로 미룬다.
+    private func checkSchedules() {
+        let list = Schedules.load()
+        guard list.contains(where: { $0.at <= Date() }) else { return }
+        let busy = session.isBusy || session.phase == .listening || speaker.isSpeaking || Onboarding.isShowing
+            || (session.textMode && bubble.isKeyWindow)
+        if busy { return }
+        let due = Schedules.due(list, now: Date())
+        guard due.changed else { return }
+        try? Schedules.save(due.remaining)
+        guard let first = due.fire.first else { return }
+        let late = due.late.contains(first.id)
+        AideLog.write("schedule: \(first.kind.rawValue) [\(first.id)] \(first.text)\(late ? " (늦음)" : "")")
+        // 한 번에 하나만 (나머지 알림은 함께 보여 준다)
+        let rest = due.fire.dropFirst()
+        NSSound(named: "Glass")?.play()
+        switch first.kind {
+        case .remind:
+            var msg = "⏰ " + first.text + (late ? L(" (늦은 알림)", " (late)") : "")
+            for r in rest where r.kind == .remind { msg += "\n⏰ " + r.text }
+            session.showMessage(msg)
+            bubble.show()
+            if AideSettings.speakAnswers { speaker.prepare(); speaker.speak(first.text) }
+        case .task:
+            let tg = Self.frontTarget()
+            session.runInstruction(L("[예약된 작업 — 지금 할 시간] ", "[Scheduled job — it's time] ") + first.text,
+                                   shownAs: "⏰ " + first.text, frontApp: tg.app, windowTitle: tg.title, pid: tg.pid, windowId: tg.windowId)
+            speaker.prepare()
+            bubble.show()
+        }
+        // 같이 때가 된 작업은 다음 확인 때 하도록 되돌려 둔다
+        let laterTasks = rest.filter { $0.kind == .task || first.kind == .task }
+        if !laterTasks.isEmpty {
+            var l = Schedules.load()
+            for var t in laterTasks { t.at = Date(); t.repeats = .none; t.id = Schedules.newId(); l.append(t) }
+            try? Schedules.save(l.sorted { $0.at < $1.at })
+        }
+    }
+
+    /// 메뉴에서 루틴 실행·되돌리기
+    private func runFromMenu(_ prompt: String, shownAs: String) {
+        let tg = Self.frontTarget()
+        speaker.prepare()
+        session.runInstruction(prompt, shownAs: shownAs, frontApp: tg.app, windowTitle: tg.title, pid: tg.pid, windowId: tg.windowId)
+        bubble.show()
     }
 
     // MARK: 텍스트 모드 (⌥⌘)
@@ -440,8 +507,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func submitTyped(_ text: String) {
         // 텍스트 모드 창은 열어 둔 채로 이어서 입력할 수 있게 포커스를 유지한다
         let t = typingContext.target
-        grab.take { [weak self] shot in
-            self?.session.submitTyped(text, frontApp: t.app, windowTitle: t.title, pid: t.pid, windowId: t.windowId, screenshot: shot)
+        grab.take { [weak self] shot, sel in
+            self?.session.submitTyped(text, frontApp: t.app, windowTitle: t.title, pid: t.pid, windowId: t.windowId, screenshot: shot,
+                                      selection: sel)
             // 이어서 묻는 질문은 그때 화면을 다시 찍어 둔다
             self?.grab.start(pid: t.pid, windowId: t.windowId)
         }
@@ -493,10 +561,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let target = holdTarget
         wake.setMuted(true)
         AideLog.write("wake: 질문 전송 \"\(text)\"")
-        grab.take { [weak self] shot in
+        grab.take { [weak self] shot, sel in
             guard let self else { return }
             self.session.finalTranscript(text, frontApp: target.app, windowTitle: target.title,
-                                         pid: target.pid, windowId: target.windowId, screenshot: shot)
+                                         pid: target.pid, windowId: target.windowId, screenshot: shot, selection: sel)
             if self.session.isBusy, AideSettings.speakAnswers {
                 self.speaker.acknowledge(Ack.phrase(self.ackCount)); self.ackCount += 1
             }
@@ -590,9 +658,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     self.session.cancelListening()
                     return
                 }
-                self.grab.take { shot in
+                self.grab.take { shot, sel in
                     self.session.finalTranscript(text, frontApp: target.app, windowTitle: target.title,
-                                                 pid: target.pid, windowId: target.windowId, screenshot: shot)
+                                                 pid: target.pid, windowId: target.windowId, screenshot: shot, selection: sel)
                     // 보냈으면 바로 짧게 대답 (미리 만들어 둔 음성)
                     if self.session.isBusy, AideSettings.speakAnswers {
                         self.speaker.acknowledge(Ack.phrase(self.ackCount)); self.ackCount += 1
