@@ -40,11 +40,11 @@
   }
 
   function targetSpeed() {
-    // HTML-in-Canvas 구간(장면당 2.9~3.3 화면 높이)은 장면당 약 7~8초가 되도록 비례 속도 사용
-    if (inCanvasRange(storyEl, "hic-on")) return innerHeight * 0.44;
-    if (inCanvasRange(installEl, "hic-install-on")) return innerHeight * 0.42;
+    // HTML-in-Canvas 구간(장면당 2.9~3.3 화면 높이)은 장면당 약 3.2~3.5초로 경쾌하게 진행
+    if (inCanvasRange(storyEl, "hic-on")) return innerHeight * 0.95;
+    if (inCanvasRange(installEl, "hic-install-on")) return innerHeight * 0.9;
     // 일반 읽기 구간
-    return 115;
+    return 280;
   }
 
   function maxScroll() {
@@ -68,7 +68,7 @@
 
     // 가속을 부드럽게 따라가서 섹션 전환 때 툭 튀지 않게
     const want = targetSpeed();
-    curSpeed += (want - curSpeed) * Math.min(1, dt * 3.2);
+    curSpeed += (want - curSpeed) * Math.min(1, dt * 6);
     pos += curSpeed * dt;
 
     const max = maxScroll();
@@ -150,7 +150,7 @@
   if (reduce) {
     setButtonVisible(true);
   } else {
-    // 첫 화면을 잠깐 본 뒤 부드럽게 시작
-    start(1400);
+    // 첫 화면을 잠깐 본 뒤 바로 부드럽게 시작
+    start(600);
   }
 })();
