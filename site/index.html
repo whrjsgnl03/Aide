@@ -272,7 +272,52 @@
   .hic-on #story { padding: 0; }
   .hic-on #story .story-pin { display: none; }
   .hic-pin { position: sticky; top: 0; height: 100vh; overflow: hidden; }
-  #hicCanvas { display: block; width: 100%; height: 100%; touch-action: pan-y; }
+  #hicCanvas, .hic-cv { display: block; width: 100%; height: 100%; touch-action: pan-y; }
+  /* 설치 안내 애니메이션 (install-canvas.js). 안 되면 아래 설치 패널 그대로 */
+  .hic-install-on #install > .install { display: none; }
+  .hic-install-on #install { padding: 0; }
+  .hic-cv > * { color: var(--ink); font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif; word-break: keep-all; }
+  .hic-cv .ic-head { width: 440px; }
+  .hic-cv .ic-head h2 { font-size: 40px; line-height: 1.15; letter-spacing: -.02em; margin: 0 0 12px; }
+  .hic-cv .ic-head p { margin: 0; color: var(--soft); font-size: 17px; }
+  .hic-cv .ic-head .pre { display: inline-block; margin: 0 0 14px; padding: 5px 12px; border-radius: 999px; font-size: 13px; color: #ffd78a; background: rgba(254,188,46,.1); border: 1px solid rgba(254,188,46,.3); }
+  .hic-cv .ic-step { width: 440px; display: grid; grid-template-columns: 34px 1fr; gap: 12px; }
+  .hic-cv .ic-step > i { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font: 700 14px/1 -apple-system, sans-serif; font-style: normal;
+            background: linear-gradient(140deg, #3fb8c8, #7d63e8); color: #fff; }
+  .hic-cv .ic-step b { display: block; font-size: 17px; } .hic-cv .ic-step span { color: var(--soft); font-size: 14.5px; line-height: 1.55; }
+  .hic-cv .ic-scene { width: 600px; border-radius: 14px; overflow: hidden; background: #111119; border: 1px solid rgba(255,255,255,.14); }
+  .w-bar { display: flex; align-items: center; gap: 12px; height: 34px; padding: 0 12px; background: rgba(255,255,255,.06); border-bottom: 1px solid rgba(255,255,255,.08); }
+  .w-bar .d { display: flex; gap: 6px; } .w-bar .d i { width: 11px; height: 11px; border-radius: 50%; background: #ff5f57; } .w-bar .d i + i { background: #febc2e; } .w-bar .d i + i + i { background: #28c840; }
+  .w-bar .url { flex: 1; text-align: center; font-size: 12.5px; color: var(--faint); margin-right: 50px; }
+  .w-body { padding: 22px 24px 26px; }
+  .rel b { font-size: 22px; } .rel .tag { margin-left: 8px; padding: 2px 9px; border-radius: 999px; font-size: 12px; color: #7ee2a8; border: 1px solid rgba(126,226,168,.5); }
+  .w-body .muted { margin: 16px 0 8px; color: var(--faint); font-size: 13px; }
+  .asset { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 9px; border: 1px solid rgba(255,255,255,.08); margin-bottom: 8px; }
+  .asset .fi { width: 16px; height: 18px; border-radius: 3px; background: linear-gradient(160deg, #cfd6e4, #8d97ab); }
+  .asset .nm { flex: 1; color: #8ab4ff; } .asset .sz { color: var(--faint); font-size: 13px; }
+  .asset.hot { background: rgba(138,180,255,.12); border-color: rgba(138,180,255,.5); } .asset.dim { opacity: .55; }
+  .hic-cv .ic-toast { width: 340px; display: grid; grid-template-columns: 26px 1fr; gap: 4px 10px; align-items: center; padding: 12px 14px; border-radius: 14px; background: rgba(36,34,54,.96); border: 1px solid rgba(255,255,255,.16); }
+  .ic-toast .fi { grid-row: span 2; width: 22px; height: 26px; border-radius: 4px; background: linear-gradient(160deg, #e8ecf4, #a3acc0); }
+  .ic-toast .tx b { font-size: 14px; } .ic-toast .tx em { margin-left: 8px; font-style: normal; font-size: 12.5px; color: var(--faint); }
+  .ic-toast .bar { height: 5px; border-radius: 3px; background: rgba(255,255,255,.12); overflow: hidden; } .ic-toast .bar i { display: block; height: 100%; background: linear-gradient(90deg, #54ccdb, #8f78f5); }
+  .dmgbody { display: flex; align-items: center; justify-content: space-around; padding: 46px 30px 40px; background: radial-gradient(circle at 50% 40%, rgba(143,120,245,.12), transparent 70%); }
+  .slot { display: flex; flex-direction: column; align-items: center; gap: 10px; font-size: 13.5px; } .slot em { font-style: normal; }
+  .ghost-app { width: 96px; height: 96px; border-radius: 22px; border: 2px dashed rgba(255,255,255,.18); }
+  .fold { width: 108px; height: 90px; margin: 3px 0; border-radius: 10px; background: linear-gradient(180deg, #6fb7f7, #3d8fe0); position: relative; }
+  .fold::before { content: ""; position: absolute; left: 8px; top: -8px; width: 40px; height: 14px; border-radius: 5px 5px 0 0; background: #5aa6ee; }
+  .slot.folder.hot .fold { filter: brightness(1.25); box-shadow: inset 0 0 0 3px rgba(255,255,255,.6); }
+  .dmgbody .arr { width: 70px; color: rgba(255,255,255,.4); }
+  .hic-cv .ic-app { width: 96px; height: 96px; } .hic-cv .ic-app img { width: 96px; height: 96px; border-radius: 22px; display: block; }
+  .secbody { display: grid; grid-template-columns: 180px 1fr; min-height: 250px; }
+  .secbody .side { padding: 14px 10px; background: rgba(255,255,255,.03); border-right: 1px solid rgba(255,255,255,.07); display: grid; align-content: start; gap: 4px; font-size: 13px; color: var(--soft); }
+  .secbody .side span { padding: 6px 10px; border-radius: 7px; } .secbody .side .on { background: #3b82f6; color: #fff; }
+  .secbody .main { padding: 22px 24px; } .secbody .main b { font-size: 18px; } .secbody .main p { margin: 10px 0 18px; color: var(--soft); font-size: 14px; }
+  .secbody .open { display: inline-block; padding: 7px 16px; border-radius: 8px; font-size: 14px; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.18); }
+  .secbody .open.hot { background: #3b82f6; border-color: #3b82f6; color: #fff; }
+  .ic-setup img { display: block; width: 100%; height: auto; }
+  .ic-setup .prog { height: 6px; background: rgba(255,255,255,.08); } .ic-setup .prog i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #54ccdb, #8f78f5, #f585c2); }
+  .ic-setup.done .prog i { background: #4ade80; }
+  @media (max-width: 860px) { .hic-cv .ic-head h2 { font-size: 30px; } }
   #hicCanvas > * { color: var(--ink); font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif; word-break: keep-all; }
   #hicCanvas .hc-beat { width: 440px; padding: 4px; }
   #hicCanvas .hc-beat .num { display: block; font: 600 13px/1 -apple-system, sans-serif; letter-spacing: .25em; color: var(--faint); margin-bottom: 16px; }
@@ -566,6 +611,7 @@ function applyLang() {
   showRelease();
   window.aideWeb?.relang();
   window.aideStory?.relang();
+  window.aideInstall?.relang();
 }
 { const mb = document.getElementById("menuBtn"), nl = document.getElementById("navlinks");
   const setMenu = o => { nl.classList.toggle("open", o); mb.setAttribute("aria-expanded", o); };
@@ -616,5 +662,6 @@ applyLang();
 </script>
 <script src="aide-web.js"></script>
 <script src="story-canvas.js"></script>
+<script src="install-canvas.js"></script>
 </body>
 </html>

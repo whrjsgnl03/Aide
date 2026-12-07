@@ -139,6 +139,11 @@
                     : T("이 버튼이에요. 받아서 Applications로 끌어 놓으면 설정 도우미가 나머지를 안내해요.",
                         "It's this button. Drag the app to Applications and the setup guide walks you through the rest."); } },
     { k: ["설치", "install", "setup", "시작하", "어떻게써", "어떻게사용", "getstarted"], async run() {
+        if (window.aideInstall) {   // 설치 애니메이션이 켜져 있으면 1단계로 데려간다
+          scrollTo({ top: window.aideInstall.top(0), behavior: reduce ? "auto" : "smooth" }); await settle();
+          return T("네 단계예요. 받기 → Applications로 끌기 → 처음 한 번 “그래도 열기” → 도우미 따라가기. 스크롤하면 하나씩 보여 줘요.",
+                   "Four steps: download → drag to Applications → “Open Anyway” once → follow the setup guide. Scroll to see each one.");
+        }
         await go($("#install"), "start");
         const steps = [...document.querySelectorAll("#install .steps li")];
         for (const li of steps) await point(li.querySelector("b") || li, 0.5, 0.5);
@@ -166,6 +171,8 @@
         return T("애플 실리콘 맥(M1 이상), macOS 13 이상, 그리고 Claude·ChatGPT·Google 중 AI 구독 하나면 돼요.",
                  "An Apple Silicon Mac (M1+), macOS 13 or later, and one AI subscription — Claude, ChatGPT or Google."); } },
     { k: ["도우미", "스크린샷", "wizard", "screenshot", "설정화면"], async run() {
+        if (window.aideInstall) { scrollTo({ top: window.aideInstall.top(3), behavior: reduce ? "auto" : "smooth" }); await settle();
+          return T("처음 켜면 이 설정 도우미가 떠요. 단계를 끝낼수록 물방울이 차올라요.", "This setup guide opens the first time. The drop fills up as you finish each step."); }
         const s = $("#shot"); await go(s); await point(s); draw(s, "box");
         return T("처음 켜면 이 설정 도우미가 떠요. 단계를 끝낼수록 물방울이 차올라요.", "This setup guide opens the first time. The drop fills up as you finish each step."); } },
     { k: ["예시", "데모", "작동", "보여", "demo", "example", "show"], async run() {
