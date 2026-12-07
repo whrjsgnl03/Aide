@@ -102,6 +102,12 @@ public final class SessionController: ObservableObject {
 
     public func cancelTyping() { closeTextMode() }
 
+    /// 텍스트 창 → 음성 모드 물방울로 줄이기. 닫기와 달리 하던 일·읽기는 그대로 둔다.
+    public func minimizeTextMode() {
+        textMode = false
+        if phase == .typing { phase = .hidden }
+    }
+
     public func submitTyped(_ text: String, frontApp: String?, windowTitle: String?, pid: Int32? = nil, windowId: Int? = nil,
                             screenshot: URL? = nil, selection: SelectionContext? = nil) {
         send(text, typed: true, frontApp: frontApp, windowTitle: windowTitle, pid: pid, windowId: windowId, screenshot: screenshot,

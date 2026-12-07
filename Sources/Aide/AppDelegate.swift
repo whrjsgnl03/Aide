@@ -73,6 +73,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// 로고를 누르면 대화 창
     private func openChat() {
+        orbPinned = false
         typingContext = (Self.frontTarget(), NSWorkspace.shared.frontmostApplication)
         session.openTextMode()
         bubble.beginTyping()
@@ -266,7 +267,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 AideSettings.speakAnswers = !muted
                 if muted { self?.speaker.stop() }   // 읽던 것도 바로 멈춤
                 AideLog.write("chat: 음소거 \(muted ? "켬" : "끔")")
-            })
+            },
+            minimize: { [weak self] in self?.minimizeTextMode() })
         bubble = BubblePanel(rootView: BubbleView(session: session, conversations: conversations, orb: orb, actions: actions))
         bubble.shouldStay = { [weak self] in self?.speaker.isSpeaking ?? false }
         bubble.onHidden = { [weak self] in
@@ -574,7 +576,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         typingContext.previous?.activate()   // 원래 쓰던 앱으로 키보드를 돌려준다
     }
 
+    /// 텍스트 창 → 물방울(음성 모드)로 줄이기. 물방울은 누를 때까지 떠 있고, 누르면 대화 창이 다시 열린다. Esc 로 치움.
+    private var orbPinned = false
+    private func minimizeTextMode() {
+        AideLog.write("window: 텍스트 창 → 물방울로 줄임")
+        orbPinned = true
+        session.minimizeTextMode()
+        finishTypingFocus()
+        refreshBubble()
+    }
+
     private func closeTextMode() {
+        orbPinned = false
         AideLog.write("window: 텍스트 창 닫기 (✕ 또는 Esc)")
         session.closeTextMode()
         finishTypingFocus()
@@ -589,6 +602,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
         if session.isBusy { session.escapePressed(); return }
+        if orbPinned, !session.textMode { orbPinned = false; bubble.hide(after: nil); return }
         // 텍스트 모드 창은 그 창에 키보드가 있을 때만 Esc 로 닫는다 (다른 앱에서 누른 Esc 로 닫히지 않게)
         if session.textMode, bubble.isKeyWindow { closeTextMode(); return }
         if drawing.hasDrawings { drawing.clearAll(); return }
@@ -732,6 +746,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         if bubble.windowShadow != session.textMode { bubble.windowShadow = session.textMode }
         if !session.textMode { finishTypingFocus() }
+        // 물방울로 줄여 둔 동안은 계속 떠 있다 (누르면 대화 창, Esc 로 치움)
+        if orbPinned, !session.textMode {
+            switch session.phase {
+            case .hidden, .answered, .error: bubble.show(); return
+            default: break
+            }
+        }
         switch session.phase {
         case .hidden:
             if session.textMode { bubble.show() } else { bubble.hide(after: nil) }   // 텍스트 창은 ✕ 로만 닫힌다

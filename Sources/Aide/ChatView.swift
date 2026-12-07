@@ -22,6 +22,7 @@ struct ChatView: View {
     @ObservedObject var orb: OrbModel
     var onSubmit: (String) -> Void
     var onClose: () -> Void
+    var onMinimize: () -> Void = {}
     var onDragChanged: (CGSize) -> Void
     var onDragEnded: () -> Void
     var onSelectRoom: (UUID) -> Void
@@ -151,6 +152,12 @@ struct ChatView: View {
             .buttonStyle(.plain).foregroundStyle(.secondary)
             .help(compact ? L("펼치기 (대화 전체·목록)", "Expand (full conversation & list)") : L("접기 (마지막 대화 + 입력칸)", "Collapse (last message + input)"))
             .accessibilityLabel(compact ? L("펼치기", "Expand") : L("접기", "Collapse"))
+            Button(action: onMinimize) {
+                Image(systemName: "minus").font(.system(size: 12, weight: .semibold)).frame(width: 22, height: 22).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).foregroundStyle(.secondary)
+            .help(L("물방울로 줄이기 (하던 일은 계속, 물방울을 누르면 다시 열림)", "Minimize to the orb (work continues; click the orb to reopen)"))
+            .accessibilityLabel(L("물방울로 줄이기", "Minimize to orb"))
             Button(action: onClose) {
                 Image(systemName: "xmark").font(.system(size: 11, weight: .semibold)).frame(width: 22, height: 22).contentShape(Rectangle())
             }
@@ -290,7 +297,7 @@ struct BubbleView: View {
     var body: some View {
         if session.textMode {
             ChatView(session: session, conversations: conversations, orb: orb,
-                     onSubmit: actions.submit, onClose: actions.close,
+                     onSubmit: actions.submit, onClose: actions.close, onMinimize: actions.minimize,
                      onDragChanged: actions.dragChanged, onDragEnded: actions.dragEnded,
                      onSelectRoom: actions.selectRoom, onNewRoom: actions.newRoom, onMuteChanged: actions.muteChanged,
                      onDeleteRoom: actions.deleteRoom, onRelayout: actions.relayout)
@@ -313,4 +320,5 @@ struct BubbleActions {
     var openChat: () -> Void
     var relayout: () -> Void
     var muteChanged: (Bool) -> Void = { _ in }
+    var minimize: () -> Void = {}
 }

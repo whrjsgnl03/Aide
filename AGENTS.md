@@ -653,6 +653,8 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
 
 56. **문장마다 끊겨 읽음** (사용자: "왜 문장 문장을 끊어서 읽냐 킹받게"): 내장 목소리(Supertonic, 사용자 목소리 `local:M1`)가 만든 wav 마다 앞 581ms·뒤 546ms 무음 → 문장 사이 1.1초 끊김. `WAV.trimSilence`(앞 30ms·뒤 180ms만 남김)를 `SupertonicService.synthesize`·`--tts-test` 에 적용. 검증: 같은 문장 `--tts-test` 로 앞 29ms·뒤 180ms(길이 3.63→2.73초), 테스트 286개, 정식 설치·재시작, DMG. 미확인: 사용자 귀로 자연스러운지(말 끝이 잘리지 않는지).
 
+57. **텍스트 창 → 물방울로 줄이기** (사용자: "텍스트 모드에서 음성 모드 에이드로 최소화 할 수 있도록 해줘"): `ChatView` 머리 ✕ 왼쪽에 `minus` 버튼 → `AppDelegate.minimizeTextMode`(`orbPinned = true`, `SessionController.minimizeTextMode` = textMode 끔, 하던 일·읽기는 안 멈춤 — ✕ 닫기와 다름). 줄여 둔 동안 `refreshBubble` 이 hidden/answered/error 에서도 물방울을 계속 띄움. 물방울 누르기 = 대화 창 다시(`openChat` 에서 unpin), 한가할 때 Esc = 물방울 치움. 검증: 빌드·테스트 286개, 정식 설치·재시작, DMG. 미확인: 실제 눌러 보기(물방울이 뜨는 자리, 일하는 중 줄였을 때 진행 표시).
+
 ### 2026-12-07 (Gemini 4 Neon)
 1. **배포 사이트 첫 화면 레이아웃·다운로드 버튼·스크롤 안내 추가** (사용자 요청: 알림 받기 → 다운로드 버튼, 첫 화면 요소 조금 내리기, 아래 "스크롤을 통해 설명 듣기" + 화살표)
    - 수정: `site/index.html`
