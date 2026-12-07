@@ -746,6 +746,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         if bubble.windowShadow != session.textMode { bubble.windowShadow = session.textMode }
         if !session.textMode { finishTypingFocus() }
+        // 음성으로 대화가 잘 끝났으면 물방울을 계속 띄워 둔다 (끄려면 물방울 눌러 대화 창 → ✕). 알림(⏰)은 예전처럼 잠시 뒤 사라짐.
+        if session.phase == .answered, !session.textMode, !session.isNotice, !session.answerText.isEmpty, !orbPinned {
+            orbPinned = true
+            AideLog.write("window: 음성 대화 끝 → 물방울 계속 띄움")
+        }
         // 물방울로 줄여 둔 동안은 계속 떠 있다 (누르면 대화 창, Esc 로 치움)
         if orbPinned, !session.textMode {
             switch session.phase {
