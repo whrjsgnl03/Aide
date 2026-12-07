@@ -51,7 +51,7 @@
         <div class="hm-act"><span class="m-send">${T("보내기", "Send")}</span></div>
       </div>`;
     SAY().forEach((s, i) => { says[i].className = "hc-say " + (s ? s[0] : ""); says[i].textContent = s ? s[1] : ""; says[i].dataset.full = s ? s[1] : ""; });
-    hint.textContent = T("글자를 건드려 보세요 · 누르면 물결이 퍼져요", "Touch the words · click to make a ripple");
+    hint.textContent = T("제목에 마우스를 대 보세요", "Hover over the headline");
     lastReply = -1;
   }
   let lastReply = -1;
@@ -64,10 +64,8 @@
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
   }
   const mouse = { x: -9999, y: -9999, sx: -9999, sy: -9999 };
-  const ripples = [];
   pin.addEventListener("pointermove", e => { mouse.x = e.clientX; mouse.y = e.clientY; });
   pin.addEventListener("pointerleave", () => { mouse.x = mouse.y = -9999; });
-  pin.addEventListener("pointerdown", e => { ripples.push({ x: e.clientX, y: e.clientY, t: performance.now() }); if (ripples.length > 5) ripples.shift(); });
 
   const top0 = () => story.getBoundingClientRect().top + scrollY;
   const prog = () => (scrollY - top0()) / (BAND * innerHeight);
@@ -81,31 +79,36 @@
     return ps;
   }
 
-  // 띠 하나의 흔들림: 마우스 근처는 물처럼 밀리고, 누른 자리에서 물결
+  // 띠 하나의 흔들림: 마우스 근처 글자만 물처럼 밀린다 (테두리 있는 상자는 안 흔듦 — 테두리가 끊겨 보임)
   function wobble(cx, cy, x0, x1) {
     let dx = 0;
     if (mouse.sx > -999) {
       const ox = mouse.sx < x0 ? x0 - mouse.sx : mouse.sx > x1 ? mouse.sx - x1 : 0, oy = cy - mouse.sy;
-      dx += Math.sin(oy / 16) * 16 * Math.exp(-((oy / 70) ** 2)) * Math.exp(-((ox / 90) ** 2));
-    }
-    const now = performance.now();
-    for (const r of ripples) {
-      const age = (now - r.t) / 1000, d = Math.hypot(cx - r.x, cy - r.y);
-      if (age > 2.5 || d > age * 700) continue;
-      dx += 20 * Math.sin(d / 24 - age * 14) * Math.exp(-age * 2) * Math.exp(-d / 500);
+      dx += Math.sin(oy / 16) * 10 * Math.exp(-((oy / 70) ** 2)) * Math.exp(-((ox / 90) ** 2));
     }
     return dx;
   }
   // 요소를 가로 띠 n 개로 잘라 그린다. f(k) → { dx, dy, a } (k: 0..1, 위→아래)
-  function strips(el, x, y, w, n, f) {
+  // wob: 흔들어도 되는 세로 구간 [y0, y1] (요소 안 좌표) — 없으면 안 흔듦
+  function strips(el, x, y, w, n, f, wob) {
     const ew = el.offsetWidth, eh = el.offsetHeight; if (!ew || !eh) return;
-    const k = w / ew, sh = eh / n;
+    const k = w / ew, sh = eh / n, os = [];
+    let still = true;
     for (let i = 0; i < n; i++) {
-      const o = f(i / (n - 1 || 1)); if (o.a <= 0.01) continue;
-      const cy = y + (i + 0.5) * sh * k, dx = o.dx + wobble(x + w / 2, cy + o.dy, x, x + w);
-      ctx.globalAlpha = clamp(o.a);
-      try { ctx.drawElementImage(el, 0, i * sh, ew, Math.min(sh + 1, eh - i * sh), x + dx, y + i * sh * k + o.dy, w, Math.min(sh + 1, eh - i * sh) * k, { preserveElementGeometry: true }); } catch {}
+      const o = f(i / (n - 1 || 1)), mid = (i + 0.5) * sh;
+      if (wob && mid >= wob[0] && mid <= wob[1]) o.dx += wobble(x + w / 2, y + mid * k + o.dy, x, x + w);
+      if (Math.abs(o.dx) > 0.05 || Math.abs(o.dy) > 0.05 || o.a < 0.995) still = false;
+      os.push(o);
     }
+    try {
+      if (still) { ctx.drawElementImage(el, x, y, w, eh * k, { preserveElementGeometry: true }); return; }
+      for (let i = 0; i < n; i++) {
+        const o = os[i]; if (o.a <= 0.01) continue;
+        ctx.globalAlpha = clamp(o.a);
+        const hh = Math.min(sh + 0.5, eh - i * sh);
+        ctx.drawElementImage(el, 0, i * sh, ew, hh, x + o.dx, y + i * sh * k + o.dy, w, hh * k, { preserveElementGeometry: true });
+      }
+    } catch {}
     ctx.globalAlpha = 1;
   }
   // 나타남(in 0→1)·사라짐(out 0→1)을 띠마다 시간차로
@@ -149,6 +152,9 @@
     // 맥 화면: 들어올 때 띠로 모이고, 끝나면 흩어짐 / 2번 장면엔 훑는 빛
     const mIn = ss(-0.9, -0.05, p), mOut = ss(N - 0.15, N + 0.25, p);
     const scanY = p > 2 && p < 3 ? my + mh * ss(2.1, 2.75, p) : -1;
+    const mVis = mIn * (1 - mOut);
+    if (mVis > 0.02) { ctx.save(); ctx.globalAlpha = mVis * 0.9; ctx.shadowColor = "rgba(0,0,0,.75)"; ctx.shadowBlur = 60; ctx.shadowOffsetY = 24;
+      ctx.fillStyle = "#0d0d14"; ctx.beginPath(); ctx.roundRect(mx + 6, my + 6, mw - 12, mh - 12, 16 * k); ctx.fill(); ctx.restore(); }
     strips(mock, mx, my, mw, 26, s => {
       const o = appear(mIn, mOut, -1)(s);
       if (scanY > 0) { const d = (my + s * mh - scanY) / 40; o.dx += Math.exp(-d * d) * 10 * (1 - ss(2.7, 2.82, p)); }
@@ -185,16 +191,24 @@
       const vout = i === N - 1 ? ss(N - 0.1, N + 0.3, p) : ss(i + 0.8, i + 0.98, p);
       if (vin <= 0 || vout >= 1) return;
       const by = small ? my + mh + 96 : H / 2 - b.offsetHeight * (tw / b.offsetWidth) / 2;
-      strips(b, tx, by, tw, 22, appear(vin, vout));
+      const h2 = b.querySelector("h2");
+      strips(b, tx, by, tw, 22, appear(vin, vout), h2 ? [h2.offsetTop - 6, h2.offsetTop + h2.offsetHeight + 6] : null);
     });
 
     // ⌥ 키: 1번 장면에서 눌림
     const kIn = ss(0.85, 1.15, p), kOut = ss(1.8, 2.05, p);
     if (kIn > 0 && kOut < 1) {
-      key.classList.toggle("down", p > 1.15 && p < 1.75);
+      const down = p > 1.15 && p < 1.75;
+      key.classList.toggle("down", down);
       const kw = 92 * (small ? 0.8 : 1), kh = kw * 84 / 92, sw0 = Math.min(mw * 0.86, 440);
       const kx = small ? mx + mw / 2 - kw / 2 : Math.max(mx - kw * 0.5, mx + (mw - sw0) / 2 - kw - 16);
       const ky = small ? my + mh * 0.5 - kh / 2 : my + mh + 16 + 24 - kh / 2;
+      const kv = kIn * (1 - kOut);
+      if (down && kv > 0.5) {   // 눌린 키 뒤 보라 빛 (CSS 그림자 대신)
+        const g = ctx.createRadialGradient(kx + kw / 2, ky + kh / 2, kw * 0.2, kx + kw / 2, ky + kh / 2, kw * 1.1);
+        g.addColorStop(0, `rgba(143,120,245,${0.55 * kv})`); g.addColorStop(1, "rgba(143,120,245,0)");
+        ctx.fillStyle = g; ctx.fillRect(kx - kw, ky - kh, kw * 3, kh * 3);
+      }
       strips(key, kx, ky, kw, 10, appear(kIn, kOut));
     }
 
@@ -238,7 +252,7 @@
         if (vin <= 0 || vout >= 1) return;
         const aw = Math.min(mw * 0.8, a.offsetWidth * (small ? 0.7 : 1));
         const ah = a.offsetHeight * aw / a.offsetWidth;
-        strips(a, mx + (mw - aw) / 2, my + mh / 2 - ah / 2, aw, 14, appear(vin, vout));
+        strips(a, mx + (mw - aw) / 2, my + mh / 2 - ah / 2, aw, 14, appear(vin, vout), [0, 1e4]);
       });
     }
 
