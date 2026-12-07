@@ -41,12 +41,46 @@ struct ChatView: View {
     static let chatWidth: CGFloat = 600
     static let listWidth: CGFloat = 210
     static let height: CGFloat = 460
+    /// 사용자가 모서리를 끌어 바꾼 크기 (기억)
+    @AppStorage("chatWidth") private var chatW: Double = 600
+    @AppStorage("chatHeight") private var chatH: Double = 460
+    @State private var resizeStart: (w: Double, h: Double, mouse: NSPoint)?
+    var onResizeBegan: () -> Void = {}
 
     private var room: ConversationStore.Room? { conversations.store.current }
     private var provider: Provider { room?.provider ?? AideSettings.provider }
 
     var body: some View {
-        if compact { compactBody } else { fullBody }
+        Group { if compact { compactBody } else { fullBody } }
+            .overlay(alignment: .bottomTrailing) { resizeGrip }
+    }
+
+    // MARK: 크기 조절 (오른쪽 아래 모서리 끌기)
+
+    private var resizeGrip: some View {
+        Canvas { ctx, size in
+            for i in 0..<3 {
+                let o = CGFloat(i) * 4 + 3
+                var p = Path()
+                p.move(to: CGPoint(x: size.width - o, y: size.height - 2))
+                p.addLine(to: CGPoint(x: size.width - 2, y: size.height - o))
+                ctx.stroke(p, with: .color(.secondary.opacity(0.6)), lineWidth: 1)
+            }
+        }
+        .frame(width: 16, height: 16)
+        .padding(4)
+        .contentShape(Rectangle())
+        .help(L("끌어서 창 크기 바꾸기", "Drag to resize"))
+        .gesture(DragGesture(minimumDistance: 1, coordinateSpace: .global)
+            .onChanged { _ in
+                let m = NSEvent.mouseLocation
+                if resizeStart == nil { resizeStart = (chatW, chatH, m); onResizeBegan() }
+                guard let s = resizeStart else { return }
+                chatW = min(1400, max(380, s.w + Double(m.x - s.mouse.x)))
+                if !compact { chatH = min(1100, max(260, s.h + Double(s.mouse.y - m.y))) }   // 화면 좌표는 위가 +
+                onRelayout()
+            }
+            .onEnded { _ in resizeStart = nil })
     }
 
     // MARK: 접힌 창
@@ -81,7 +115,7 @@ struct ChatView: View {
             input
         }
         .padding(.horizontal, 16).padding(.vertical, 12)
-        .frame(width: Self.chatWidth, alignment: .leading)
+        .frame(width: CGFloat(chatW), alignment: .leading)
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.white.opacity(0.08)))
     }
@@ -101,7 +135,7 @@ struct ChatView: View {
                 input
             }
             .padding(.horizontal, 16).padding(.vertical, 12)
-            .frame(width: Self.chatWidth, height: Self.height)
+            .frame(width: CGFloat(chatW), height: CGFloat(chatH))
         }
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.white.opacity(0.08)))
@@ -276,7 +310,7 @@ struct ChatView: View {
                 .padding(.horizontal, 6)
             }
         }
-        .frame(width: Self.listWidth, height: Self.height)
+        .frame(width: Self.listWidth, height: CGFloat(chatH))
     }
 
     static func dateText(_ d: Date) -> String {
@@ -300,7 +334,7 @@ struct BubbleView: View {
                      onSubmit: actions.submit, onClose: actions.close, onMinimize: actions.minimize,
                      onDragChanged: actions.dragChanged, onDragEnded: actions.dragEnded,
                      onSelectRoom: actions.selectRoom, onNewRoom: actions.newRoom, onMuteChanged: actions.muteChanged,
-                     onDeleteRoom: actions.deleteRoom, onRelayout: actions.relayout)
+                     onDeleteRoom: actions.deleteRoom, onRelayout: actions.relayout, onResizeBegan: actions.resizeBegan)
         } else {
             VoiceView(session: session, orb: orb,
                       provider: { conversations.store.current?.provider ?? AideSettings.provider },
@@ -321,4 +355,5 @@ struct BubbleActions {
     var relayout: () -> Void
     var muteChanged: (Bool) -> Void = { _ in }
     var minimize: () -> Void = {}
+    var resizeBegan: () -> Void = {}
 }

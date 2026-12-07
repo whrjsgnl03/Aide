@@ -97,6 +97,11 @@ final class BubblePanel {
 
     func dragEnded() { dragStart = nil }
 
+    /// 크기를 바꾸기 시작할 때: 지금 왼쪽 위를 고정해서 오른쪽 아래로 커지게
+    func pinTopLeft() {
+        if movedTopLeft == nil { movedTopLeft = NSPoint(x: panel.frame.minX, y: panel.frame.maxY) }
+    }
+
     /// 다음에 열 때는 기본 자리로
     func resetPosition() { movedTopLeft = nil; dragStart = nil }
 
