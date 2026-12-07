@@ -596,4 +596,5 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
    - `site/story-canvas.js`: 장면당 2.2 → 2.8 화면, 따라가기 dt×2.5 → dt×2.
    - 추가 `site/install-canvas.js`(구조는 §8.11). `site/index.html`: `.hic-cv`/`.ic-*`/`.w-*` 등 CSS, 스크립트, `applyLang` 에서 `aideInstall.relang()`. `site/aide-web.js`: 설치·설정 도우미 질문이 애니메이션 단계로.
    - 검증: puppeteer(Chrome 158)로 1440×900 장면 11곳(들어오기, 받기 누름·막대, 끌기 중간·끝, 그래도 열기 전·후, 도우미 막대 중간·끝, 나가기) + 휴대폰 390×844 네 단계 캡처, 페이지·콘솔 오류 없음. 배포.
+43. **이 페이지 Aide 말풍선이 두 겹으로 보임** (사용자 캡처: "말풍선이 2개가 겹쳐있지?"): 생각 중 "···"를 `.abubble::after` 로 붙였는데 `.glass::after` 가 마우스 반사광 층이라, 그 층이 글자를 품고 말풍선 모양으로 하나 더 보였음 → `<span class="dots">` 로 바꿈(**`.glass` 요소의 `::before/::after` 는 건드리지 말 것**). 말풍선에서 `lq`(굴절 필터)도 뺌. 캡처로 한 겹 확인, 배포.
 

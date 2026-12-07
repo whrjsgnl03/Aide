@@ -216,7 +216,7 @@
     if (!text) { idle(); return; }
     const q = text.toLowerCase().replace(/[\s?.!,~'"“”‘’]/g, "");
     clearMarks(); cursorFromDock();
-    show("think", `<span class="you">“${text.replace(/</g, "&lt;")}”</span>`);
+    show("think", `<span class="you">“${text.replace(/</g, "&lt;")}”</span><span class="dots"> ···</span>`);
     await sleep(reduce ? 50 : 420); if (id !== run) return;
 
     let answer, extra = "";

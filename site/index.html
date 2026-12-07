@@ -153,7 +153,7 @@
              box-shadow: 0 20px 50px -12px rgba(0,0,0,.7); }
   .abubble:empty { display: none; }
   .abubble .you { color: var(--soft); }
-  .adock.think .abubble::after { content: " ···"; color: var(--faint); animation: blink 1s steps(2) infinite; }
+  .abubble .dots { color: var(--faint); animation: blink 1s steps(2) infinite; }   /* ::after 는 .glass 반사광이 쓰므로 건드리지 말 것 */
   @keyframes blink { 50% { opacity: .2; } }
   .adock.idle .abubble { font-size: 13.5px; color: var(--soft); padding: 8px 14px; }
   .asug { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 10px; }
@@ -656,7 +656,7 @@ document.addEventListener("pointermove", e => {
   g.style.setProperty("--mx", (e.clientX - r.left) + "px"); g.style.setProperty("--my", (e.clientY - r.top) + "px");
 });
 if (navigator.userAgentData?.brands?.some(b => /Chrom/.test(b.brand)))
-  document.querySelectorAll("nav.glass, .download, .try, .abubble").forEach(el => el.classList.add("lq"));
+  document.querySelectorAll("nav.glass, .download, .try").forEach(el => el.classList.add("lq"));
 
 applyLang();
 </script>
