@@ -361,6 +361,11 @@ public struct WakeSessionStateMachine: Sendable {
         return [.timeoutCancelled]
     }
 
+    /// 호출어 없이 바로 질문 수집 시작 (AI 가 되물은 뒤 대답 듣기). 말이 없으면 emptyTimeout 뒤 조용히 취소
+    public mutating func beginCapture(at t: TimeInterval) {
+        state = .capturing(triggeredAt: t, lastSpeechAt: t, question: "", stripWakeWord: false)
+    }
+
     /// Esc, Option 누름, 기능 끄기 등으로 즉시 취소
     public mutating func cancel(at t: TimeInterval) {
         state = .idle

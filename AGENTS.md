@@ -61,7 +61,7 @@ Aide는 사용자가 직접 만든 **macOS 메뉴바 음성 비서**다. "자비
 - AppKit + SwiftUI. `LSUIElement` 메뉴바 앱 (Dock 아이콘 없음).
 - 음성 인식: `SFSpeechRecognizer` ko-KR, 기기 내 인식. 오디오: `AVAudioEngine`(듣는 동안만 생성, 끝나면 버림).
 - 음성 출력(TTS): 맥 기본 목소리 / OpenAI TTS / **Gemini TTS(스트리밍)** / 로컬 Supertonic.
-- 테스트: **swift-testing** (`import Testing`, `@Test`, `#expect`). 현재 **243개 테스트, 54개 스위트**.
+- 테스트: **swift-testing** (`import Testing`, `@Test`, `#expect`). 현재 **265개 테스트, 59개 스위트**.
 - 서명: 로그인 키체인의 자체 서명 인증서 **"Aide Self Sign"** → 다시 빌드해도 macOS 권한(손쉬운 사용·마이크 등)이 유지된다.
 
 ---
@@ -312,6 +312,8 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
 
 ---
 
+- **되물음 → ⌥ 없이 바로 대답 듣기 (2026-12-07~)**: 말로 물은 턴의 답이 물음표로 끝나면(`AideCore/FollowUp.asksBack`, 뒤 따옴표·이모지·마크다운 무시) 다 읽을 때까지 기다렸다가(자기 목소리 안 듣게, `speaker.isSpeaking` 0.1초 확인 + 0.3초) Tink 소리와 함께 마이크를 연다. 수집은 호출어 상태 머신을 그대로 쓴다: `WakeSessionStateMachine.beginCapture`(호출어 없이 바로 수집) → 말 끝 1.4초 뒤 전송 / 6초 말 없으면 조용히 닫힘. `WakeWordListener.listenForReply()` 는 **호출어가 꺼져 있어도 이때만 엔진을 잠깐 켜고**(`replyOnly`) 끝나면 다시 끈다. 그 사이 ⌥·호출어·텍스트 모드·Esc 가 있으면 취소(`replyToken`/`holdToken`). 방금 그린 그림은 지우지 않는다(`listeningStarted(keepDrawings: true)`). 텍스트로 물은 턴은 해당 없음(`SessionController.onVoiceAnswer` 는 음성 턴만).
+
 ### 8.8 언어 (한국어 / English)
 - 메뉴 › `언어 · Language`: 맥 설정 따르기(기본) / 한국어 / English. 저장 키 `appLanguage`(UserDefaults, 없으면 `Locale.preferredLanguages` 첫 값이 ko 면 한국어, 아니면 영어).
 - 코드: `AideCore/AppLanguage.swift`. **화면 글자는 `L("한국어", "English")` 로 둘 다 적는다** — 새 글자를 넣을 때 반드시 두 언어 모두. 로그(AideLog/NSLog)와 AI만 읽는 글(Chrome 도구 설명, ChromeHub 결과 문구)은 한국어 그대로 둔다.
@@ -538,4 +540,8 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
    - `#demo` 를 165vh 로 늘리고 안쪽 `.demo-pin` 을 sticky. 섹션 맨 위에 닿으면 `lock()`: 그 자리로 맞추고 **아래로만** 막음(wheel·touchmove·Space/PageDown/↓/End 막기 + scroll 이벤트에서 넘치면 되돌림), 첫 장면부터 다시 재생, 장면 사이 대기 1.5초, 다섯 장면 다 보면 풀리고 살짝 아래로 내려 줌. 위로는 언제든 나갈 수 있고(다시 오면 또 멈춤), 다 본 뒤에는 다시 멈추지 않음. "건너뛰기 ↓ · n/5" 버튼과 Esc 로 바로 빠져나감. 메뉴 링크(#...)로 건너뛸 때는 멈추지 않음. 움직임 줄이기면 고정 없음.
    - 화면보다 패널이 크면 `transform: scale` 로 줄여 한 화면에 맞춤 → 커서·동그라미 좌표는 `kScale()`(화면상 폭 / offsetWidth)로 나눠 맞춤.
    - 검증: puppeteer 실제 휠 이벤트로 1440×900(멈춤 → 1/5부터 → 다섯 장면 후 풀림 → 계속 스크롤), 1280×720(패널 축소, 동그라미 위치 맞음, Esc 로 풀림), 390 폭 휴대폰(멈춤·1/5). 페이지 오류 없음. 실제 트랙패드 관성 스크롤·Safari 는 미확인.
+29. **AI 가 되물으면 바로 음성으로 대답 듣기** (사용자: "음성모드 사용시 뭔가 나한테 되물어 볼 때 바로 음성 인식으로 되물으면 좋을 듯")
+   - 추가: `Sources/AideCore/FollowUp.swift`, `Tests/AideCoreTests/FollowUpTests.swift`(물음표 판정 10가지, 바로 수집 3가지, 음성/텍스트 턴 구분·그림 유지 3가지). 수정: `SessionController`(`onVoiceAnswer`, `listeningStarted(keepDrawings:)`), `WakeWord.swift`(`beginCapture`), `WakeWordListener`(`listenForReply`, `replyOnly`), `AppDelegate`(`listenForReplyIfAsked`, `startReplyListening`, Esc 가 대기 취소). 설정 메뉴는 안 만듦(단순하게).
+   - 검증: `swift test` 265개 통과. Aide Dev 에서 `AIDE_ASK`(답 소리 끔)로 "좋아하는 색이 뭐예요?" 답 → 0.5초 뒤 `listening`(호출어 꺼진 상태라 마이크 잠깐 켬) → 6초 말 없음 → 조용히 닫힘 로그 확인. 정식 Aide 설치·재시작(본체 pid 65259).
+   - 미확인: 실제로 말로 대답해서 전송되는 것(소리를 내야 해서 시험 안 함 — 수집·전송 로직은 호출어와 같은 상태 머신이고 단위 테스트로 확인), 블루투스 이어폰에서 내장 마이크로 바뀌는 것, 맥 목소리 읽기 끝 감지 타이밍.
 

@@ -169,6 +169,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         session.onAnswer = { [weak self] t in self?.conversations.update { $0.append(role: .assistant, text: t) } }
         // 답이 끝나면 AI 의 cua 세션을 닫아 화면에 cua 커서가 남지 않게
         session.onTurnEnded = { CuaSession.end() }
+        session.onVoiceAnswer = { [weak self] a in self?.listenForReplyIfAsked(a) }
         session.onNewConversation = { [weak self] in
             self?.conversations.update { $0.newRoom(provider: AideSettings.provider) }
         }
@@ -460,6 +461,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func escape() {
+        replyToken += 1   // 읽는 중 Esc → 되물음에 바로 듣기도 취소
         if wake.isCapturing {
             wake.cancelCapture()
             session.cancelListening()
@@ -504,6 +506,48 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func wakeCancelled() {
         AideLog.write("wake: 말 없음 → 조용히 닫기")
         session.cancelListening()
+    }
+
+    // MARK: 되물음 → ⌥ 없이 바로 대답 듣기
+
+    private var replyToken = 0
+
+    /// 말로 물은 답이 물음표로 끝나면, 다 읽은 뒤 마이크를 바로 연다 (말 끝나고 1.4초 뒤 전송, 6초 동안 말 없으면 닫힘)
+    private func listenForReplyIfAsked(_ answer: String) {
+        guard FollowUp.asksBack(answer) else { return }
+        replyToken += 1
+        let token = replyToken, hold = holdToken, started = Date()
+        func stillValid() -> Bool {
+            token == replyToken && hold == holdToken && session.phase == .answered && !session.textMode && !session.isBusy
+        }
+        func check() {
+            guard stillValid() else { return }
+            if speaker.isSpeaking {   // 다 읽을 때까지 기다린다 (자기 목소리를 듣지 않게)
+                if Date().timeIntervalSince(started) < 180 {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { check() }
+                }
+                return
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
+                guard let self, stillValid() else { return }
+                self.startReplyListening()
+            }
+        }
+        check()
+    }
+
+    private func startReplyListening() {
+        guard Permissions.microphone, Permissions.speech else { return }
+        let target = Self.frontTarget()
+        guard wake.listenForReply() else { return }
+        holdTarget = target
+        grab.start(pid: target.pid, windowId: target.windowId)
+        holdToken += 1
+        AideLog.write("reply: 되물음 → ⌥ 없이 대답 듣기")
+        NSSound(named: "Tink")?.play()
+        session.listeningStarted(keepDrawings: true)
+        speaker.prepare()
+        bubble.show()
     }
 
     // MARK: 음성 (⌥ 길게)

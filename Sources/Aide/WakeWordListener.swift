@@ -56,6 +56,8 @@ final class WakeWordListener {
 
     private var enabled = false
     private var suspended = false
+    /// 되물음에 대답을 듣느라 잠깐 켠 마이크 (호출어가 꺼져 있으면 끝나고 다시 끈다)
+    private var replyOnly = false
     private var effectiveMuted = false
     private var unmuteAt: TimeInterval = 0
     private var lastRMS: Float = 0
@@ -111,6 +113,30 @@ final class WakeWordListener {
         stateMachine.cancel(at: now())
         stopRecognition()
         if wasCapturing { onLevel?(0) }
+        endReplyOnly()
+    }
+
+    /// AI 가 되물었을 때: 호출어 없이 바로 대답을 듣는다. 끝나면 onSubmit / 말이 없으면 onCancelled.
+    /// 호출어 기능이 꺼져 있어도 이때만 마이크를 잠깐 켠다.
+    func listenForReply() -> Bool {
+        guard !suspended, !stateMachine.isCapturing else { return false }
+        if engine == nil {
+            replyOnly = true
+            startEngineIfPermitted()
+            guard engine != nil else { replyOnly = false; return false }
+        }
+        effectiveMuted = false; unmuteAt = 0
+        stateMachine.beginCapture(at: now())
+        vad.reset()
+        startRecognition(flushPreRoll: false)
+        AideLog.write("wake: 되물음 → 대답 듣기 시작\(replyOnly ? " (잠깐 켠 마이크)" : "")")
+        return true
+    }
+
+    private func endReplyOnly() {
+        guard replyOnly else { return }
+        replyOnly = false
+        if !enabled { teardownEngine(); removeSystemObservers() }
     }
 
     // MARK: - 오디오 엔진 관리
@@ -403,11 +429,13 @@ final class WakeWordListener {
                 stopRecognition()
                 vad.reset()
                 onLevel?(0)
+                endReplyOnly()
                 onSubmit?(q)
             case .timeoutCancelled:
                 stopRecognition()
                 vad.reset()
                 onLevel?(0)
+                endReplyOnly()
                 onCancelled?()
             case .restartCaptureRecognition:
                 startRecognition(flushPreRoll: false)

@@ -32,6 +32,8 @@ public final class SessionController: ObservableObject {
     /// 대화 기록용: 사용자가 보낸 말 / 끝난(또는 멈춘) 답
     public var onUserTurn: ((String) -> Void)?
     public var onAnswer: ((String) -> Void)?
+    /// 말로 물은 턴의 답이 끝났을 때 (되물었으면 바로 대답을 듣기 위해)
+    public var onVoiceAnswer: ((String) -> Void)?
     /// 한 턴이 끝났을 때 (완료·오류·멈춤) — cua 세션 정리 등
     public var onTurnEnded: (() -> Void)?
     /// 새 질문·멈춤·닫기 때 그림 지우기
@@ -53,8 +55,9 @@ public final class SessionController: ObservableObject {
 
     public func warmUp() { _ = ensureBackend() }
 
-    public func listeningStarted() {
-        onClearDrawings?()
+    /// keepDrawings: 되물음에 바로 대답을 듣는 경우 — 방금 그려 둔 그림(“여기 눌러 드릴까요?”)은 남긴다
+    public func listeningStarted(keepDrawings: Bool = false) {
+        if !keepDrawings { onClearDrawings?() }
         speaker.stop()
         interruptIfBusy()
         userText = ""
@@ -286,6 +289,7 @@ public final class SessionController: ObservableObject {
             if !answerText.isEmpty { onAnswer?(answerText) }
             onTurnEnded?()
             speakNew(SpokenText.allSentences(answerText))
+            if !currentTurnTyped, !textMode, !answerText.isEmpty { onVoiceAnswer?(answerText) }
         case .error(let m):
             backendDead = true
             fail(m)
