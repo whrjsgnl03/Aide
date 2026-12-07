@@ -47,8 +47,6 @@
   @keyframes drift1 { to { transform: translate(18vw, 22vh) scale(1.15); } }
   @keyframes drift2 { to { transform: translate(-22vw, 30vh) scale(.9); } }
   @keyframes drift3 { to { transform: translate(14vw, -26vh) scale(1.2); } }
-  .stage3d { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: -2; pointer-events: none; display: block; }
-  .three-on .aurora { display: none; }
   .grain { position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: .07; mix-blend-mode: overlay;
            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
 
@@ -123,12 +121,70 @@
   .fine { margin-top: 18px; font-size: 14px; color: var(--soft); }
 
   .stage { position: relative; display: flex; flex-direction: column; align-items: center; }
-  #drop { width: min(440px, 82vw); aspect-ratio: 1; touch-action: none; cursor: pointer; }
-  .caption {
-    min-height: 46px; margin-top: -26px; position: relative; z-index: 1; padding: 11px 20px; border-radius: 999px;
-    font-size: 15px; color: var(--soft); text-align: center; max-width: 92%; transition: color .2s;
-  }
-  .caption.live { color: var(--ink); }
+  .try { width: min(440px, 100%); padding: 30px 28px 24px; border-radius: 30px; display: flex; flex-direction: column; align-items: center; text-align: center; }
+  .try-k { margin: 0 0 18px; font-size: 13px; letter-spacing: .14em; text-transform: uppercase; color: var(--faint); }
+  .keycap { width: 128px; height: 116px; border-radius: 26px; cursor: pointer; color: var(--ink); touch-action: none; user-select: none; -webkit-user-select: none;
+            display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font: inherit;
+            background: linear-gradient(180deg, rgba(255,255,255,.16), rgba(255,255,255,.04)); border: 1px solid rgba(255,255,255,.2);
+            box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 8px 0 rgba(0,0,0,.45), 0 18px 40px -10px rgba(143,120,245,.5);
+            transition: transform .12s, box-shadow .12s; }
+  .keycap span { font-size: 48px; line-height: 1; }
+  .keycap small { font-size: 12px; color: var(--faint); letter-spacing: .08em; }
+  .keycap:hover { box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 8px 0 rgba(0,0,0,.45), 0 18px 50px -6px rgba(143,120,245,.75); }
+  .keycap.down { transform: translateY(6px); box-shadow: inset 0 1px 0 rgba(255,255,255,.3), 0 2px 0 rgba(0,0,0,.45), 0 0 0 6px rgba(84,204,219,.18), 0 0 60px rgba(143,120,245,.7); }
+  .try-how { margin: 22px 0 16px; font-size: 15px; color: var(--soft); line-height: 1.6; }
+  .try-how b { color: var(--ink); font-weight: 600; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+  .chips button, .asug button { font: inherit; font-size: 13.5px; color: var(--ink); cursor: pointer; padding: 7px 13px; border-radius: 999px;
+            background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.14); transition: background .2s, border-color .2s; }
+  .chips button:hover, .asug button:hover { background: rgba(143,120,245,.22); border-color: rgba(143,120,245,.55); }
+  .askform, .aform { display: flex; gap: 6px; width: 100%; margin-top: 14px; }
+  .askform input, .aform input { flex: 1; min-width: 0; font: inherit; font-size: 14.5px; color: var(--ink); padding: 10px 14px; border-radius: 14px;
+            background: rgba(0,0,0,.28); border: 1px solid rgba(255,255,255,.14); outline: none; }
+  .askform input:focus, .aform input:focus { border-color: rgba(143,120,245,.7); }
+  .askform button, .aform button { font: inherit; color: var(--ink); width: 42px; border-radius: 14px; cursor: pointer; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.14); }
+  .aform { margin-top: 0; min-width: min(360px, 80vw); }
+
+  /* ── 이 페이지 위의 Aide: 아래 가운데 말풍선 + 아이콘, 커서, 그림 ── */
+  .adock { position: fixed; left: 50%; bottom: 22px; z-index: 70; width: min(560px, calc(100vw - 32px)); display: flex; flex-direction: column; align-items: center; gap: 10px;
+           transform: translate(-50%, 24px); opacity: 0; pointer-events: none; transition: opacity .3s, transform .35s cubic-bezier(.2,.8,.2,1); }
+  .adock.on { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+  .abubble { max-width: min(560px, calc(100vw - 32px)); padding: 12px 18px; border-radius: 20px; font-size: 15px; line-height: 1.55; color: var(--ink); text-align: center;
+             box-shadow: 0 20px 50px -12px rgba(0,0,0,.7); }
+  .abubble:empty { display: none; }
+  .abubble .you { color: var(--soft); }
+  .adock.think .abubble::after { content: " ···"; color: var(--faint); animation: blink 1s steps(2) infinite; }
+  @keyframes blink { 50% { opacity: .2; } }
+  .adock.idle .abubble { font-size: 13.5px; color: var(--soft); padding: 8px 14px; }
+  .asug { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 10px; }
+  .aicon { position: relative; width: 52px; height: 52px; padding: 0; border-radius: 50%; cursor: pointer; touch-action: none; overflow: hidden;
+           border: 1px solid rgba(255,255,255,.3); background: radial-gradient(circle at 35% 30%, rgba(255,255,255,.35), rgba(143,120,245,.35) 60%, rgba(84,204,219,.3));
+           box-shadow: 0 10px 30px -6px rgba(143,120,245,.7); transition: transform .15s; }
+  .aicon img { width: 34px; height: 34px; margin-top: 3px; border-radius: 8px; }
+  .aicon.listen { transform: scale(1.12); box-shadow: 0 0 0 5px rgba(84,204,219,.25), 0 0 40px rgba(143,120,245,.9); }
+  .aicon .wave { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; gap: 3px; background: rgba(20,16,40,.72); }
+  .aicon.listen .wave { display: flex; }
+  .aicon .wave b { width: 3px; height: 8px; border-radius: 2px; background: #fff; animation: wv .9s ease-in-out infinite; }
+  .aicon .wave b:nth-child(2) { animation-delay: .15s; } .aicon .wave b:nth-child(3) { animation-delay: .3s; } .aicon .wave b:nth-child(4) { animation-delay: .45s; } .aicon .wave b:nth-child(5) { animation-delay: .6s; }
+  @keyframes wv { 50% { height: 22px; } }
+  .acursor { position: fixed; left: 0; top: 0; z-index: 72; pointer-events: none; opacity: 0; transition: transform .7s cubic-bezier(.5,0,.2,1), opacity .25s; }
+  .acursor.on { opacity: 1; }
+  .acursor svg { width: 26px; height: 26px; filter: drop-shadow(0 2px 4px rgba(0,0,0,.5)); transition: transform .1s; }
+  .acursor.down svg { transform: scale(.82); }
+  .acursor span { position: absolute; left: 20px; top: 22px; font-size: 11px; font-weight: 650; color: #fff; padding: 2px 7px; border-radius: 8px;
+                  background: linear-gradient(120deg, #3fb8c8, #7d63e8); white-space: nowrap; }
+  .amarks { position: fixed; inset: 0; z-index: 71; pointer-events: none; }
+  .amark { position: absolute; left: 0; top: 0; overflow: visible; }
+  .amark path, .amark rect { fill: none; stroke: #ff4d5e; stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round;
+                             stroke-dasharray: 1; stroke-dashoffset: 1; filter: drop-shadow(0 0 6px rgba(255,77,94,.55)); }
+  .amark.on path, .amark.on rect { stroke-dashoffset: 0; transition: stroke-dashoffset .7s cubic-bezier(.6,.1,.3,1); }
+  .anum { position: absolute; left: 0; top: 0; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center;
+          font: 700 14px/1 -apple-system, sans-serif; color: #fff; background: #ff4d5e; box-shadow: 0 4px 14px rgba(255,77,94,.6);
+          scale: 0; transition: scale .3s cubic-bezier(.2,1.6,.4,1); }
+  .anum.on { scale: 1; }
+  .aring { position: absolute; left: -16px; top: -16px; width: 32px; height: 32px; border-radius: 50%; border: 2px solid rgba(255,255,255,.9); animation: ring .6s ease-out forwards; }
+  @keyframes ring { from { scale: .3; opacity: 1; } to { scale: 1.6; opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .acursor { transition: opacity .2s; } .amark.on path, .amark.on rect { transition: none; } }
   kbd {
     display: inline-block; min-width: 2em; padding: 2px 9px; border-radius: 9px; text-align: center; color: var(--ink);
     font: 600 .92em/1.5 -apple-system, sans-serif;
@@ -202,41 +258,17 @@
   footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
 
 
-  /* ── 스크롤 이야기 (입자) ── */
+  /* ── 할 수 있는 일 (여섯 칸) ── */
   #story { padding: 18px 0; }
-  .chaps { max-width: 1080px; width: calc(100% - 48px); margin: 0 auto; display: grid; gap: 28px; }
+  .chaps { max-width: 1080px; width: calc(100% - 48px); margin: 0 auto; display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .chap { padding: 26px 24px; border-radius: 24px; background: rgba(255,255,255,.035); border: 1px solid rgba(255,255,255,.09); }
   .chap .num { display: block; font: 600 12px/1 -apple-system, sans-serif; letter-spacing: .25em; color: var(--faint); margin-bottom: 14px; }
-  .chap h2 { font-size: clamp(30px, 4.4vw, 56px); line-height: 1.12; margin: 0 0 14px; }
-  .chap p { margin: 0; color: var(--soft); font-size: 18px; max-width: 26em; }
-  .rail, .hint { display: none; }
-  .story-3d #story { height: calc(6 * 85vh + 100vh); padding: 0; }
-  .chap .ex { margin-top: 16px !important; display: inline-block; padding: 8px 14px; border-radius: 14px; font-size: 15px !important; color: var(--ink);
-              background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.12); }
-  .chap p .ch { opacity: 0; transition: opacity .25s; }
-  .chap p .ch.v { opacity: 1; }
-  .voicebtn { display: none; }
-  .story-3d .voicebtn { display: inline-flex; align-items: center; gap: 8px; position: absolute; left: max(24px, calc(50vw - 516px)); top: 96px;
-                        padding: 10px 18px; border-radius: 999px; color: var(--ink); font: inherit; font-size: 14.5px; cursor: pointer; }
-  .voicebtn svg { width: 16px; height: 16px; }
-  .voicebtn.on { color: #fff; background: linear-gradient(140deg, rgba(84,204,219,.3), rgba(143,120,245,.32), rgba(245,133,194,.28)); }
-  .story-3d .story-pin { position: sticky; top: 0; height: 100vh; overflow: hidden; }
-  .story-3d .chaps { display: block; position: absolute; inset: 0; width: auto; max-width: none; margin: 0; }
-  .story-3d .chap { position: absolute; left: max(24px, calc(50vw - 516px)); top: 50%; width: min(460px, 40vw);
-                    opacity: 0; transform: translateY(-38%); filter: blur(8px); pointer-events: none;
-                    transition: opacity .55s ease, transform .7s cubic-bezier(.2,.8,.2,1), filter .55s; }
-  .story-3d .chap.on { opacity: 1; transform: translateY(-50%); filter: none; }
-  .story-3d .rail { display: flex; flex-direction: column; gap: 10px; position: absolute; right: max(20px, calc(50vw - 560px)); top: 50%; transform: translateY(-50%); }
-  .rail i { width: 6px; height: 6px; border-radius: 50%; background: rgba(255,255,255,.22); transition: all .35s; }
-  .rail i.on { height: 22px; border-radius: 3px; background: linear-gradient(var(--teal), var(--violet), var(--pink)); box-shadow: 0 0 12px rgba(143,120,245,.8); }
-  .story-3d .hint { display: block; position: absolute; left: 0; right: 0; bottom: 28px; text-align: center; font-size: 14px; color: var(--soft); letter-spacing: .02em; }
-  @media (max-width: 860px) {
-    .story-3d .chap { left: 24px; right: 24px; width: auto; top: auto; bottom: 64px; text-align: center; transform: translateY(20px); }
-    .story-3d .chap.on { transform: none; }
-    .story-3d .chap p { margin: 0 auto; font-size: 16px; }
-    .story-3d .rail { right: 12px; }
-    .story-3d .voicebtn { left: 50%; transform: translateX(-50%); bottom: auto; top: 84px; }
-    .story-3d .hint { display: none; }
-  }
+  .chap h2 { font-size: 22px; line-height: 1.3; margin: 0 0 10px; }
+  .chap p { margin: 0; color: var(--soft); font-size: 15.5px; }
+  .chap .ex { margin-top: 14px !important; display: inline-block; padding: 7px 12px; border-radius: 12px; font-size: 13.5px !important; color: var(--ink);
+              background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.1); }
+  @media (max-width: 960px) { .chaps { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 600px) { .chaps { grid-template-columns: 1fr; } }
 
   /* ── 이렇게 시켜요 (데모) ── */
   .demo-body { display: grid; grid-template-columns: minmax(240px, .8fr) 1.6fr; gap: 28px; align-items: start; }
@@ -326,7 +358,6 @@
   @media (max-width: 860px) {
     .hero, .install, .twocol { grid-template-columns: 1fr; }
     .hero { padding-top: 28px; }
-    #drop { width: min(280px, 70vw); }
     .ways, .features { grid-template-columns: 1fr; }
     .turn { grid-template-columns: 1fr; }
     .menubtn { display: grid; }
@@ -343,6 +374,9 @@
 <body>
 <a class="skip" href="#main" data-t="skip">본문으로 바로 가기</a>
 <div class="aurora" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+<div class="amarks" id="aideMarks" aria-hidden="true"></div>
+<div class="acursor" id="aideCursor" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 3v16l4.5-4.2 3 6.2 2.6-1.2-3-6.1H18z" fill="#fff" stroke="#111" stroke-width="1.2" stroke-linejoin="round"/></svg><span>Aide</span></div>
+<div class="adock" id="aideDock"><div class="abubble glass" id="aideBubble" aria-live="polite"></div><button class="aicon" id="aideIcon" type="button" aria-label="길게 눌러 말하기"><img src="assets/icon-512.png" alt=""><i class="wave"><b></b><b></b><b></b><b></b><b></b></i></button></div>
 <div class="grain" aria-hidden="true"></div>
 <!-- 액체 유리 굴절 (Chromium 에서만 backdrop-filter 로 씀) -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -380,8 +414,13 @@
       <p class="fine" data-t="hero.fine">무료 · 오픈소스(MIT) · 애플 실리콘 맥 · macOS 13 이상</p>
     </div>
     <div class="stage">
-      <canvas id="drop" aria-label="Aide 물방울"></canvas>
-      <div class="caption glass" id="caption"></div>
+      <div class="try glass" id="try">
+        <p class="try-k" data-t="t.k">이 페이지에서 직접 해 보세요</p>
+        <button class="keycap" id="aideKey" type="button" aria-label="길게 눌러 말하기"><span>⌥</span><small>option</small></button>
+        <p class="try-how" data-t="t.how">키보드의 ⌥ 나 위 키를 <b>꾹 누른 채 말하고 떼세요.</b><br>Aide가 이 페이지에서 직접 찾고, 누르고, 그려요.</p>
+        <div class="chips" id="aideChips"></div>
+        <form class="askform" id="aideForm"><input id="aideInput" autocomplete="off" enterkeyhint="send" aria-label="질문 입력"><button type="submit" aria-label="묻기">↵</button></form>
+      </div>
     </div>
   </header>
 </div>
@@ -412,9 +451,6 @@
       <div class="chap"><span class="num">05</span><h2 data-t="s.4t">화면에 그려서 알려 줘요</h2><p data-t="s.4p">동그라미, 화살표, 번호로 “여기예요”.</p><p class="ex" data-t="s.4e">예: “설정 버튼 어디야?” → 화면에 빨간 동그라미</p></div>
       <div class="chap"><span class="num">06</span><h2 data-t="s.5t">쓰던 AI 구독 그대로</h2><p data-t="s.5p">Claude · Codex · Antigravity — API 키 없이, 기본 목소리까지 추가 요금 없어요. 설치는 2분 ↓</p><p class="ex" data-t="s.5e">오늘은 Claude, 내일은 Codex — 메뉴에서 바로 바꿔요</p></div>
     </div>
-    <div class="rail" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
-    <div class="hint" data-t="s.hint">물을 건드려 보세요 · 누르면 튀어요</div>
-    <button class="voicebtn glass" id="voiceBtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg><span data-t="s.voice">소리로 듣기</span></button>
   </div>
 </section>
 
@@ -513,7 +549,7 @@ const EN = {
   "i.pre": "We're still preparing the first release. Once it's out, here's how to install it.",
   "dl.notify": "Get notified on GitHub", "dl.notifymeta": "· Watch › Releases",
   "s.0e": "Anywhere — writing a doc, watching a video, in Terminal: just ⌥", "s.1e": "e.g. hold ⌥, “Draft a reply to this email” → let go, done", "s.2e": "e.g. “What does this chart mean?” · “Why this error?”", "s.3e": "e.g. “Fill in this form” · “Tidy up my Downloads folder”", "s.4e": "e.g. “Where's the settings button?” → a red circle on screen", "s.5e": "Claude today, Codex tomorrow — switch from the menu",
-  "s.hint": "Touch the water · click to splash", "s.voice": "Read aloud",
+  "t.k": "Try it right here, on this page", "t.how": "Press and <b>hold ⌥ (or the key above) while you talk, then let go.</b><br>Aide finds, clicks and draws right on this page.",
   "nav.do": "What it does", "nav.install": "Install", "nav.faq": "FAQ",
   "hero.title": "Talk.<br><span class=\"shine\">Your Mac does it.</span>",
   "hero.lede": "Hold ⌥ and talk. Aide sees your screen, answers, and clicks and types for you — a voice assistant for Mac that runs on the AI subscription you already have.",
@@ -576,8 +612,8 @@ function applyLang() {
   document.getElementById("shot").src = `assets/setup-${lang}.png`;
   document.title = lang === "ko" ? "Aide — 말하면, 맥이 해요" : "Aide — Talk. Your Mac does it.";
   showRelease();
-  demo.reset();
   window.aideDemo?.relang();
+  window.aideWeb?.relang();
 }
 { const mb = document.getElementById("menuBtn"), nl = document.getElementById("navlinks");
   const setMenu = o => { nl.classList.toggle("open", o); mb.setAttribute("aria-expanded", o); };
@@ -615,159 +651,6 @@ fetch("https://api.github.com/repos/whrjsgnl03/Aide/releases?per_page=10", { hea
   })
   .catch(() => { release = undefined; showRelease(); });   // 확인 실패 → 기본 링크(Releases 페이지) 그대로
 
-/* ───────── 물방울 (앱과 같은 물리: 경계 모드 n=2…8, Rayleigh 진동수 · Lamb 감쇠) ───────── */
-const canvas = document.getElementById("drop"), ctx = canvas.getContext("2d");
-const icon = new Image(); icon.src = "assets/icon-512.png";
-const N = [2, 3, 4, 5, 6, 7, 8];
-const omega = n => 2 * Math.PI * 1.1 * Math.sqrt(n * (n - 1) * (n + 2) / 8);
-const beta = n => 0.45 * (n - 1) * (2 * n + 1) / 5;
-const modes = N.map(n => ({ n, w: omega(n), b: beta(n), a: 0, va: 0, c: 0, vc: 0 }));
-let drive = 6, level = 0, pull = { ang: 0, k: 0 }, ring = -1;
-// 3D 물방울(drop3d.js)에 넘겨주는 상태. 3D 가 켜지면 use3D = true 가 되고 이 2D 그림은 쉰다.
-window.aideDrop = { get drive() { return drive; }, get level() { return level; }, taps: [], use3D: false };
-const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-function gauss() { let u = 0, v = 0; while (!u) u = Math.random(); while (!v) v = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
-function tap(angle, strength) {
-  if (window.aideDrop.taps.length < 12) window.aideDrop.taps.push({ angle, strength });
-  for (const m of modes) { const k = strength / m.n; m.va += k * Math.cos(m.n * angle); m.vc += k * Math.sin(m.n * angle); }
-}
-function step(dt) {
-  const sub = 4, h = dt / sub;
-  for (let s = 0; s < sub; s++) for (const m of modes) {
-    const f = drive / (m.n * m.n) * 6 * 0.012;
-    m.va += (-m.w * m.w * m.a - 2 * m.b * m.va) * h + gauss() * f * Math.sqrt(h) * 6;
-    m.vc += (-m.w * m.w * m.c - 2 * m.b * m.vc) * h + gauss() * f * Math.sqrt(h) * 6;
-    m.a += m.va * h; m.c += m.vc * h;
-  }
-}
-function radius(th) {
-  let w = 0; for (const m of modes) w += m.a * Math.cos(m.n * th) + m.c * Math.sin(m.n * th);
-  w += pull.k * Math.max(0, Math.cos(th - pull.ang)) ** 6 * 0.08;
-  return 1 + 0.32 * Math.tanh(w / 0.32);
-}
-function resize() {
-  const d = Math.min(devicePixelRatio || 1, 2), r = canvas.getBoundingClientRect();
-  canvas.width = Math.round(r.width * d); canvas.height = Math.round(r.height * d); ctx.setTransform(d, 0, 0, d, 0, 0);
-}
-addEventListener("resize", resize); resize();
-
-let last = performance.now(), looping = false;
-function frame(now) {
-  if (window.aideDrop.use3D) { ctx.clearRect(0, 0, canvas.width, canvas.height); return; }   // 3D 가 대신 그림
-  // rAF 시각이 직전 performance.now() 보다 이를 수 있다 → 음수 dt 면 sqrt 가 NaN 이 되어 물방울이 영영 사라짐
-  const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = Math.max(last, now);
-  if (!reduce && dt > 0) step(dt);
-  if (!Number.isFinite(modes[0].a)) for (const m of modes) m.a = m.va = m.c = m.vc = 0;
-  const dpr = Math.min(devicePixelRatio || 1, 2);
-  if (canvas.width !== Math.round(canvas.clientWidth * dpr)) resize();   // 크기가 늦게 정해져도 따라감
-  const W = canvas.clientWidth, H = canvas.clientHeight, cx = W / 2, cy = H / 2, R = W * 0.3 * (1 + level * 0.05);
-  ctx.clearRect(0, 0, W, H);
-  const pts = [];
-  for (let i = 0; i < 96; i++) { const th = i / 96 * Math.PI * 2, r = R * radius(th); pts.push([cx + r * Math.cos(th), cy + r * Math.sin(th)]); }
-  const path = new Path2D();
-  for (let i = 0; i < pts.length; i++) {
-    const p = pts[i], q = pts[(i + 1) % pts.length], mx = (p[0] + q[0]) / 2, my = (p[1] + q[1]) / 2;
-    if (i === 0) path.moveTo(mx, my); else path.quadraticCurveTo(p[0], p[1], mx, my);
-  }
-  path.quadraticCurveTo(pts[0][0], pts[0][1], (pts[0][0] + pts[1][0]) / 2, (pts[0][1] + pts[1][1]) / 2);
-  path.closePath();
-  // 그림자
-  ctx.save(); ctx.filter = "blur(18px)"; ctx.globalAlpha = .22; ctx.translate(0, R * .18); ctx.fillStyle = "#3b3f6b"; ctx.fill(path); ctx.restore();
-  // 유리 몸통
-  const g = ctx.createLinearGradient(cx - R, cy - R, cx + R, cy + R);
-  g.addColorStop(0, "rgba(84,204,219,.55)"); g.addColorStop(.55, "rgba(143,120,245,.5)"); g.addColorStop(1, "rgba(245,133,194,.5)");
-  ctx.fillStyle = g; ctx.fill(path);
-  // 안쪽 빛
-  ctx.save(); ctx.clip(path);
-  const t = now / 1000;
-  for (let k = 0; k < 3; k++) {
-    const ax = cx + Math.cos(t * (.5 + k * .17) + k * 2) * R * .45, ay = cy + Math.sin(t * (.4 + k * .13) + k) * R * .4;
-    const rg = ctx.createRadialGradient(ax, ay, 0, ax, ay, R * .8);
-    rg.addColorStop(0, "rgba(255,255,255,.22)"); rg.addColorStop(1, "rgba(255,255,255,0)");
-    ctx.fillStyle = rg; ctx.fillRect(0, 0, W, H);
-  }
-  // 떠 있는 로고
-  if (icon.complete) {
-    const s = R * 1.02, bob = Math.sin(t * 1.3) * R * .03;
-    ctx.globalAlpha = .96; ctx.drawImage(icon, cx - s / 2, cy - s / 2 + bob, s, s); ctx.globalAlpha = 1;
-  }
-  // 하이라이트
-  ctx.beginPath(); ctx.ellipse(cx - R * .38, cy - R * .42, R * .2, R * .11, -.7, 0, Math.PI * 2);
-  ctx.fillStyle = "rgba(255,255,255,.55)"; ctx.fill();
-  ctx.restore();
-  // 테두리
-  const rim = ctx.createLinearGradient(cx - R, cy, cx + R, cy);
-  rim.addColorStop(0, "rgba(255,255,255,.85)"); rim.addColorStop(.5, "rgba(255,255,255,.25)"); rim.addColorStop(1, "rgba(255,255,255,.7)");
-  ctx.lineWidth = 1.6; ctx.strokeStyle = rim; ctx.stroke(path);
-  // 누르면 물결 고리
-  if (ring >= 0) {
-    const k = (now - ring) / 700;
-    if (k < 1) { ctx.beginPath(); ctx.arc(cx, cy, R * (1.05 + k * .6), 0, Math.PI * 2); ctx.strokeStyle = `rgba(143,120,245,${(1 - k) * .5})`; ctx.lineWidth = 2 * (1 - k) + .5; ctx.stroke(); }
-    else ring = -1;
-  }
-  pull.k *= 0.9;
-  if (!looping) { looping = true; requestAnimationFrame(loop); }
-}
-function loop(now) { looping = false; frame(now); }
-frame(performance.now());                 // 첫 장면은 바로 그림 (애니메이션이 늦게 시작돼도 빈칸이 안 되게)
-icon.onload = () => frame(performance.now());
-addEventListener("load", () => frame(performance.now()));
-
-canvas.addEventListener("pointermove", e => {
-  const r = canvas.getBoundingClientRect(); pull = { ang: Math.atan2(e.clientY - r.top - r.height / 2, e.clientX - r.left - r.width / 2), k: 1 };
-});
-canvas.addEventListener("pointerdown", e => {
-  const r = canvas.getBoundingClientRect();
-  tap(Math.atan2(e.clientY - r.top - r.height / 2, e.clientX - r.left - r.width / 2), 1.8); ring = performance.now();
-  demo.start();   // 휴대폰에선 길게 누르기 = ⌥
-});
-addEventListener("pointerup", () => demo.stop());
-
-/* ───────── ⌥ 를 눌러 보는 체험 ───────── */
-const caption = document.getElementById("caption");
-const SAMPLES = {
-  ko: [["지금 보고 있는 페이지 요약해 줘", "세 가지예요. 첫째, 새 기능이 다음 주에 나와요…"],
-       ["설정 버튼 어디 있어?", "오른쪽 위 톱니바퀴예요. 동그라미 쳐 둘게요."],
-       ["내일 오후 일정 알려 줘", "오후 3시 팀 회의 하나 있어요."]],
-  en: [["Summarize the page I'm on", "Three things. First, the new feature ships next week…"],
-       ["Where's the settings button?", "Top right, the gear. I've circled it."],
-       ["What's on tomorrow afternoon?", "One thing: a team meeting at 3 PM."]],
-};
-const demo = {
-  holding: false, i: 0, timer: null, typed: 0,
-  idle() {
-    caption.classList.remove("live");
-    caption.innerHTML = lang === "ko" ? "<kbd id='k'>⌥</kbd> 를 눌러 보세요 — 물방울이 들어요" : "Press and hold <kbd id='k'>⌥</kbd> — the drop listens";
-  },
-  reset() { if (!this.holding) this.idle(); },
-  start() {
-    if (this.holding) return;
-    this.holding = true; clearInterval(this.timer);
-    const [q] = SAMPLES[lang][this.i % 3]; this.typed = 0;
-    caption.classList.add("live"); drive = 22;
-    document.getElementById("k")?.classList.add("down");
-    this.timer = setInterval(() => {
-      this.typed = Math.min(q.length, this.typed + 1);
-      caption.textContent = "🎙 " + q.slice(0, this.typed) + (this.typed < q.length ? "…" : "");
-      level = .4 + Math.random() * .6;
-      if (Math.random() < .35) tap(Math.random() * Math.PI * 2, .9 + level);
-    }, 70);
-  },
-  stop() {
-    if (!this.holding) return;
-    this.holding = false; clearInterval(this.timer); level = 0; drive = 9;
-    const [, a] = SAMPLES[lang][this.i % 3]; this.i++;
-    caption.textContent = lang === "ko" ? "생각하는 중…" : "Thinking…";
-    this.timer = setTimeout(() => {
-      drive = 10; caption.textContent = a;
-      this.timer = setTimeout(() => { drive = 6; this.idle(); }, 4200);
-    }, 900);
-  },
-};
-addEventListener("keydown", e => { if (e.key === "Alt" && !e.repeat) { e.preventDefault(); demo.start(); } });
-addEventListener("keyup", e => { if (e.key === "Alt") demo.stop(); });
-addEventListener("blur", () => demo.stop());
 
 document.addEventListener("pointermove", e => {
   const g = e.target.closest && e.target.closest(".glass"); if (!g) return;
@@ -775,12 +658,11 @@ document.addEventListener("pointermove", e => {
   g.style.setProperty("--mx", (e.clientX - r.left) + "px"); g.style.setProperty("--my", (e.clientY - r.top) + "px");
 });
 if (navigator.userAgentData?.brands?.some(b => /Chrom/.test(b.brand)))
-  document.querySelectorAll("nav.glass, .download, .caption").forEach(el => el.classList.add("lq"));
+  document.querySelectorAll("nav.glass, .download, .try, .abubble").forEach(el => el.classList.add("lq"));
 
 applyLang();
 </script>
 <script src="demo.js"></script>
-<script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
-<script type="module" src="drop3d.js"></script>
+<script src="aide-web.js"></script>
 </body>
 </html>
