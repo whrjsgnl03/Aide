@@ -26,6 +26,8 @@ struct ChatView: View {
     var onDragEnded: () -> Void
     var onSelectRoom: (UUID) -> Void
     var onNewRoom: () -> Void
+    var onMuteChanged: (Bool) -> Void = { _ in }
+    @State private var muted = !AideSettings.speakAnswers
     var onDeleteRoom: (UUID) -> Void
     var onRelayout: () -> Void = {}
 
@@ -126,6 +128,16 @@ struct ChatView: View {
                 .onChanged { onDragChanged($0.translation) }
                 .onEnded { _ in onDragEnded() })
 
+            Button {
+                muted.toggle()
+                onMuteChanged(muted)
+            } label: {
+                Image(systemName: muted ? "speaker.slash.fill" : "speaker.wave.2.fill").font(.system(size: 12))
+                    .frame(width: 16)
+            }
+            .buttonStyle(.plain).foregroundStyle(muted ? Color.orange : Color.secondary)
+            .help(muted ? L("소리 켜기 (답을 읽어 줘요)", "Unmute (read answers aloud)") : L("음소거 (답을 읽지 않아요)", "Mute (don't read answers)"))
+            .onAppear { muted = !AideSettings.speakAnswers }
             Button(action: onNewRoom) { Image(systemName: "square.and.pencil").font(.system(size: 12)) }
                 .buttonStyle(.plain).foregroundStyle(.secondary).help(L("새 대화", "New conversation"))
             Button {
@@ -280,8 +292,8 @@ struct BubbleView: View {
             ChatView(session: session, conversations: conversations, orb: orb,
                      onSubmit: actions.submit, onClose: actions.close,
                      onDragChanged: actions.dragChanged, onDragEnded: actions.dragEnded,
-                     onSelectRoom: actions.selectRoom, onNewRoom: actions.newRoom, onDeleteRoom: actions.deleteRoom,
-                     onRelayout: actions.relayout)
+                     onSelectRoom: actions.selectRoom, onNewRoom: actions.newRoom, onMuteChanged: actions.muteChanged,
+                     onDeleteRoom: actions.deleteRoom, onRelayout: actions.relayout)
         } else {
             VoiceView(session: session, orb: orb,
                       provider: { conversations.store.current?.provider ?? AideSettings.provider },
@@ -300,4 +312,5 @@ struct BubbleActions {
     var deleteRoom: (UUID) -> Void
     var openChat: () -> Void
     var relayout: () -> Void
+    var muteChanged: (Bool) -> Void = { _ in }
 }

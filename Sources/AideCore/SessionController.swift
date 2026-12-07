@@ -272,7 +272,7 @@ public final class SessionController: ObservableObject {
 
     /// 완성된 문장이 생기는 대로 이어서 읽는다 (답 전체)
     private func speakNew(_ sentences: [String]) {
-        guard speakAnswers(), !currentTurnTyped else { return }
+        guard speakAnswers() else { return }   // 글로 물은 것도 읽는다 (끄려면 창의 음소거 버튼·메뉴 "답 읽어 주기")
         while spokenCount < sentences.count {
             speaker.speak(sentences[spokenCount])
             spokenCount += 1

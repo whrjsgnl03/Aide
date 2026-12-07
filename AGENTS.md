@@ -649,6 +649,8 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
 
 54. **v1.1.1 출시** (사용자: "어쩔 수 없지 일단 지금 이대로 수정사항 올리자"): #51~53(마이크 바뀔 때 꺼짐, 이어폰 음질). 주의 — 앞서 사용자가 중단시킨 출시 명령이 VERSION 1.1.1 커밋(e5c1855)과 **빈 초안 릴리스**(수정 전 커밋 대상, 파일 없음)까지 만들어 둔 상태였다 → 초안 지우고 `scripts/release.sh` 다시. 결과: https://github.com/whrjsgnl03/Aide/releases/tag/v1.1.1 (대상 c164d65, Aide.dmg 388.9MB), API latest = v1.1.1, `latest/download` 리디렉트도 v1.1.1(처음엔 캐시로 1.1.0 이 보였음). 이 맥 정식 Aide 도 1.1.1. 남은 한계: Buds FE 에선 이어폰으로 멀리서 부르기 불가(맥 근처만).
 
+55. **글로 물은 것도 읽기 + 떠 있는 창 음소거 버튼** (사용자: "텍스트로 친것도 말로 들을 수 있게 해줘 그리고 위에 새창 왼쪽에 음소거 버튼 만들어줘"): `SessionController.speakNew` 에서 `!currentTurnTyped` 조건 뺌(되물음 듣기 `onVoiceAnswer` 는 여전히 말로 물었을 때만). `ChatView` 머리의 새 대화 버튼 왼쪽에 스피커 버튼 — 누르면 `AideSettings.speakAnswers` 를 끄고(메뉴 "답 읽어 주기"와 같은 값) 읽던 것도 `speaker.stop()`, 음소거면 주황 `speaker.slash.fill`. 테스트 `typedAnswerIsNotSpoken` → `typedAnswerIsSpoken`. 검증: 빌드·테스트 286개, 정식 설치·재시작, DMG. 미확인: 버튼 모양(스냅숏 없음)·실제로 눌러 보기·글 질문 답이 소리로 나오는 것(사용자 확인).
+
 ### 2026-12-07 (Gemini 4 Neon)
 1. **배포 사이트 첫 화면 레이아웃·다운로드 버튼·스크롤 안내 추가** (사용자 요청: 알림 받기 → 다운로드 버튼, 첫 화면 요소 조금 내리기, 아래 "스크롤을 통해 설명 듣기" + 화살표)
    - 수정: `site/index.html`

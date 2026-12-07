@@ -261,7 +261,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             newRoom: { [weak self] in self?.session.newConversation() },
             deleteRoom: { [weak self] id in self?.deleteRoom(id) },
             openChat: { [weak self] in self?.openChat() },
-            relayout: { [weak self] in DispatchQueue.main.async { self?.bubble.layout() } })
+            relayout: { [weak self] in DispatchQueue.main.async { self?.bubble.layout() } },
+            muteChanged: { [weak self] muted in
+                AideSettings.speakAnswers = !muted
+                if muted { self?.speaker.stop() }   // 읽던 것도 바로 멈춤
+                AideLog.write("chat: 음소거 \(muted ? "켬" : "끔")")
+            })
         bubble = BubblePanel(rootView: BubbleView(session: session, conversations: conversations, orb: orb, actions: actions))
         bubble.shouldStay = { [weak self] in self?.speaker.isSpeaking ?? false }
         bubble.onHidden = { [weak self] in

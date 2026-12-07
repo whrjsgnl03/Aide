@@ -70,11 +70,11 @@ import Testing
         #expect(h.c.phase == .typing)   // 텍스트 창은 ✕ 로만 닫히므로 입력 상태로 남는다
         #expect(h.b.sent.isEmpty)
     }
-    @Test func typedAnswerIsNotSpoken() {
-        // 텍스트로 물었으면 조용한 상황일 가능성이 높다 → 읽지 않음
+    @Test func typedAnswerIsSpoken() {
+        // 글로 물어도 읽어 준다 (조용히 하려면 창의 음소거 = speakAnswers 끔)
         let h = Harness(); h.c.warmUp()
         h.c.startTyping(); h.c.submitTyped("질문", frontApp: nil, windowTitle: nil)
         h.b.emit(.textDelta("답이에요.")); h.b.emit(.turnFinished)
-        #expect(h.speaker.spoken.isEmpty)
+        #expect(h.speaker.spoken == ["답이에요."])
     }
 }
