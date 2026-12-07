@@ -61,9 +61,8 @@ public final class SessionController: ObservableObject {
 
     public func warmUp() { _ = ensureBackend() }
 
-    /// keepDrawings: 되물음에 바로 대답을 듣는 경우 — 방금 그려 둔 그림(“여기 눌러 드릴까요?”)은 남긴다
-    public func listeningStarted(keepDrawings: Bool = false) {
-        if !keepDrawings { onClearDrawings?() }
+    /// 듣기 시작. 그려 둔 그림은 남긴다 — 그림을 보면서 이어서 묻는 일이 많다 (지우기: ✕ 그림 지우기·Esc·AI 가 clear)
+    public func listeningStarted() {
         speaker.stop()
         interruptIfBusy()
         userText = ""
@@ -73,7 +72,6 @@ public final class SessionController: ObservableObject {
 
     /// ⌥⌘ 텍스트 모드 시작
     public func startTyping() {
-        onClearDrawings?()
         speaker.stop()
         interruptIfBusy()
         userText = ""
@@ -167,8 +165,7 @@ public final class SessionController: ObservableObject {
         isNotice = false
         answerText = ""
         rawAnswer = ""
-        drawExtractor.reset()
-        onClearDrawings?()
+        drawExtractor.reset()   // 그림은 지우지 않는다 (새 그림이 바꾸려면 AI 가 "clear":true)
         replaceOnNextDelta = false
         spokenCount = 0
         do {

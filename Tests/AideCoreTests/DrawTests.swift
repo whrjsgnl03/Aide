@@ -68,13 +68,15 @@ import Testing
         #expect(h.speaker.spoken.allSatisfy { !$0.contains("draw") && !$0.contains("{") })
         #expect(drawn.count == 1)
     }
-    @Test func newQuestionClearsDrawings() {
+    @Test func newQuestionKeepsDrawings() {
+        // 말을 걸어도 그림은 남는다 (사용자 요청)
         let h = Harness()
         var clears = 0
         h.c.onClearDrawings = { clears += 1 }
         h.ask(); h.b.emit(.turnFinished)
+        h.c.startTyping()
         h.ask("또")
-        #expect(clears >= 2)
+        #expect(clears == 0)
     }
     @Test func systemPromptTeachesDrawing() {
         #expect(PromptBuilder.systemPrompt.contains("<draw>"))

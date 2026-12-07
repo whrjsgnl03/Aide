@@ -683,7 +683,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         holdToken += 1
         AideLog.write("reply: 되물음 → ⌥ 없이 대답 듣기")
         NSSound(named: "Tink")?.play()
-        session.listeningStarted(keepDrawings: true)
+        session.listeningStarted()
         speaker.prepare()
         bubble.show()
     }

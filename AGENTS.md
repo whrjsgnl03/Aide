@@ -271,7 +271,7 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
 - **닫는 법**:
   - `screen`: 오른쪽 위 작은 floating 버튼 **`✕ 그림 지우기`**(`ScreenDrawDismissView`, non-activating `NSPanel`, `.statusBar + 1` — 그림 자체는 `ignoresMouseEvents = true`라 뒤 앱 클릭 통과)
   - `board`: 칠판 창 오른쪽 위 `✕` 버튼
-  - 공통: **`Esc`** 키(듣기/작업/텍스트 입력 중이 아닐 때) 또는 새 질문 시작(`onClearDrawings`).
+  - 공통: **`Esc`** 키(듣기/작업/텍스트 입력 중이 아닐 때), 텍스트 창 ✕ 닫기, AI 가 `"clear":true`. **새 질문(말 걸기·⌥⌘·보내기)으로는 지우지 않는다**(2026-12-07~, 사용자: "말을 걸면 그림이 지워지네 이거 불편하다") — 지시문에 '그림은 다음 질문에도 남는다, 바꾸려면 clear:true, 지워 달라면 빈 shapes + clear:true'.
 - **그림판은 끌어서 옮길 수 있다**(2026-12-07~): 어디를 잡아도 됨(`BoardView` 의 `DragGesture` → `DrawingController.boardDragChanged`, 물방울 창과 같은 방식으로 `NSEvent.mouseLocation` 절대 좌표 사용). 옮긴 자리(`boardTopLeft`)는 앱을 끌 때까지 기억해서 다음 그림도 거기에 뜬다. 그 화면이 없어졌으면 기본 자리(말풍선 위 가운데).
 
 ### 8.5 물방울(음성 모드 로고) — 사용자가 많이 다듬은 부분
@@ -668,6 +668,8 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
 61. **화면 그림이 글자와 안 맞음** (사용자 캡처 + "ㄱ지랄 아니 이거 안맞냐", AGY 가 통합과학 노트에 형광펜·번호를 그렸는데 왼쪽으로 밀림): §8.4 '화면 위 그림은 글자로 가리킨다'. 새 파일 `Sources/Aide/TextAnchor.swift`, `Sources/AideCore/TextMatch.swift`, `Draw.swift`(`AnchoredShape`), `Drawing.swift`(apply 에서 find 도형은 찾은 뒤 그림), `PromptBuilder`(screen 은 find 쓰라고), 테스트 5개(297개). 검증: ① 사용자 캡처 이미지로 오프라인 OCR — '강한 빛을 받는 잎은'·'개체 → 개체군 …'·'고산지대 주민의 많은 적혈구 수' 등 7개 상자가 글자에 정확히 붙음(이미지로 확인) ② Aide Dev(Claude, 새 세션) 실제 화면: "중요한 단어에 형광펜 + 설명" → 'localStorage' 에 형광펜·옆에 설명이 정확히 붙은 것 화면 캡처로 확인, 3번 연속 글자 읽기 약 1초·97줄·찾음. 고치며 만난 것: 창만 찍기는 Chrome 에서 1:1 아님 → 화면 전체, 늦은 이미지 풀기로 0줄, Vision 하위 상자 이상값. 시험용 dev 세션·대화 되돌림. 정식 설치·재시작, DMG. 미확인: AGY·Codex 가 find 를 잘 쓰는지(Claude 만 시험), 보조 모니터(주 화면만 읽음), 스크롤 중인 페이지(찍은 뒤 움직이면 어긋남).
 
 62. **v1.2.0 출시** (사용자: "배포ㄱ"): #55~61(글 답 읽기, 음소거, 물방울로 줄이기·유지, 창 크기, 문장 끊김, 그림 빠르게·자동 배치·글자로 가리키기). https://github.com/whrjsgnl03/Aide/releases/tag/v1.2.0 (Aide.dmg 389MB), API latest = v1.2.0, `latest/download` → v1.2.0. 이 맥 정식 Aide 도 1.2.0 으로 다시 설치·재시작.
+
+63. **말을 걸면 그림이 지워짐** (사용자: "말을 걸면 그림이 지워지네 이거 불편하다 수정해줘"): `SessionController` 의 `listeningStarted`(인자 `keepDrawings` 없앰)·`startTyping`·질문 보내기에서 `onClearDrawings` 뺌. 지우는 길: ✕ 그림 지우기·Esc·텍스트 창 ✕·AI 의 clear. 지시문(한·영)에 그림이 남는다는 것과 clear 쓰는 법. 테스트 2개 바꿈(`listeningKeepsDrawings`, `newQuestionKeepsDrawings`), 297개 통과. 정식 설치·재시작, DMG. 미확인: 실제로 그림 띄운 채 말 걸기, AI 가 바꿀 때 clear:true 를 잘 쓰는지.
 
 ### 2026-12-07 (Gemini 4 Neon)
 1. **배포 사이트 첫 화면 레이아웃·다운로드 버튼·스크롤 안내 추가** (사용자 요청: 알림 받기 → 다운로드 버튼, 첫 화면 요소 조금 내리기, 아래 "스크롤을 통해 설명 듣기" + 화살표)

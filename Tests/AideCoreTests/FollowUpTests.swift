@@ -58,12 +58,10 @@ import Testing
         h.b.emit(.textDelta("제출할까요?")); h.b.emit(.turnFinished)
         #expect(got.isEmpty)
     }
-    @Test func keepDrawingsOnReply() {
+    @Test func listeningKeepsDrawings() {
         let h = Harness(); var cleared = 0
         h.c.onClearDrawings = { cleared += 1 }
-        h.c.listeningStarted(keepDrawings: true)
-        #expect(cleared == 0)
         h.c.listeningStarted()
-        #expect(cleared == 1)
+        #expect(cleared == 0)
     }
 }
