@@ -169,9 +169,9 @@
         const s = $("#shot"); await go(s); await point(s); draw(s, "box");
         return T("처음 켜면 이 설정 도우미가 떠요. 단계를 끝낼수록 물방울이 차올라요.", "This setup guide opens the first time. The drop fills up as you finish each step."); } },
     { k: ["예시", "데모", "작동", "보여", "demo", "example", "show"], async run() {
-        await go($("#demo"), "start");
-        const b = document.querySelectorAll("#cmds button")[1]; if (b) await press(b);
-        return T("예시 장면을 틀었어요. 스크롤하면 다른 장면으로 넘어가요.", "Playing an example. Scroll to move through the others."); } },
+        if (window.aideStory) { scrollTo({ top: window.aideStory.top(3) + innerHeight * 0.5, behavior: reduce ? "auto" : "smooth" }); await settle(); }
+        else await go($("#story"), "start");
+        return T("여기서 메일 답장을 대신 쓰는 장면을 볼 수 있어요. 스크롤하면 다음 장면으로 넘어가요.", "Here's Aide drafting an email reply. Scroll to move through the rest."); } },
     { k: ["뭘할", "무엇을", "할수있", "기능", "뭐해", "뭐야", "뭔데", "whatcan", "whatdoes", "feature", "whatis"], async run() {
         if (window.aideStory) {   // 설명 애니메이션이 켜져 있으면 5번 장면(그려서 알려 주기)으로 데려간다
           scrollTo({ top: window.aideStory.top(4) + innerHeight * 0.36, behavior: reduce ? "auto" : "smooth" }); await settle();
