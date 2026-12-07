@@ -185,6 +185,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ note: Notification) {
         AideLog.write("app: 시작")
         handleSigterm()
+        EditKeys.installMainMenu()   // ⌘C/⌘V/⌘X/⌘A/⌘Z 가 입력칸에서 되게
         AideSettings.migrateWakeWordDefault(existingUser: UserDefaults.standard.bool(forKey: "connectionTested")
                                             || UserDefaults.standard.bool(forKey: Onboarding.doneKey))
         let env0 = ProcessInfo.processInfo.environment

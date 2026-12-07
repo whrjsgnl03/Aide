@@ -1,4 +1,5 @@
 import AppKit
+import AideCore
 import SwiftUI
 
 /// 화면 하단 정가운데의 작은 창. 포커스를 가져가지 않는다.
@@ -126,4 +127,56 @@ private final class BubbleNSPanel: NSPanel {
     var allowKey = false
     override var canBecomeKey: Bool { allowKey }
     override var canBecomeMain: Bool { false }
+
+    /// 메뉴바 앱이라 편집 메뉴가 없어 ⌘C/⌘V 등이 아무 데도 안 갔다 → 여기서 입력칸에 직접 보낸다
+    override func performKeyEquivalent(with e: NSEvent) -> Bool {
+        if let sel = EditKeys.action(for: e), NSApp.sendAction(sel, to: nil, from: self) { return true }
+        return super.performKeyEquivalent(with: e)
+    }
+}
+
+/// ⌘ 편집 단축키 → 표준 동작
+enum EditKeys {
+    static func action(for e: NSEvent) -> Selector? {
+        guard e.type == .keyDown else { return nil }
+        let mods = e.modifierFlags.intersection(.deviceIndependentFlagsMask).subtracting([.capsLock, .numericPad, .function])
+        let key = e.charactersIgnoringModifiers?.lowercased() ?? ""
+        if mods == .command {
+            switch key {
+            case "c": return #selector(NSText.copy(_:))
+            case "v": return #selector(NSText.paste(_:))
+            case "x": return #selector(NSText.cut(_:))
+            case "a": return #selector(NSText.selectAll(_:))
+            case "z": return Selector(("undo:"))
+            default: return nil
+            }
+        }
+        if mods == [.command, .shift], key == "z" { return Selector(("redo:")) }
+        return nil
+    }
+
+    /// 숨은 편집 메뉴 (메인 창 등 다른 창에서도 ⌘C/⌘V 가 되게)
+    @MainActor static func installMainMenu() {
+        let main = NSMenu()
+        let appItem = NSMenuItem(); appItem.submenu = NSMenu()
+        appItem.submenu?.addItem(withTitle: L("Aide 종료", "Quit Aide"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        main.addItem(appItem)
+        let editItem = NSMenuItem(); let edit = NSMenu(title: L("편집", "Edit"))
+        edit.addItem(withTitle: L("실행 취소", "Undo"), action: Selector(("undo:")), keyEquivalent: "z")
+        let redo = edit.addItem(withTitle: L("실행 복귀", "Redo"), action: Selector(("redo:")), keyEquivalent: "z")
+        redo.keyEquivalentModifierMask = [.command, .shift]
+        edit.addItem(.separator())
+        edit.addItem(withTitle: L("오려두기", "Cut"), action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        edit.addItem(withTitle: L("복사하기", "Copy"), action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        edit.addItem(withTitle: L("붙여넣기", "Paste"), action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        edit.addItem(withTitle: L("전체 선택", "Select All"), action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        editItem.submenu = edit
+        main.addItem(editItem)
+        let winItem = NSMenuItem(); let win = NSMenu(title: L("윈도우", "Window"))
+        win.addItem(withTitle: L("닫기", "Close"), action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        win.addItem(withTitle: L("최소화", "Minimize"), action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
+        winItem.submenu = win
+        main.addItem(winItem)
+        NSApp.mainMenu = main
+    }
 }
