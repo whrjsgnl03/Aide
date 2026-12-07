@@ -158,13 +158,15 @@ final class WakeWordListener {
         let eng = AVAudioEngine()
         // 기본 마이크가 블루투스(AirPods 등)면 내장 마이크로 묶어 음질 저하(HFP)를 막는다
         var chosenLabel = AudioDevicePicker.defaultInputName()
-        if let builtIn = AudioDevicePicker.builtInFallbackIfBluetooth(),
+        var overrode = false
+        if !skipBluetoothOverride, let builtIn = AudioDevicePicker.builtInFallbackIfBluetooth(),
            let unit = eng.inputNode.audioUnit {
             var devID = builtIn.id
             let status = AudioUnitSetProperty(unit, kAudioOutputUnitProperty_CurrentDevice,
                                               kAudioUnitScope_Global, 0, &devID,
                                               UInt32(MemoryLayout<AudioDeviceID>.size))
             if status == noErr {
+                overrode = true
                 chosenLabel = L("\(builtIn.name) (블루투스 음질 보호)", "\(builtIn.name) (protects Bluetooth audio quality)")
             } else {
                 AideLog.write("wake: 내장 마이크 지정 실패 (\(status)), 기본 입력 사용")
@@ -190,15 +192,16 @@ final class WakeWordListener {
 
         // 마이크가 바뀌는 중이면 installTap 이 ObjC 예외를 던져 앱이 죽었다(12-07 두 번) → 잡고 잠시 뒤 다시
         if let err = AideTryObjC({
-            input.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak self] buf, _ in
+            // format: nil — 노드 자기 형식을 쓴다(장치를 바꾼 직후엔 outputFormat 이 옛 장치 값이라 어긋났다)
+            input.installTap(onBus: 0, bufferSize: 1024, format: nil) { [weak self] buf, _ in
                 guard let self else { return }
                 let rms = Self.computeRMS(buf)
                 guard let copied = Self.copyBuffer(buf) else { return }
                 self.enqueueAudioBuffer(copied, rms: rms)
             }
         }) {
-            AideLog.write("wake: 마이크 연결 실패(\(err)) → 잠시 뒤 다시")
-            retryStart()
+            AideLog.write("wake: 마이크 연결 실패(\(err))")
+            failed(overrode)
             return
         }
 
@@ -208,6 +211,7 @@ final class WakeWordListener {
         } catch {
             input.removeTap(onBus: 0)
             AideLog.write("wake: 오디오 엔진 시작 실패 \(error.localizedDescription)")
+            failed(overrode)
             return
         }
 
@@ -252,7 +256,7 @@ final class WakeWordListener {
         }
         if deviceObserver == nil {
             deviceObserver = AudioDevicePicker.observeDefaultInputChange(queue: .main) { [weak self] in
-                Task { @MainActor in self?.scheduleReconnect(reason: "기본 입력 장치 변경") }
+                Task { @MainActor in self?.skipBluetoothOverride = false; self?.recentReconnects.removeAll(); self?.scheduleReconnect(reason: "기본 입력 장치 변경") }
             }
         }
     }
@@ -260,6 +264,23 @@ final class WakeWordListener {
     private func removeSystemObservers() {
         if let o = wakeObserver { NSWorkspace.shared.notificationCenter.removeObserver(o); wakeObserver = nil }
         if let d = deviceObserver { AudioDevicePicker.removeDefaultInputObserver(d, queue: .main); deviceObserver = nil }
+    }
+
+    /// 시작 실패: 내장 마이크로 바꿨던 거면 그걸 그만두고 바로 기본 마이크로, 아니면 잠시 뒤 다시
+    private func failed(_ overrode: Bool) {
+        if overrode {
+            skipBluetoothOverride = true
+            AideLog.write("wake: 내장 마이크로 바꾸기 실패 → 기본 입력 그대로 다시")
+            reconnectWork?.cancel()
+            let work = DispatchWorkItem { [weak self] in
+                guard let self, self.enabled, !self.suspended, self.engine == nil else { return }
+                self.startEngineIfPermitted()
+            }
+            reconnectWork = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5, execute: work)
+        } else {
+            retryStart()
+        }
     }
 
     private var startRetries = 0
@@ -276,8 +297,18 @@ final class WakeWordListener {
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5, execute: work)
     }
 
+    /// 블루투스 → 내장 마이크로 바꾸는 게 '구성 변경 → 다시 연결'을 끝없이 부르면 포기하고 기본 마이크를 그대로 쓴다
+    private var skipBluetoothOverride = false
+    private var recentReconnects: [Date] = []
+
     private func scheduleReconnect(reason: String) {
         guard enabled, !suspended else { return }
+        let now = Date()
+        recentReconnects = recentReconnects.filter { now.timeIntervalSince($0) < 30 } + [now]
+        if recentReconnects.count >= 3, !skipBluetoothOverride, AudioDevicePicker.builtInFallbackIfBluetooth() != nil {
+            skipBluetoothOverride = true
+            AideLog.write("wake: 마이크가 계속 다시 연결됨 → 내장 마이크로 바꾸기 그만, 기본 입력 그대로")
+        }
         reconnectWork?.cancel()
         let work = DispatchWorkItem { [weak self] in
             guard let self, self.enabled, !self.suspended else { return }
