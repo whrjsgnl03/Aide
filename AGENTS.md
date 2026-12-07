@@ -344,6 +344,7 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
 
 ### 8.11 웹사이트
 - 주소 **https://aide-mauve.vercel.app** (Vercel 프로젝트 `aide`, 계정 팀 `chogunwy`; `aide.vercel.app`은 남이 써서 자동 주소). `site/index.html` + `site/aide-web.js` + `site/story-canvas.js` + `site/assets/`. 빌드 도구·외부 라이브러리 없음(2026-12-07 three.js·`drop3d.js`·`story3d.js`·`vendor/` 삭제 — 옛 3D 는 git 기록에).
+- **기본 자동 스크롤 (`site/auto-scroll.js`, 2026-12-07~)**: 페이지가 열리면 1.4초 뒤 자동으로 아래로 부드럽게 스크롤(`behavior: "instant"` + `rAF` 부동소수 누적). 일반 구간은 115px/s, HTML-in-Canvas 구간(`#story`/`#install`)은 화면 높이 비례(`0.44H`/`0.42H`/s, 장면당 약 7~8초)로 자동 조절. 사용자가 휠·터치·스크롤 키·스크롤바 드래그·체험판 조작·메뉴 이동을 하면 즉시 멈추고 오른쪽 아래(`.autoscroll.glass`)에 **`▶ 자동 스크롤`** / **`Auto-scroll`** 버튼이 나타난다(누르면 현재 위치에서 재개, 맨 아래면 처음부터; `prefers-reduced-motion`이면 자동 시작 없이 버튼만 표시).
 - **배포: `cd site && vercel deploy --prod --yes`** (자동 배포 아님 — 사이트를 고치면 직접 실행). `site/.vercel`(프로젝트 연결)·`site/.env.local`(Vercel 이 만든 OIDC 토큰 — **비밀, 커밋·업로드 금지**)은 `site/.gitignore`·`site/.vercelignore`로 제외. GitHub Pages 는 2026-12-07 에 껐다(워크플로 삭제, Pages 비활성화).
 - **이 페이지에서 직접 움직이는 Aide (`site/aide-web.js`, 2026-12-07~)**: 첫 화면 오른쪽 `.try` 카드(⌥ 키캡 `#aideKey` + 예시 칩 `#aideChips` + 입력칸 `#aideForm`)와 화면 아래 가운데 고정 `#aideDock`(말풍선 `#aideBubble` + 아이콘 `#aideIcon`, 첫 화면을 벗어나면 "⌥ 길게 눌러 이 페이지에 물어보기"로 남음). 키보드 ⌥ 를 **0.25초 넘게** 누르면(그 전엔 마이크도 안 건드림, ⌥+다른 키면 취소) 브라우저 음성 인식(`webkitSpeechRecognition`, ko-KR/en-US)으로 듣고, 떼면 `ask()`. 키캡·아이콘 길게 누르기도 같음(휴대폰). 음성 인식이 없거나 권한이 없으면 글로 묻게 안내.
   - `ask()`: 낱말 매칭(`INTENTS`, 위에서부터 첫 일치) → 실제 페이지에서 `go()`(부드러운 스크롤 후 멈출 때까지 기다림) · `point()`(가짜 커서 `#aideCursor` 이동) · `press()`(물결 + 진짜 `click()`) · `draw()`(손그림 동그라미, 가로가 길면 둥근 네모) · `number()`(빨간 번호) → 답을 한 글자씩. 그림(`#aideMarks`, 고정 층)은 매 프레임 요소 위치를 따라가서 스크롤해도 제자리. 할 수 있는 것: 다운로드 버튼·설치 단계·FAQ 펼치기(무료/인텔/업데이트/그래도 열기)·Siri 비교·권한과 안전·필요한 것·설정 도우미 그림·예시 데모 틀기·여섯 가지 기능·만든 사람·요약(번호 3개)·맨 위로·언어 바꾸기(실제로 버튼 누름)·인사. GitHub 열기는 **먼저 묻고**(`pending`, 말풍선의 열기/아니요 버튼이나 "응/아니") 새 탭. 모르는 말 → "이 페이지 안에서만" + 예시 칩 3개. Esc = 멈추고 그림 지움. 새 질문마다 그림 지움.
@@ -617,4 +618,8 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
 4. **GitHub `README.md` / `README.ko.md` 전면 리디자인** (사용자 요청: "md파일 더 꾸며줘 좀 조잡하다")
    - 수정: `README.md`, `README.ko.md` — 앱 아이콘(`site/assets/icon-512.png`) 중앙 히어로 + `Aide.dmg` 원클릭 다운로드·웹사이트·플랫폼/Swift/MIT/언어 배지, 이모지 10줄 표 → 깔끔한 2열 하이라이트 그리드, GitHub 알림 콜아웃(`[!IMPORTANT]`/`[!NOTE]`), 설정 도우미 실제 스크린샷(`site/assets/setup-en.png`, `setup-ko.png`), `<kbd>` 단축키 표, 메뉴·빌드/폴더 구조는 접히는 `<details>`로 정리.
    - 검증: GitHub 푸시 완료 (`README.md`, `README.ko.md`, `AGENTS.md`). 실제 GitHub 웹 렌더링은 저장소 페이지에서 확인.
+5. **웹사이트 자동 스크롤 기능 추가** (사용자 요청: 기본 자동 스크롤, 직접 스크롤 시 멈추고 옆에 자동 스크롤 버튼 생성)
+   - 추가: `site/auto-scroll.js`. 수정: `site/index.html` (`.autoscroll` 유리 알약 버튼 CSS·HTML·`applyLang` 연동·스크립트 로드).
+   - 동작: 페이지 로드 1.4초 뒤 자동 스크롤 시작(HTML-in-Canvas 구간은 장면당 7~8초 비례 속도, 일반 구간 115px/s, `behavior: "instant"`). 휠·터치·키·드래그·체험판/메뉴 클릭 시 즉시 멈추고 오른쪽 아래에 `▶ 자동 스크롤`(`Auto-scroll`) 버튼 표시, 클릭 시 재개(맨 아래면 맨 위부터).
+   - 검증: Chrome DevTools Protocol 실브라우저 테스트로 ① 자동 시작·스크롤 진행 ② 휠 이벤트 시 즉시 정지+버튼 표시 ③ 한/영 전환 ④ 버튼 클릭 시 버튼 숨김+스크롤 재개 및 1440×900 캡처(겹침 없음) 확인. Vercel 배포 및 GitHub 커밋·푸시.
 

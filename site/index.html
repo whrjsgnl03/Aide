@@ -125,6 +125,20 @@
   }
   .scroll-cue:hover svg { transform: translateY(3px); color: var(--ink); }
   @keyframes scrollDrop { 0% { transform: translateY(0); opacity: 0; } 25% { opacity: 1; } 85% { opacity: 1; } 100% { transform: translateY(40px); opacity: 0; } }
+
+  /* ── 자동 스크롤 버튼 (직접 스크롤해 멈췄을 때 오른쪽에 나타남) ── */
+  .autoscroll {
+    position: fixed; right: 22px; bottom: 26px; z-index: 68;
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 10px 16px; border-radius: 999px; cursor: pointer;
+    font: inherit; font-size: 13.5px; font-weight: 550; color: var(--ink);
+    opacity: 0; transform: translateX(14px); pointer-events: none;
+    transition: opacity .28s, transform .3s cubic-bezier(.2,.8,.2,1), background .2s, border-color .2s;
+  }
+  .autoscroll.on { opacity: 1; transform: translateX(0); pointer-events: auto; }
+  .autoscroll:hover { background: rgba(143,120,245,.22); border-color: rgba(143,120,245,.5); }
+  .autoscroll svg { width: 13px; height: 13px; color: var(--teal); flex: none; }
+  @media (max-width: 640px) { .autoscroll { right: 14px; bottom: 88px; padding: 9px 14px; font-size: 13px; } }
   h1 { font-size: clamp(40px, 5.6vw, 68px); line-height: 1.05; letter-spacing: -.03em; margin: 0 0 20px; font-weight: 750; }
   h1 .shine { white-space: nowrap; background: var(--rim); -webkit-background-clip: text; background-clip: text; color: transparent; }
   .lede { font-size: 19px; color: var(--soft); margin: 0 0 32px; max-width: 30em; }
@@ -406,6 +420,7 @@
 <div class="amarks" id="aideMarks" aria-hidden="true"></div>
 <div class="acursor" id="aideCursor" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 3v16l4.5-4.2 3 6.2 2.6-1.2-3-6.1H18z" fill="#fff" stroke="#111" stroke-width="1.2" stroke-linejoin="round"/></svg><span>Aide</span></div>
 <div class="adock" id="aideDock"><div class="abubble glass" id="aideBubble" aria-live="polite"></div><button class="aicon" id="aideIcon" type="button" aria-label="길게 눌러 말하기"><img src="assets/icon-512.png" alt=""><i class="wave"><b></b><b></b><b></b><b></b><b></b></i></button></div>
+<button class="autoscroll glass" id="autoScrollBtn" type="button" aria-hidden="true" tabindex="-1"><svg viewBox="0 0 14 14" fill="currentColor" aria-hidden="true"><path d="M3.2 2.2a.8.8 0 0 1 1.22-.68l7.3 4.8a.8.8 0 0 1 0 1.36l-7.3 4.8a.8.8 0 0 1-1.22-.68V2.2Z"/></svg><span>자동 스크롤</span></button>
 <div class="grain" aria-hidden="true"></div>
 <!-- 액체 유리 굴절 (Chromium 에서만 backdrop-filter 로 씀) -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -635,6 +650,7 @@ function applyLang() {
   window.aideWeb?.relang();
   window.aideStory?.relang();
   window.aideInstall?.relang();
+  window.aideAutoScroll?.relang();
 }
 { const mb = document.getElementById("menuBtn"), nl = document.getElementById("navlinks");
   const setMenu = o => { nl.classList.toggle("open", o); mb.setAttribute("aria-expanded", o); };
@@ -687,5 +703,6 @@ applyLang();
 <script src="aide-web.js"></script>
 <script src="story-canvas.js"></script>
 <script src="install-canvas.js"></script>
+<script src="auto-scroll.js"></script>
 </body>
 </html>
