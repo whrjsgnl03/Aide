@@ -12,7 +12,7 @@
   const T = (k, e) => (ko() ? k : e);
   const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
   const ss = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
-  const N = 6, BAND = 2.8;   // 장면 하나 = 화면 높이 2.8배 스크롤 (0.9·1.5·2.2 는 너무 민감했음)
+  const N = 6, BAND = 3.3;   // 장면 하나 = 화면 높이 3.3배 스크롤 (0.9·1.5·2.2·2.8 은 너무 민감했음)
 
   // ───────── 캔버스 안의 진짜 HTML ─────────
   const pin = document.createElement("div"); pin.className = "hic-pin";

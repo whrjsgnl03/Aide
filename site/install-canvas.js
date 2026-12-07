@@ -13,7 +13,7 @@
   const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
   const ss = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
   const lerp = (a, b, t) => a + (b - a) * t;
-  const N = 4, BAND = 2.4;   // 단계 하나 = 화면 높이 2.4배 스크롤
+  const N = 4, BAND = 2.9;   // 단계 하나 = 화면 높이 2.9배 스크롤
 
   const pin = document.createElement("div"); pin.className = "hic-pin";
   const cv = document.createElement("canvas"); cv.className = "hic-cv"; cv.setAttribute("content", "drawable");
