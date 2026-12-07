@@ -16,7 +16,8 @@
 <meta name="twitter:title" content="Aide — 말하면, 맥이 해요">
 <meta name="twitter:description" content="맥 음성 비서. ⌥ 누르고 말하면 화면을 보고 대신 해 줘요.">
 <meta name="twitter:image" content="https://aide-mauve.vercel.app/assets/og.png">
-<link rel="icon" type="image/png" href="assets/favicon.png">
+<link rel="icon" type="image/png" sizes="64x64" href="assets/favicon.png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
 <style>
   :root {
     color-scheme: dark;
@@ -93,6 +94,14 @@
   .lang:hover { background: rgba(255,255,255,.14); }
 
   /* 첫 화면 */
+  .menubtn { display: none; place-items: center; width: 40px; height: 40px; border-radius: 12px; color: var(--ink); background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.14); cursor: pointer; }
+  .menubtn svg { width: 20px; height: 20px; }
+  .skip { position: fixed; left: 16px; top: -60px; z-index: 100; padding: 10px 16px; border-radius: 12px; background: #fff; color: #000; font-weight: 600; text-decoration: none; transition: top .15s; }
+  .skip:focus { top: 16px; }
+  :focus-visible { outline: 2px solid #9fe7f0; outline-offset: 3px; border-radius: 8px; }
+  .download:focus-visible, .lang:focus-visible { outline-offset: 4px; border-radius: 999px; }
+  footer .maker { flex-basis: 100%; font-size: 13px; color: var(--faint); }
+  footer .maker a { color: var(--soft); }
   .hero { display: grid; grid-template-columns: 1.05fr .95fr; gap: 40px; align-items: center; padding: 72px 0 80px; }
   h1 { font-size: clamp(42px, 6.4vw, 72px); line-height: 1.05; letter-spacing: -.03em; margin: 0 0 20px; font-weight: 750; }
   h1 .shine { background: var(--rim); -webkit-background-clip: text; background-clip: text; color: transparent; }
@@ -301,6 +310,7 @@
   .cmp .me b { background: var(--rim); -webkit-background-clip: text; background-clip: text; color: transparent; }
   .prerelease { display: inline-block; margin: 0 0 14px; padding: 6px 14px; border-radius: 999px; font-size: 13px; color: #ffd78a; background: rgba(254,188,46,.1); border: 1px solid rgba(254,188,46,.3); }
   .prerelease[hidden] { display: none; }
+  @media (max-width: 500px) { .download .meta { display: none; } .download { padding: 15px 24px; } }
   @media (max-width: 860px) {
     .demo-body { grid-template-columns: 1fr; }
     .cmds { display: flex; overflow-x: auto; gap: 8px; padding-bottom: 4px; }
@@ -312,11 +322,14 @@
   @media (max-width: 860px) {
     .hero, .install, .twocol { grid-template-columns: 1fr; }
     .hero { padding-top: 28px; }
-    .stage { order: -1; }
     #drop { width: min(280px, 70vw); }
     .ways, .features { grid-template-columns: 1fr; }
     .turn { grid-template-columns: 1fr; }
-    .navlinks a { display: none; }
+    .menubtn { display: grid; }
+    .navlinks { display: none; position: absolute; top: calc(100% + 8px); right: 0; flex-direction: column; align-items: stretch; gap: 4px; padding: 10px; min-width: 200px;
+                border-radius: 20px; background: rgba(16,16,24,.98); border: 1px solid rgba(255,255,255,.14); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); }
+    .navlinks.open { display: flex; }
+    .navlinks a, .navlinks .lang { padding: 10px 14px; border-radius: 12px; font-size: 15px; }
     nav.glass { width: calc(100% - 24px); }
     .panel { width: calc(100% - 24px); padding: 32px 22px; border-radius: 28px; }
   }
@@ -324,6 +337,7 @@
 </style>
 </head>
 <body>
+<a class="skip" href="#main" data-t="skip">본문으로 바로 가기</a>
 <div class="aurora" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
 <div class="grain" aria-hidden="true"></div>
 <!-- 액체 유리 굴절 (Chromium 에서만 backdrop-filter 로 씀) -->
@@ -336,7 +350,8 @@
 </svg>
 <nav class="glass">
     <a class="brand" href="#"><img src="assets/icon-512.png" alt="">Aide</a>
-    <div class="navlinks">
+    <button class="menubtn" id="menuBtn" type="button" aria-expanded="false" aria-controls="navlinks" aria-label="메뉴"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    <div class="navlinks" id="navlinks">
       <a href="#story" data-t="nav.do">할 수 있는 일</a>
       <a href="#install" data-t="nav.install">설치</a>
       <a href="#faq" data-t="nav.faq">자주 묻는 질문</a>
@@ -344,6 +359,7 @@
       <button class="lang" id="lang" type="button">English</button>
     </div>
 </nav>
+<main id="main">
 <div class="wrap">
 
   <header class="hero">
@@ -390,7 +406,7 @@
       <div class="chap"><span class="num">03</span><h2 data-t="s.2t">보고 있는 화면을 같이 봐요</h2><p data-t="s.2p">“이거 뭐야?”가 그냥 통해요. Chrome은 사진 대신 글로 바로 읽어서 더 빨라요.</p></div>
       <div class="chap"><span class="num">04</span><h2 data-t="s.3t">대신 클릭하고 입력해요</h2><p data-t="s.3p">내 마우스와 키보드는 그대로. 뒤에서 조용히 해요.</p></div>
       <div class="chap"><span class="num">05</span><h2 data-t="s.4t">화면에 그려서 알려 줘요</h2><p data-t="s.4p">동그라미, 화살표, 번호로 “여기예요”.</p></div>
-      <div class="chap"><span class="num">06</span><h2 data-t="s.5t">쓰던 AI 구독 그대로</h2><p data-t="s.5p">Claude · Codex · Antigravity — API 키도 추가 요금도 없어요. 설치는 2분 ↓</p></div>
+      <div class="chap"><span class="num">06</span><h2 data-t="s.5t">쓰던 AI 구독 그대로</h2><p data-t="s.5p">Claude · Codex · Antigravity — API 키 없이, 기본 목소리까지 추가 요금 없어요. 설치는 2분 ↓</p></div>
     </div>
     <div class="rail" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
     <div class="hint" data-t="s.hint">물을 건드려 보세요 · 누르면 튀어요</div>
@@ -413,7 +429,7 @@
     <h2 data-t="i.title">설치는 2분이면 돼요</h2>
     <p class="sub" data-t="i.sub">처음 켜면 설정 도우미가 하나씩 안내해요. 버튼만 누르면 돼요.</p>
     <ol class="steps">
-      <li><div><b data-t="i.1t">DMG 받기</b><span data-t="i.1p">위의 다운로드 버튼을 눌러요.</span></div></li>
+      <li><div><b data-t="i.1t">DMG 받기</b><span data-t="i.1p">GitHub Releases에서 Aide.dmg 를 받아요. 출시되면 이 페이지 맨 위 버튼이 바로 다운로드로 바뀌어요.</span></div></li>
       <li><div><b data-t="i.2t">Applications 로 끌어 놓기</b><span data-t="i.2p">DMG를 열고 Aide를 폴더로 끌어다 놓아요.</span></div></li>
       <li><div><b data-t="i.3t">처음 한 번 “그래도 열기”</b><span data-t="i.3p">아직 Apple 공증 전이라 처음엔 막혀요. 시스템 설정 › 개인정보 보호 및 보안에서 “그래도 열기”를 눌러요.</span></div></li>
       <li><div><b data-t="i.4t">설정 도우미 따라가기</b><span data-t="i.4p">권한 허락, AI 로그인, 화면 도구 설치까지 차례로. 물방울이 가득 차면 끝이에요.</span></div></li>
@@ -430,7 +446,7 @@
     <h2 data-t="n.title">필요한 것</h2>
     <ul class="plain">
       <li data-t="n.1"><b>애플 실리콘 맥</b> (M1 이상). 인텔 맥은 아직 안 돼요.</li>
-      <li data-t="n.2"><b>macOS 13 이상</b> — macOS 27에서 만들고 시험했어요.</li>
+      <li data-t="n.2"><b>macOS 13 이상</b>에서 돌아가게 만들었어요. 다만 직접 시험한 건 macOS 27뿐이에요 — 13~26에서 문제가 생기면 GitHub에 알려 주세요.</li>
       <li data-t="n.3"><b>AI 구독 하나</b> — Claude, ChatGPT(Codex), Google Antigravity 중 하나. 설치와 로그인은 도우미가 도와줘요.</li>
       <li data-t="n.4"><b>cua-driver</b> — AI가 화면을 다루는 무료 도구. 도우미에서 버튼 한 번으로 설치해요.</li>
     </ul>
@@ -468,9 +484,12 @@
   </div>
 </div>
 
+</main>
+
 <footer><div class="wrap">
   <span data-t="foot.left">Aide · MIT 라이선스 · 목소리: Supertonic 3 (Open RAIL-M)</span>
   <span><a href="https://github.com/whrjsgnl03/Aide">GitHub</a> · <a href="https://github.com/whrjsgnl03/Aide/releases" data-t="foot.rel">모든 버전</a></span>
+  <span class="maker" data-t="foot.maker">만든 사람: 개인 개발자 <a href="https://github.com/whrjsgnl03">@whrjsgnl03</a> · 문의와 버그는 <a href="https://github.com/whrjsgnl03/Aide/issues">GitHub Issues</a> · 첫 버전은 직접 시험을 마치는 대로 올라와요</span>
 </div></footer>
 
 <script>
@@ -481,7 +500,7 @@ const EN = {
   "s.2t": "It sees what you see", "s.2p": "“What is this?” just works. In Chrome it reads the page as text, so it's faster.",
   "s.3t": "It clicks and types for you", "s.3p": "Your mouse and keyboard stay yours. It works quietly in the background.",
   "s.4t": "Draws on your screen to explain", "s.4p": "Circles, arrows and numbers that say “right here”.",
-  "s.5t": "Runs on the AI you already pay for", "s.5p": "Claude · Codex · Antigravity — no API keys, no extra cost. Setup: 2 minutes ↓",
+  "s.5t": "Runs on the AI you already pay for", "s.5p": "Claude · Codex · Antigravity — no API keys, and no extra cost with the built-in voice. Setup: 2 minutes ↓",
   "d.title": "Things to ask", "d.sub": "Tap a command. You talk — Aide looks at the screen, clicks, types, draws and answers.",
   "d.note": "Illustration — a simplified replay of what Aide does. The real app does this in the actual window you're looking at.",
   "c.title": "How is it different?", "c.1t": "Siri", "c.1p": "Does set things (timers, messages, opening apps). It can't press the buttons in the screen you're looking at.",
@@ -505,7 +524,7 @@ const EN = {
   "do.3q": "“Rename the photos in Downloads by date.”", "do.3a": "<b>Sorts the files</b> and briefly says what it did.<small>Files, folders, terminal</small>",
   "do.4q": "“Fill in this form with my details.”", "do.4a": "<b>Types it in for you, in the background.</b> Anything you can't undo, like submitting, it asks first.<small>Screen control that leaves your mouse alone</small>",
   "f.title": "Small, but does a lot", "f.sub": "It sits quietly in the menu bar. The water drop appears only when you call.",
-  "f.1t": "Your AI, as is", "f.1p": "Use the Claude Code, OpenAI Codex or Google Antigravity subscription you already have. No API keys, no extra cost. Switch any time.",
+  "f.1t": "Your AI, as is", "f.1p": "Use the Claude Code, OpenAI Codex or Google Antigravity subscription you already have. No API keys needed. Switch any time.",
   "f.2t": "Sees your screen", "f.2p": "It sends the window you're looking at, so “what is this?” just works.",
   "f.3t": "Clicks for you", "f.3p": "Clicks and types in apps in the background. Your mouse and keyboard stay yours.",
   "f.4t": "Much faster in Chrome", "f.4p": "With the extension it reads and clicks web pages as text — in your own logged-in Chrome.",
@@ -514,14 +533,14 @@ const EN = {
   "f.7t": "Korean / English", "f.7p": "Menus, answers, speech recognition and voices all switch together.",
   "f.8t": "Updates itself", "f.8p": "New versions install while you're not using it — only if signed with the same certificate.",
   "i.title": "Set up in two minutes", "i.sub": "A setup guide walks you through everything the first time. Just press the buttons.",
-  "i.1t": "Get the DMG", "i.1p": "Click the download button above.",
+  "i.1t": "Get the DMG", "i.1p": "Get Aide.dmg from GitHub Releases. Once it's out, the button at the top of this page becomes a direct download.",
   "i.2t": "Drag to Applications", "i.2p": "Open the DMG and drag Aide into the folder.",
   "i.3t": "“Open Anyway”, once", "i.3p": "It isn't notarized by Apple yet, so macOS blocks it the first time. In System Settings › Privacy & Security, click “Open Anyway”.",
   "i.4t": "Follow the setup guide", "i.4p": "Permissions, AI login, the screen tool — one by one. When the drop is full, you're done.",
   "i.cap": "The setup guide — the drop fills up as you finish each step",
   "n.title": "What you need",
   "n.1": "<b>An Apple Silicon Mac</b> (M1 or later). Intel Macs aren't supported yet.",
-  "n.2": "<b>macOS 13 or later</b> — built and tested on macOS 27.",
+  "n.2": "Built to run on <b>macOS 13 or later</b>, but only tested on macOS 27 so far — if something breaks on 13–26, please report it on GitHub.",
   "n.3": "<b>One AI subscription</b> — Claude, ChatGPT (Codex) or Google Antigravity. The guide helps you install and log in.",
   "n.4": "<b>cua-driver</b> — a free tool that lets the AI use the screen. One button in the guide.",
   "p.title": "Permissions and safety",
@@ -538,7 +557,7 @@ const EN = {
   "q.4q": "Does it work on Intel Macs?", "q.4a": "Not yet — Apple Silicon (M1 or later) only.",
   "q.5q": "How do updates work?", "q.5a": "Automatically. It tells you about a new version and installs it while you're not using Aide, then restarts. You can turn this off in the menu.",
   "end.title": "Give it a call.", "end.sub": "All it takes is ⌥.",
-  "foot.left": "Aide · MIT License · Voice: Supertonic 3 (Open RAIL-M)", "foot.rel": "All versions",
+  "foot.left": "Aide · MIT License · Voice: Supertonic 3 (Open RAIL-M)", "foot.rel": "All versions", "skip": "Skip to content", "foot.maker": "Made by an independent developer, <a href=\"https://github.com/whrjsgnl03\">@whrjsgnl03</a> · Questions and bugs: <a href=\"https://github.com/whrjsgnl03/Aide/issues\">GitHub Issues</a> · The first version goes up once testing is done",
 };
 const KO = {};
 document.querySelectorAll("[data-t]").forEach(el => KO[el.dataset.t] = el.innerHTML);
@@ -555,6 +574,12 @@ function applyLang() {
   demo.reset();
   window.aideDemo?.relang();
 }
+{ const mb = document.getElementById("menuBtn"), nl = document.getElementById("navlinks");
+  const setMenu = o => { nl.classList.toggle("open", o); mb.setAttribute("aria-expanded", o); };
+  mb.onclick = e => { e.stopPropagation(); setMenu(!nl.classList.contains("open")); };
+  nl.addEventListener("click", e => { if (e.target.closest("a")) setMenu(false); });
+  document.addEventListener("click", e => { if (!e.target.closest("nav")) setMenu(false); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && nl.classList.contains("open")) { setMenu(false); mb.focus(); } }); }
 document.getElementById("lang").onclick = () => { lang = lang === "ko" ? "en" : "ko"; localStorage.setItem("aide.lang", lang); applyLang(); };
 
 /* ───────── 최신 버전 (GitHub Release) ───────── */
@@ -568,6 +593,7 @@ function showRelease() {
       meta.textContent = `· v${release.version} · ${release.size}`;
     } else if (release === null) {
       a.href = "https://github.com/whrjsgnl03/Aide"; a.classList.add("soon");
+      a.querySelector("svg").innerHTML = '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>';
       a.querySelector('[data-t="dl.label"]').textContent = lang === "ko" ? "GitHub에서 출시 알림 받기" : EN["dl.notify"];
       meta.textContent = lang === "ko" ? "· Watch › Releases" : EN["dl.notifymeta"];
     } else { meta.textContent = ""; }
