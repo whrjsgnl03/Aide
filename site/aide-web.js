@@ -173,6 +173,11 @@
         const b = document.querySelectorAll("#cmds button")[1]; if (b) await press(b);
         return T("예시 장면을 틀었어요. 스크롤하면 다른 장면으로 넘어가요.", "Playing an example. Scroll to move through the others."); } },
     { k: ["뭘할", "무엇을", "할수있", "기능", "뭐해", "뭐야", "뭔데", "whatcan", "whatdoes", "feature", "whatis"], async run() {
+        if (window.aideStory) {   // 설명 애니메이션이 켜져 있으면 5번 장면(그려서 알려 주기)으로 데려간다
+          scrollTo({ top: window.aideStory.top(4) + innerHeight * 0.36, behavior: reduce ? "auto" : "smooth" }); await settle();
+          return T("여섯 가지예요: 어디서든 부르기, 말로 묻기, 화면 같이 보기, 대신 클릭·입력, 화면에 그리기, 쓰던 구독 그대로. 지금 보이는 게 5번 — 동그라미로 알려 주기예요.",
+                   "Six things: call it anywhere, ask by voice, it sees your screen, it clicks and types, it draws to explain, and it runs on your subscription. This is number 5 — circling things for you.");
+        }
         const chaps = [...document.querySelectorAll("#story .chap")];
         await go(chaps[0], "start");
         const five = chaps[4]?.querySelector("h2"); if (five) { await go(five); await point(five); draw(five); }

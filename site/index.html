@@ -268,6 +268,47 @@
   .chap .ex { margin-top: 14px !important; display: inline-block; padding: 7px 12px; border-radius: 12px; font-size: 13.5px !important; color: var(--ink);
               background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.1); }
   @media (max-width: 960px) { .chaps { grid-template-columns: 1fr 1fr; } }
+  /* HTML-in-Canvas 설명 애니메이션 (story-canvas.js, Chrome 157+). 안 되면 위 카드 그대로 */
+  .hic-on #story { padding: 0; }
+  .hic-on #story .story-pin { display: none; }
+  .hic-pin { position: sticky; top: 0; height: 100vh; overflow: hidden; }
+  #hicCanvas { display: block; width: 100%; height: 100%; touch-action: pan-y; }
+  #hicCanvas > * { color: var(--ink); font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif; word-break: keep-all; }
+  #hicCanvas .hc-beat { width: 440px; padding: 4px; }
+  #hicCanvas .hc-beat .num { display: block; font: 600 13px/1 -apple-system, sans-serif; letter-spacing: .25em; color: var(--faint); margin-bottom: 16px; }
+  #hicCanvas .hc-beat h2 { font-size: 46px; line-height: 1.12; letter-spacing: -.02em; margin: 0 0 16px; }
+  #hicCanvas .hc-beat p { margin: 0; color: var(--soft); font-size: 18px; }
+  #hicCanvas .hc-beat .ex { margin-top: 18px; display: inline-block; padding: 8px 14px; border-radius: 14px; font-size: 15px; color: var(--ink); background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14); }
+  #hicCanvas .hc-mock { position: relative; width: 560px; border-radius: 16px; overflow: hidden; background: #0d0d14; border: 1px solid rgba(255,255,255,.14); box-shadow: 0 30px 80px -20px rgba(0,0,0,.8); }
+  .hm-bar { display: flex; align-items: center; gap: 12px; height: 30px; padding: 0 12px; font-size: 13px; background: rgba(255,255,255,.07); border-bottom: 1px solid rgba(255,255,255,.08); }
+  .hm-apple { width: 11px; height: 13px; border-radius: 3px 3px 5px 5px; background: #ddd; } .hm-sp { flex: 1; }
+  .hm-bar .m-aide { width: 18px; height: 18px; border-radius: 5px; }
+  .hm-win { padding: 14px 16px 18px; }
+  .hm-tools { display: flex; align-items: center; gap: 10px; padding-bottom: 12px; border-bottom: 1px solid rgba(255,255,255,.07); }
+  .hm-dots { display: flex; gap: 6px; } .hm-dots i { width: 11px; height: 11px; border-radius: 50%; background: #ff5f57; } .hm-dots i + i { background: #febc2e; } .hm-dots i + i + i { background: #28c840; }
+  .hm-title { flex: 1; text-align: center; font-size: 13px; color: var(--faint); }
+  .m-gear { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 8px; background: rgba(255,255,255,.08); color: var(--soft); }
+  .m-gear svg { width: 16px; height: 16px; }
+  .hm-mail { padding: 14px 2px 10px; font-size: 14.5px; } .hm-from { color: var(--soft); font-size: 13px; margin-bottom: 6px; } .hm-from b { color: var(--ink); }
+  .hm-mail p { margin: 0; color: var(--ink); line-height: 1.6; }
+  .m-reply { min-height: 74px; padding: 10px 12px; border-radius: 10px; font-size: 14.5px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.12); }
+  .m-reply.focus { border-color: rgba(143,120,245,.8); box-shadow: 0 0 0 3px rgba(143,120,245,.2); }
+  .m-reply .ph { color: var(--faint); }
+  .m-reply .car { display: inline-block; width: 2px; height: 1.1em; margin-left: 1px; vertical-align: -2px; background: #b9a8ff; }
+  .hm-act { display: flex; justify-content: flex-end; margin-top: 12px; }
+  .m-send { padding: 7px 18px; border-radius: 9px; font-size: 14px; font-weight: 600; color: #fff; background: #3b82f6; }
+  .m-send.hold { background: #2563eb; box-shadow: 0 0 0 3px rgba(59,130,246,.35); }
+  #hicCanvas .hc-key { width: 92px; height: 84px; border-radius: 20px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+            background: linear-gradient(180deg, #34344a, #1c1c2a); border: 1px solid rgba(255,255,255,.22); box-shadow: inset 0 1px 0 rgba(255,255,255,.3), 0 6px 0 #07070c; }
+  #hicCanvas .hc-key span { font-size: 36px; line-height: 1; } #hicCanvas .hc-key small { font-size: 11px; color: var(--faint); }
+  #hicCanvas .hc-key.down { background: linear-gradient(180deg, #4a3f8a, #2b2456); box-shadow: inset 0 1px 0 rgba(255,255,255,.3), 0 1px 0 #07070c, 0 0 30px rgba(143,120,245,.8); }
+  #hicCanvas .hc-say { width: 440px; padding: 12px 18px; border-radius: 18px; text-align: center; font-size: 16px; background: rgba(30,28,48,.92); border: 1px solid rgba(255,255,255,.16); }
+  #hicCanvas .hc-say.you { color: var(--soft); }
+  #hicCanvas .hc-say.ask { border-color: rgba(254,188,46,.6); }
+  #hicCanvas .hc-ai { width: max-content; font-size: 64px; font-weight: 750; letter-spacing: -.03em; line-height: 1.1;
+            background: linear-gradient(120deg, #54ccdb, #8f78f5 55%, #f585c2); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  #hicCanvas .hc-hint { width: max-content; font-size: 14px; color: var(--soft); }
+  @media (max-width: 860px) { #hicCanvas .hc-beat h2 { font-size: 34px; } #hicCanvas .hc-beat { width: 360px; } }
   @media (max-width: 600px) { .chaps { grid-template-columns: 1fr; } }
 
   /* ── 이렇게 시켜요 (데모) ── */
@@ -614,6 +655,7 @@ function applyLang() {
   showRelease();
   window.aideDemo?.relang();
   window.aideWeb?.relang();
+  window.aideStory?.relang();
 }
 { const mb = document.getElementById("menuBtn"), nl = document.getElementById("navlinks");
   const setMenu = o => { nl.classList.toggle("open", o); mb.setAttribute("aria-expanded", o); };
@@ -664,5 +706,6 @@ applyLang();
 </script>
 <script src="demo.js"></script>
 <script src="aide-web.js"></script>
+<script src="story-canvas.js"></script>
 </body>
 </html>
