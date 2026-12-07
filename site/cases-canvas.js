@@ -13,7 +13,7 @@
   const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
   const ss = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
   const lerp = (a, b, t) => a + (b - a) * t;
-  const N = 4, BAND = 2.9;
+  const N = 4, BAND = 3.3;   // story-canvas.js 와 완전히 같은 스크롤 감도
 
   const pin = document.createElement("div"); pin.className = "hic-pin";
   const cv = document.createElement("canvas"); cv.className = "hic-cv hic-cases"; cv.setAttribute("content", "drawable");
@@ -125,7 +125,7 @@
     const now = performance.now(), dt = Math.min(0.1, (now - lastT) / 1000); lastT = now;
     const target = (scrollY - top0()) / (BAND * innerHeight);
     if (ps === null || Math.abs(target - ps) > 2.5) ps = target;
-    else ps += (target - ps) * Math.min(1, dt * 2.4);
+    else ps += (target - ps) * Math.min(1, dt * 2);
     return ps;
   }
 

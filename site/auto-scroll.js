@@ -42,11 +42,11 @@
   }
 
   function targetSpeed() {
-    // HTML-in-Canvas 구간은 장면당 약 4초로 경쾌하면서도 읽을 수 있게 조절
+    // 1번(#story)·2번(#cases)·설치(#install) 모두 장면당 동일하게 약 4.2초로 통일
     if (inPinnedRange(storyEl, "hic-on")) return innerHeight * 0.78;
-    if (inPinnedRange(casesEl, "hic-cases-on")) return innerHeight * 0.74;
+    if (inPinnedRange(casesEl, "hic-cases-on")) return innerHeight * 0.78;
     if (inPinnedRange(compareEl, "cmp-pinned")) return innerHeight * 0.40;
-    if (inPinnedRange(installEl, "hic-install-on")) return innerHeight * 0.74;
+    if (inPinnedRange(installEl, "hic-install-on")) return innerHeight * 0.685;
     // 일반 읽기 구간
     return 235;
   }
