@@ -15,9 +15,13 @@ git fetch -q --tags origin
 if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then echo "$TAG 은 이미 있어요. VERSION 을 올려 주세요."; exit 1; fi
 
 scripts/make-dmg.sh
-V=$(defaults read "$PWD/build.noindex/Aide.app/Contents/Info" CFBundleShortVersionString)
+# make-dmg 는 끝나면 build.noindex/Aide.app 을 지운다 → DMG 를 몰래(Finder 없이) 붙여서 안의 앱으로 확인
+MNT=$(hdiutil attach -nobrowse -readonly -noverify -mountrandom /tmp dist/Aide.dmg | awk -F'\t' '/\/tmp\// {print $NF}' | tail -1)
+trap 'hdiutil detach -quiet "$MNT" 2>/dev/null || true' EXIT
+V=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" "$MNT/Aide.app/Contents/Info.plist")
 [ "$V" = "$VER" ] || { echo "앱 버전($V)이 VERSION($VER)과 달라요"; exit 1; }
-codesign --verify --deep --strict build.noindex/Aide.app
+codesign --verify --deep --strict "$MNT/Aide.app"
+hdiutil detach -quiet "$MNT"; trap - EXIT
 
 git push -q origin HEAD
 printf '%s\n\n---\n설치: Aide.dmg 를 받아 열고 Aide 를 Applications 로 끌어다 놓으세요. 이미 쓰고 있다면 자동으로 업데이트돼요.\nInstall: open Aide.dmg and drag Aide to Applications. Existing users are updated automatically.\n' "$NOTES" > build.noindex/release-notes.md

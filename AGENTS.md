@@ -51,6 +51,7 @@ Aide는 사용자가 직접 만든 **macOS 메뉴바 음성 비서**다. "자비
 6. **비밀 정보를 커밋하거나 외부로 보내지 마라.** API 키, 토큰, `~/.claude.json` 백업, `chrome-token` 파일.
 7. 사용자가 로그인된 Chrome 프로필을 **cua의 `--grant existing-profile`로 붙이는 방식은 쓰지 않기로 했다** (§9 참고). 되돌려 놓은 상태다.
 8. 설치 후에는 **실행 중인 Aide를 직접 재시작**하라. 안 하면 사용자는 옛 빌드를 쓰게 된다 (§7).
+10. **앱을 바꾸는 작업을 마칠 때마다 DMG 를 새로 만들고(`scripts/make-dmg.sh` → `dist/Aide.dmg`) GitHub 에 커밋·푸시하라** (사용자 요청 2026-12-07: "DMG도 업데이트를 하고, git허브에도 커밋을 해라"). DMG 는 380MB 라 git 에 넣지 않는다(`dist/` 무시). **GitHub Release(`scripts/release.sh`)는 사용자가 따로 시킬 때만** 올린다.
 9. **작업을 마칠 때마다 반드시 `AGENTS.md`를 업데이트하라.** 무엇을 왜 바꿨는지, 수정한 파일·동작 변화·검증 결과·새 교훈을 빠짐없이 기록한다(`CLAUDE.md`·`GEMINI.md`가 이 문서를 가리키므로 여기만 최신으로 유지하면 Claude·Codex·Gemini 모두 공유한다).
 
 ---
@@ -544,4 +545,9 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
    - 추가: `Sources/AideCore/FollowUp.swift`, `Tests/AideCoreTests/FollowUpTests.swift`(물음표 판정 10가지, 바로 수집 3가지, 음성/텍스트 턴 구분·그림 유지 3가지). 수정: `SessionController`(`onVoiceAnswer`, `listeningStarted(keepDrawings:)`), `WakeWord.swift`(`beginCapture`), `WakeWordListener`(`listenForReply`, `replyOnly`), `AppDelegate`(`listenForReplyIfAsked`, `startReplyListening`, Esc 가 대기 취소). 설정 메뉴는 안 만듦(단순하게).
    - 검증: `swift test` 265개 통과. Aide Dev 에서 `AIDE_ASK`(답 소리 끔)로 "좋아하는 색이 뭐예요?" 답 → 0.5초 뒤 `listening`(호출어 꺼진 상태라 마이크 잠깐 켬) → 6초 말 없음 → 조용히 닫힘 로그 확인. 정식 Aide 설치·재시작(본체 pid 65259).
    - 미확인: 실제로 말로 대답해서 전송되는 것(소리를 내야 해서 시험 안 함 — 수집·전송 로직은 호출어와 같은 상태 머신이고 단위 테스트로 확인), 블루투스 이어폰에서 내장 마이크로 바뀌는 것, 맥 목소리 읽기 끝 감지 타이밍.
+30. **DMG 새로 만들고 GitHub 커밋** (사용자: "바로바로 dmg랑 git에 올려" → "DMG도 업데이트를 하고, git허브에도 커밋을 해라")
+   - 처음에 Release 로 올리라는 뜻으로 잘못 알아듣고 `scripts/release.sh` 를 돌렸으나, 스크립트가 버전 확인에서 멈춰 **Release·태그는 만들어지지 않았다**(확인함). 사용자가 Release 가 아니라고 정정.
+   - 그 과정에서 찾은 `release.sh` 버그: `make-dmg.sh` 가 끝에 `build.noindex/Aide.app` 을 지우는데 그 뒤에 그 앱으로 버전을 확인함 → 항상 실패. DMG 를 Finder 없이 읽기 전용으로 붙여 안의 앱으로 버전·서명 확인하도록 고침.
+   - `dist/Aide.dmg`(380MB): 버전 1.0.0, 빌드 86(= 커밋 96d5e8b), "Aide Self Sign" 서명 검증 통과, 되물음 기능 코드 포함 확인.
+   - §3 에 규칙 10 추가(작업마다 DMG + 커밋·푸시, Release 는 시킬 때만).
 
