@@ -414,6 +414,7 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
 - **재시작 시 `--chrome-mcp` 도우미까지 죽이지 마라**: `pgrep -f "Applications/Aide.app/Contents/MacOS/Aide"`는 CLI가 띄운 `--chrome-mcp` 프로세스도 잡는다 → 경로 끝이 `MacOS/Aide`인 본체 PID만 골라 종료한다 (§7.2).
 - **Apple 온디바이스 `SFSpeechRecognizer`는 약 2초 침묵 뒤 `formattedString`을 새 문장으로 초기화한다**: 호출어 뒤 잠깐 쉬고 질문하면 앞의 `"하이에이드"`가 사라지므로, 호출 이후 접두사가 없어진 문장을 버리지 말고 새 세그먼트 질문으로 받아야 한다.
 - **옛 DMG 볼륨이 마운트돼 있으면 새 DMG는 `/Volumes/Aide 1`로 붙는다.** `/Volumes/Aide/...`를 가정하고 새 플래그로 실행했다가 옛 앱이 통째로 켜진 적이 있다 → 시험 전 `/Volumes/Aide*`를 모두 떼고, 마운트 경로는 `hdiutil attach` 출력에서 읽어라.
+- **`installTap` 은 Swift 로 못 잡는 ObjC 예외를 던진다**: 마이크가 바뀌는 순간(에어팟 연결·해제 등) 형식이 안 맞으면 `Failed to create tap due to format mismatch` → 앱이 통째로 죽었다(12-07 12:12·16:36). → `ObjCCatch` 타깃의 `AideTryObjC { … }` 로 감싼다(호출어: 1.5초 뒤 최대 5번 다시, ⌥ 듣기: '마이크 없음'으로). 새로 `installTap` 을 쓰면 꼭 감쌀 것.
 - **메뉴바 앱(LSUIElement)은 편집 메뉴가 없어 ⌘C/⌘V/⌘A 가 입력칸에서 안 먹는다**: macOS 는 이 단축키를 메인 메뉴의 편집 항목(copy:/paste:)으로 보낸다. → `EditKeys.installMainMenu()`(숨은 편집·윈도우 메뉴) + 떠 있는 패널 `BubbleNSPanel.performKeyEquivalent` 가 직접 `NSApp.sendAction`. 새 창·패널을 만들면 이걸 잊지 말 것.
 - **물방울 안에 제스처(끌기 등)를 넣으면 바깥 `Button`이 눌리지 않는다**: 물방울을 끌어 옮기는 `DragGesture`를 넣은 뒤 "누르면 대화 창" 기능이 조용히 사라졌고 사용자가 나중에 발견했다 → 대화 창 열기는 `OrbView(onTap:)`에서 탭 제스처로 직접 부른다. 물방울 제스처를 고칠 때 누르면 대화 창이 열리는지 꼭 확인하라.
 - **사용자가 "잘 작동해"라고 하면 시험을 멈춰라.** 확인용 화면 캡처를 반복하다 사용자가 짜증을 내며 중단시킨 적이 있다. 시각 확인이 꼭 필요하지 않으면 테스트 통과 + 짧은 보고로 끝낸다.
@@ -638,6 +639,8 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
 49. **떠 있는 대화 창에서 ⌘C/⌘V 안 됨** (사용자: "이 떠있는 창에 왜 command c command v가 안되냐"): 원인 — 메뉴바 전용 앱이라 메인 메뉴(편집)가 없어서 단축키가 갈 곳이 없었다. `BubblePanel.swift` 에 `EditKeys`(⌘C/V/X/A/Z, ⇧⌘Z → 표준 동작) + 패널 `performKeyEquivalent`, `AppDelegate` 시작 때 숨은 편집·윈도우 메뉴(⌘W 닫기·⌘M 최소화·⌘Q). 검증: 빌드·테스트 286개, 정식 설치·재시작, DMG. 미확인: 실제로 창에 붙여 넣기(키를 쳐야 해서 사용자 확인).
 
 50. **v1.1.0 출시** (사용자: "업데이트ㄱㄱ"): `VERSION` 1.0.0 → 1.1.0 커밋 후 `scripts/release.sh` → https://github.com/whrjsgnl03/Aide/releases/tag/v1.1.0 (Aide.dmg 389MB, 서명·버전 확인은 스크립트가 함). `releases/latest/download/Aide.dmg` 200 확인 → 사이트 다운로드 버튼도 자동으로 1.1.0. 1.0.0 을 깐 사람은 자동 업데이트(하루 한 번 확인)로 받는다. 이 맥의 정식 Aide 도 1.1.0 으로 다시 설치·재시작.
+
+51. **Aide 가 혼자 꺼짐** (사용자: Chrome 확장 오류 화면 `ws://127.0.0.1:47821 … ERR_CONNECTION_REFUSED`): 확장 문제가 아니라 본체가 죽어 있었다. 충돌 보고서 `Aide-2026-12-07-163603.ips`·`-121220.ips` 둘 다 `WakeWordListener.startEngineIfPermitted` → `installTap` 의 NSException(기본 입력 장치 변경 → 다시 연결 중). 고침: 새 타깃 `Sources/ObjCCatch`(`AideTryObjC`), 호출어 듣기·⌥ 듣기의 `installTap` 을 감쌈, 호출어는 다시 시도. 검증: 따로 만든 실행 파일에서 틀린 형식 `installTap` 의 실제 예외를 잡고 살아 있음 확인, 빌드·테스트 286개, 정식 설치·실행(47821 다시 열림), DMG. 미확인: 실제 에어팟 연결·해제로 재현(사용자 장치 필요).
 
 ### 2026-12-07 (Gemini 4 Neon)
 1. **배포 사이트 첫 화면 레이아웃·다운로드 버튼·스크롤 안내 추가** (사용자 요청: 알림 받기 → 다운로드 버튼, 첫 화면 요소 조금 내리기, 아래 "스크롤을 통해 설명 듣기" + 화살표)

@@ -1,5 +1,6 @@
 import AVFoundation
 import AideCore
+import ObjCCatch
 import Speech
 
 enum SpeechError: LocalizedError {
@@ -81,7 +82,8 @@ final class SpeechInput {
         guard format.sampleRate > 0, format.channelCount > 0 else { throw SpeechError.noMicrophone }
         AideLog.write("speech: 입력 형식 \(Int(format.sampleRate))Hz \(format.channelCount)ch")
         let levelSink = onLevel
-        input.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak self] buf, _ in
+        var tapErr: String?
+        tapErr = AideTryObjC({ input.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak self] buf, _ in
             req.append(buf)
             guard let ch = buf.floatChannelData?[0] else { return }
             let n = Int(buf.frameLength)
@@ -92,7 +94,9 @@ final class SpeechInput {
             self?.peak = max(self?.peak ?? 0, peak)
             // 말소리는 rms 0.02~0.2 정도 → 0…1 로 크게 키운다
             levelSink?(CGFloat(min(1, rms * 25)))
-        }
+        } })
+        // 마이크가 바뀌는 순간엔 형식 불일치 예외 → 앱이 죽지 않고 '마이크 없음'으로
+        if let e = tapErr { AideLog.write("speech: 마이크 연결 실패 \(e)"); throw SpeechError.noMicrophone }
         engine.prepare()
         try engine.start()
     }

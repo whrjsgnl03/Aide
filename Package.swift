@@ -8,7 +8,9 @@ let package = Package(
         .target(name: "AideCore"),
         // 내장 로컬 음성(Supertonic)용 ONNX Runtime C API 헤더 (라이브러리는 앱 Frameworks 에서 실행 중 불러온다)
         .target(name: "COnnxRuntime"),
-        .executableTarget(name: "Aide", dependencies: ["AideCore", "COnnxRuntime"]),
+        // Objective-C 예외 잡기 (installTap 등)
+        .target(name: "ObjCCatch"),
+        .executableTarget(name: "Aide", dependencies: ["AideCore", "COnnxRuntime", "ObjCCatch"]),
         .testTarget(name: "AideCoreTests", dependencies: ["AideCore"], resources: [.copy("Fixtures")])
     ]
 )

@@ -2,6 +2,7 @@ import AppKit
 import AudioToolbox
 @preconcurrency import AVFoundation
 import AideCore
+import ObjCCatch
 import CoreAudio
 @preconcurrency import Speech
 
@@ -187,11 +188,18 @@ final class WakeWordListener {
             box.activeRequest = nil
         }
 
-        input.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak self] buf, _ in
-            guard let self else { return }
-            let rms = Self.computeRMS(buf)
-            guard let copied = Self.copyBuffer(buf) else { return }
-            self.enqueueAudioBuffer(copied, rms: rms)
+        // 마이크가 바뀌는 중이면 installTap 이 ObjC 예외를 던져 앱이 죽었다(12-07 두 번) → 잡고 잠시 뒤 다시
+        if let err = AideTryObjC({
+            input.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak self] buf, _ in
+                guard let self else { return }
+                let rms = Self.computeRMS(buf)
+                guard let copied = Self.copyBuffer(buf) else { return }
+                self.enqueueAudioBuffer(copied, rms: rms)
+            }
+        }) {
+            AideLog.write("wake: 마이크 연결 실패(\(err)) → 잠시 뒤 다시")
+            retryStart()
+            return
         }
 
         eng.prepare()
@@ -204,6 +212,7 @@ final class WakeWordListener {
         }
 
         engine = eng
+        startRetries = 0
         vad.reset()
         configObserver = NotificationCenter.default.addObserver(
             forName: .AVAudioEngineConfigurationChange, object: eng, queue: .main
@@ -251,6 +260,20 @@ final class WakeWordListener {
     private func removeSystemObservers() {
         if let o = wakeObserver { NSWorkspace.shared.notificationCenter.removeObserver(o); wakeObserver = nil }
         if let d = deviceObserver { AudioDevicePicker.removeDefaultInputObserver(d, queue: .main); deviceObserver = nil }
+    }
+
+    private var startRetries = 0
+    /// 장치가 자리 잡을 때까지 몇 번만 다시 (1.5초 간격, 최대 5번)
+    private func retryStart() {
+        guard startRetries < 5 else { AideLog.write("wake: 마이크 연결 포기 — 메뉴에서 호출어를 껐다 켜 주세요"); startRetries = 0; return }
+        startRetries += 1
+        reconnectWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self, self.enabled, !self.suspended, self.engine == nil else { return }
+            self.startEngineIfPermitted()
+        }
+        reconnectWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5, execute: work)
     }
 
     private func scheduleReconnect(reason: String) {
