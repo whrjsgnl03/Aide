@@ -152,7 +152,7 @@
   .abubble { max-width: min(560px, calc(100vw - 32px)); padding: 12px 18px; border-radius: 20px; font-size: 15px; line-height: 1.55; color: var(--ink); text-align: center;
              box-shadow: 0 20px 50px -12px rgba(0,0,0,.7); }
   .abubble:empty { display: none; }
-  .abubble .you { color: var(--soft); }
+  .abubble .aq { color: var(--soft); }   /* .you/.aide 는 옛 대화 예시용 전역 스타일이 있어 쓰면 안 됨 */
   .abubble .dots { color: var(--faint); animation: blink 1s steps(2) infinite; }   /* ::after 는 .glass 반사광이 쓰므로 건드리지 말 것 */
   @keyframes blink { 50% { opacity: .2; } }
   .adock.idle .abubble { font-size: 13.5px; color: var(--soft); padding: 8px 14px; }
@@ -208,16 +208,6 @@
   .way h3 { margin: 0 0 4px; font-size: 17px; }
   .way p { margin: 0; color: var(--soft); font-size: 15px; }
 
-  .talk { display: grid; gap: 14px; max-width: 800px; }
-  .turn { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; }
-  .you, .aide { padding: 14px 18px; border-radius: 22px; font-size: 15.5px; }
-  .you { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.10); border-bottom-left-radius: 8px;
-         box-shadow: inset 0 1px 0 rgba(255,255,255,.14); }
-  .aide { background: linear-gradient(140deg, rgba(84,204,219,.16), rgba(143,120,245,.18) 60%, rgba(245,133,194,.14));
-          border: 1px solid rgba(255,255,255,.14); border-bottom-right-radius: 8px; color: rgba(240,241,248,.86);
-          box-shadow: inset 0 1px 0 rgba(255,255,255,.25), 0 12px 30px -12px rgba(143,120,245,.45); }
-  .aide b { color: #fff; }
-  .aide small { display: block; color: var(--faint); font-size: 12.5px; margin-top: 4px; }
 
   .features { display: grid; grid-template-columns: repeat(2, 1fr); gap: 30px 48px; }
   .feat h3 { margin: 0 0 4px; font-size: 17px; display: flex; gap: 12px; align-items: center; }
@@ -348,8 +338,8 @@
   #hicCanvas .hc-key span { font-size: 36px; line-height: 1; } #hicCanvas .hc-key small { font-size: 11px; color: var(--faint); }
   #hicCanvas .hc-key.down { background: linear-gradient(180deg, #4a3f8a, #2b2456); border-bottom-width: 2px; padding-top: 4px; box-shadow: inset 0 1px 0 rgba(255,255,255,.3); }
   #hicCanvas .hc-say { width: 440px; padding: 12px 18px; border-radius: 18px; text-align: center; font-size: 16px; background: rgba(30,28,48,.92); border: 1px solid rgba(255,255,255,.16); }
-  #hicCanvas .hc-say.you { color: var(--soft); }
-  #hicCanvas .hc-say.ask { border-color: rgba(254,188,46,.6); }
+  #hicCanvas .hc-say.s-you { color: var(--soft); }
+  #hicCanvas .hc-say.s-ask { border-color: rgba(254,188,46,.6); }
   #hicCanvas .hc-ai { width: max-content; font-size: 64px; font-weight: 750; letter-spacing: -.03em; line-height: 1.1;
             background: linear-gradient(120deg, #54ccdb, #8f78f5 55%, #f585c2); -webkit-background-clip: text; background-clip: text; color: transparent; }
   #hicCanvas .hc-hint { width: max-content; font-size: 14px; color: var(--soft); }

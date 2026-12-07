@@ -216,7 +216,7 @@
     if (!text) { idle(); return; }
     const q = text.toLowerCase().replace(/[\s?.!,~'"“”‘’]/g, "");
     clearMarks(); cursorFromDock();
-    show("think", `<span class="you">“${text.replace(/</g, "&lt;")}”</span><span class="dots"> ···</span>`);
+    show("think", `<span class="aq">“${text.replace(/</g, "&lt;")}”</span><span class="dots"> ···</span>`);
     await sleep(reduce ? 50 : 420); if (id !== run) return;
 
     let answer, extra = "";
@@ -255,7 +255,7 @@
     if (!SR) return;
     try {
       rec = new SR(); rec.lang = ko() ? "ko-KR" : "en-US"; rec.interimResults = true; rec.continuous = true;
-      rec.onresult = e => { heard = [...e.results].map(r => r[0].transcript).join(""); if (holding) show("listen", `<span class="you">${heard.replace(/</g, "&lt;")}</span>`); };
+      rec.onresult = e => { heard = [...e.results].map(r => r[0].transcript).join(""); if (holding) show("listen", `<span class="aq">${heard.replace(/</g, "&lt;")}</span>`); };
       rec.onerror = e => { if (e.error === "not-allowed" || e.error === "service-not-allowed") { rec = null; noMic(T("마이크 권한이 없어요", "No microphone permission")); } };
       rec.onend = () => { if (!holding && rec) { rec = null; finish(); } };
       rec.start();

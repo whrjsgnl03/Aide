@@ -31,11 +31,11 @@
   const REPLY = () => T("네, 참석할게요. 금요일 3시에 뵙겠습니다!", "Yes, I'll be there. See you Friday at 3!");
   const SAY = () => [
     null,
-    ["you", T("🎙 “이 메일 답장 써 줘”", "🎙 “Draft a reply to this email”")],
-    ["aide", T("메일 읽는 중…", "Reading the email…")],
-    ["aide ask", T("답장 썼어요. 보내기 전에 물어볼게요 — 보낼까요?", "Reply drafted. I'll ask before sending — send it?")],
-    ["aide", T("설정은 오른쪽 위 톱니바퀴예요.", "Settings is the gear, top right.")],
-    ["aide", T("오늘은 Claude, 내일은 Codex — 메뉴에서 바꿔요.", "Claude today, Codex tomorrow — switch from the menu.")],
+    ["s-you", T("🎙 “이 메일 답장 써 줘”", "🎙 “Draft a reply to this email”")],
+    ["s-aide", T("메일 읽는 중…", "Reading the email…")],
+    ["s-aide s-ask", T("답장 썼어요. 보내기 전에 물어볼게요 — 보낼까요?", "Reply drafted. I'll ask before sending — send it?")],
+    ["s-aide", T("설정은 오른쪽 위 톱니바퀴예요.", "Settings is the gear, top right.")],
+    ["s-aide", T("오늘은 Claude, 내일은 Codex — 메뉴에서 바꿔요.", "Claude today, Codex tomorrow — switch from the menu.")],
   ];
   function fill() {
     const chaps = [...story.querySelectorAll(".chap")];
