@@ -100,7 +100,17 @@
   .download:focus-visible, .lang:focus-visible { outline-offset: 4px; border-radius: 999px; }
   footer .maker { flex-basis: 100%; font-size: 14px; color: var(--soft); }
   footer .maker a { color: var(--soft); }
-  .hero { display: grid; grid-template-columns: 1.05fr .95fr; gap: 40px; align-items: center; padding: 72px 0 80px; }
+  .hero-screen { min-height: calc(100svh - 70px); display: flex; flex-direction: column; padding: 36px 24px 28px; }
+  .hero { display: grid; grid-template-columns: 1.05fr .95fr; gap: 40px; align-items: center; padding: 48px 0 36px; margin: auto 0; }
+  .scroll-cue {
+    display: inline-flex; flex-direction: column; align-items: center; gap: 8px; margin: 12px auto 0;
+    padding: 8px 18px; border-radius: 999px; text-decoration: none;
+    color: var(--soft); font-size: 14px; font-weight: 500; letter-spacing: .01em;
+    transition: color .2s, transform .2s;
+  }
+  .scroll-cue:hover { color: var(--ink); transform: translateY(2px); }
+  .scroll-cue svg { width: 20px; height: 20px; opacity: .85; animation: scrollBob 2.2s ease-in-out infinite; }
+  @keyframes scrollBob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(5px); } }
   h1 { font-size: clamp(40px, 5.6vw, 68px); line-height: 1.05; letter-spacing: -.03em; margin: 0 0 20px; font-weight: 750; }
   h1 .shine { white-space: nowrap; background: var(--rim); -webkit-background-clip: text; background-clip: text; color: transparent; }
   .lede { font-size: 19px; color: var(--soft); margin: 0 0 32px; max-width: 30em; }
@@ -361,7 +371,8 @@
   }
   @media (max-width: 860px) {
     .hero, .install, .twocol { grid-template-columns: 1fr; }
-    .hero { padding-top: 28px; }
+    .hero-screen { min-height: auto; padding: 20px 24px 24px; }
+    .hero { padding: 20px 0 24px; }
     .ways, .features { grid-template-columns: 1fr; }
     .turn { grid-template-columns: 1fr; }
     .menubtn { display: grid; }
@@ -372,7 +383,7 @@
     nav.glass { width: calc(100% - 24px); }
     .panel { width: calc(100% - 24px); padding: 32px 22px; border-radius: 28px; }
   }
-  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .aurora i { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .aurora i, .scroll-cue svg { animation: none; } }
 </style>
 </head>
 <body>
@@ -402,14 +413,14 @@
     </div>
 </nav>
 <main id="main">
-<div class="wrap">
+<div class="wrap hero-screen">
 
   <header class="hero">
     <div>
       <h1 data-t="hero.title">말하면,<br><span class="shine">맥이 해요.</span></h1>
       <p class="lede" data-t="hero.lede">⌥ 를 누르고 말하면 Aide가 화면을 보고 답하고, 대신 클릭하고 입력해요. 이미 쓰고 있는 AI 구독으로 돌아가는 맥 음성 비서예요.</p>
       <div class="cta">
-        <a class="download dl glass" href="https://github.com/whrjsgnl03/Aide/releases/latest">
+        <a class="download dl glass" href="https://github.com/whrjsgnl03/Aide/releases/latest/download/Aide.dmg" download="Aide.dmg">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 19h16"/></svg>
           <span><span data-t="dl.label">Mac용 다운로드</span> <span class="meta dlmeta"></span></span>
         </a>
@@ -427,6 +438,11 @@
       </div>
     </div>
   </header>
+
+  <a class="scroll-cue" href="#story">
+    <span data-t="hero.scroll">스크롤을 통해 설명 듣기</span>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14m0 0 6-6m-6 6-6-6"/></svg>
+  </a>
 </div>
 
 
@@ -458,7 +474,7 @@
     <h2 data-t="i.title">설치는 2분이면 돼요</h2>
     <p class="sub" data-t="i.sub">처음 켜면 설정 도우미가 하나씩 안내해요. 버튼만 누르면 돼요.</p>
     <ol class="steps">
-      <li><div><b data-t="i.1t">DMG 받기</b><span data-t="i.1p">GitHub Releases에서 Aide.dmg 를 받아요. 출시되면 이 페이지 맨 위 버튼이 바로 다운로드로 바뀌어요.</span></div></li>
+      <li><div><b data-t="i.1t">DMG 받기</b><span data-t="i.1p">이 페이지 맨 위 다운로드 버튼이나 GitHub Releases에서 Aide.dmg 를 받아요.</span></div></li>
       <li><div><b data-t="i.2t">Applications 로 끌어 놓기</b><span data-t="i.2p">DMG를 열고 Aide를 폴더로 끌어다 놓아요.</span></div></li>
       <li><div><b data-t="i.3t">처음 한 번 “그래도 열기”</b><span data-t="i.3p">아직 Apple 공증 전이라 처음엔 막혀요. 시스템 설정 › 개인정보 보호 및 보안에서 “그래도 열기”를 눌러요.</span></div></li>
       <li><div><b data-t="i.4t">설정 도우미 따라가기</b><span data-t="i.4p">권한 허락, AI 로그인, 화면 도구 설치까지 차례로. 물방울이 가득 차면 끝이에요.</span></div></li>
@@ -506,7 +522,7 @@
   <h2 data-t="end.title">한번 불러 보세요.</h2>
   <p class="sub" style="margin:0 auto 28px" data-t="end.sub">⌥ 하나면 돼요.</p>
   <div class="cta">
-    <a class="download dl glass" href="https://github.com/whrjsgnl03/Aide/releases/latest">
+    <a class="download dl glass" href="https://github.com/whrjsgnl03/Aide/releases/latest/download/Aide.dmg" download="Aide.dmg">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 19h16"/></svg>
       <span><span data-t="dl.label">Mac용 다운로드</span> <span class="meta dlmeta"></span></span>
     </a>
@@ -540,7 +556,7 @@ const EN = {
   "nav.do": "What it does", "nav.install": "Install", "nav.faq": "FAQ",
   "hero.title": "Talk.<br><span class=\"shine\">Your Mac does it.</span>",
   "hero.lede": "Hold ⌥ and talk. Aide sees your screen, answers, and clicks and types for you — a voice assistant for Mac that runs on the AI subscription you already have.",
-  "dl.label": "Download for Mac", "hero.source": "See it in action ↓",
+  "dl.label": "Download for Mac", "hero.source": "See it in action ↓", "hero.scroll": "Scroll to see how it works",
   "hero.fine": "Free · Open source (MIT) · Apple Silicon Mac · macOS 13+",
   "call.title": "Three ways to call it", "call.sub": "Call it right where you are, in any app. No switching windows.",
   "call.hold": "hold", "call.1t": "Hold and talk", "call.1p": "Hold Option, speak, let go — your question is sent.",
@@ -561,7 +577,7 @@ const EN = {
   "f.7t": "Korean / English", "f.7p": "Menus, answers, speech recognition and voices all switch together.",
   "f.8t": "Updates itself", "f.8p": "New versions install while you're not using it — only if signed with the same certificate.",
   "i.title": "Set up in two minutes", "i.sub": "A setup guide walks you through everything the first time. Just press the buttons.",
-  "i.1t": "Get the DMG", "i.1p": "Get Aide.dmg from GitHub Releases. Once it's out, the button at the top of this page becomes a direct download.",
+  "i.1t": "Get the DMG", "i.1p": "Get Aide.dmg from the download button at the top of this page or GitHub Releases.",
   "i.2t": "Drag to Applications", "i.2p": "Open the DMG and drag Aide into the folder.",
   "i.3t": "“Open Anyway”, once", "i.3p": "It isn't notarized by Apple yet, so macOS blocks it the first time. In System Settings › Privacy & Security, click “Open Anyway”.",
   "i.4t": "Follow the setup guide", "i.4p": "Permissions, AI login, the screen tool — one by one. When the drop is full, you're done.",
@@ -612,20 +628,21 @@ function applyLang() {
 document.getElementById("lang").onclick = () => { lang = lang === "ko" ? "en" : "ko"; localStorage.setItem("aide.lang", lang); applyLang(); };
 
 /* ───────── 최신 버전 (GitHub Release) ───────── */
+const FALLBACK_DMG = "https://github.com/whrjsgnl03/Aide/releases/latest/download/Aide.dmg";
 let release = undefined;   // undefined = 확인 중, null = 아직 없음
 function showRelease() {
-  const pre = document.getElementById("prerelease"); if (pre) pre.hidden = release !== null;
+  const pre = document.getElementById("prerelease"); if (pre) pre.hidden = true;
   document.querySelectorAll(".dl").forEach(a => {
     const meta = a.querySelector(".dlmeta");
+    a.classList.remove("soon");
+    a.setAttribute("download", "Aide.dmg");
     if (release) {
-      a.href = release.url; a.classList.remove("soon");
+      a.href = release.url;
       meta.textContent = `· v${release.version} · ${release.size}`;
-    } else if (release === null) {
-      a.href = "https://github.com/whrjsgnl03/Aide"; a.classList.add("soon");
-      a.querySelector("svg").innerHTML = '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>';
-      a.querySelector('[data-t="dl.label"]').textContent = lang === "ko" ? "GitHub에서 출시 알림 받기" : EN["dl.notify"];
-      meta.textContent = lang === "ko" ? "· Watch › Releases" : EN["dl.notifymeta"];
-    } else { meta.textContent = ""; }
+    } else {
+      a.href = FALLBACK_DMG;
+      meta.textContent = "";
+    }
   });
 }
 // /releases/latest 는 릴리스가 없으면 404(콘솔 오류) → 목록을 받아 정식 버전 첫 번째를 고른다

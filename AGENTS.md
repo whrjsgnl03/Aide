@@ -600,3 +600,11 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
 44. **말풍선이 아직 두 겹** (사용자 캡처: "아직도 겹치는데?"): 43번은 진짜 원인이 아니었음. 질문 글을 `<span class="you">` 로 감쌌는데, 옛 대화 예시 섹션용 **전역 `.you`/`.aide` 스타일**(패딩·배경·테두리·둥근 모서리)이 남아 있어서 말풍선 안에 작은 말풍선이 생겼음. 설명 애니메이션 말풍선(`hc-say you/aide`)도 같은 스타일을 받고 있었음. → 클래스 이름 `aq`(이 페이지 Aide), `s-you`/`s-aide`/`s-ask`(설명 애니메이션)로 바꾸고, 쓰는 곳이 없는 `.talk`·`.turn`·`.you`·`.aide` CSS 삭제. 생각 중 상태에서 `.aq` 계산된 스타일이 배경·패딩·테두리 0 인 것 확인, 배포. **교훈: 43번에서 캡처를 '생각 중' 순간에 못 찍고 답 상태만 보고 고쳤다고 함 — 사용자가 말한 그 순간을 재현해서 확인할 것.**
 45. **스크롤 조금 더 둔감하게** (사용자: "조금만 더 둔감하게"): 설명 애니메이션 장면당 2.8 → 3.3 화면, 설치 안내 단계당 2.4 → 2.9 화면. `node --check` 통과, 배포.
 
+### 2026-12-07 (Gemini 4 Neon)
+1. **배포 사이트 첫 화면 레이아웃·다운로드 버튼·스크롤 안내 추가** (사용자 요청: 알림 받기 → 다운로드 버튼, 첫 화면 요소 조금 내리기, 아래 "스크롤을 통해 설명 듣기" + 화살표)
+   - 수정: `site/index.html`
+     - `.dl` 버튼이 Release 미확인 시 "GitHub에서 출시 알림 받기"로 바뀌지 않고 항상 **`Mac용 다운로드` / `Download for Mac`**(직접 다운로드 주소 `releases/latest/download/Aide.dmg` 또는 최신 Release 에셋 URL, `download="Aide.dmg"`)을 유지하도록 변경, `#prerelease` 배지 숨김 및 설치 1단계 문구 일치화.
+     - `.hero-screen`(`min-height: calc(100svh - 70px)`, `flex-direction: column`, `.hero { margin: auto 0; }`, 좌우 패딩 24px 유지)으로 첫 화면 요소를 세로 중앙 쪽으로 내림.
+     - 첫 화면 하단에 `.scroll-cue`(`"스크롤을 통해 설명 듣기"` / `"Scroll to see how it works"` + 부드럽게 위아래로 움직이는 화살표 SVG, 클릭 시 `#story` 이동, `prefers-reduced-motion` 존중) 추가.
+   - 검증: 인라인 JS `node --check` 통과, headless Chrome 1440×900·모바일 캡처로 중앙 배치·다운로드 버튼·스크롤 안내·좌우 여백 확인, Vercel 프로덕션 배포 및 GitHub 커밋·푸시. (GitHub Release `v1.0.0` 자체는 규칙 §3-10에 따라 사용자 확인 후 올리기로 보류)
+
