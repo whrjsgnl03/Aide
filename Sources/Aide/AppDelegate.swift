@@ -278,6 +278,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         bubble.onLayout = { [weak self] in self?.drawing.repositionBoard() }
         drawing.bubbleFrame = { [weak self] in self?.bubble.isVisible == true ? self?.bubble.frame : nil }
         session.onDraw = { [weak self] cmd in
+            AideLog.write("draw: \(cmd.target.rawValue) 도형 \(cmd.shapes.count)개\(cmd.clear ? " (지우고)" : "")")
             self?.drawing.apply(cmd)
             self?.bubble.show()   // 말풍선을 그림 위로
         }

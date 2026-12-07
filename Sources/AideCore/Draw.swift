@@ -33,7 +33,7 @@ public struct DrawCommand: Equatable {
         guard let d = json.data(using: .utf8),
               let o = try JSONSerialization.jsonObject(with: d) as? [String: Any] else { throw DecodeError() }
         let target = DrawTarget(rawValue: o["target"] as? String ?? "") ?? .screen
-        let shapes = (o["shapes"] as? [[String: Any]] ?? []).compactMap(shape)
+        let shapes = (o["shapes"] as? [[String: Any]] ?? []).flatMap(shapes)
         return DrawCommand(target: target, clear: o["clear"] as? Bool ?? false, shapes: shapes)
     }
 
@@ -45,6 +45,15 @@ public struct DrawCommand: Equatable {
     static func rect(_ v: Any?) -> DRect? {
         guard let a = v as? [Any], a.count >= 4, let x = num(a[0]), let y = num(a[1]), let w = num(a[2]), let h = num(a[3]) else { return nil }
         return DRect(x, y, w, h)
+    }
+
+    /// 도형 하나 — flow·seq 는 Aide 가 자리를 잡아 여러 도형으로 펼친다
+    static func shapes(_ s: [String: Any]) -> [DrawShape] {
+        switch s["type"] as? String {
+        case "flow": return DrawLayout.flow(s)
+        case "seq": return DrawLayout.seq(s)
+        default: return shape(s).map { [$0] } ?? []
+        }
     }
 
     static func shape(_ s: [String: Any]) -> DrawShape? {
@@ -66,13 +75,15 @@ public struct DrawCommand: Equatable {
     }
 }
 
-/// 스트리밍 중인 답에서 <draw> 블록을 빼고(보이거나 읽히지 않게), 완성된 블록은 한 번씩만 꺼낸다
+/// 스트리밍 중인 답에서 <draw> 블록을 빼고(보이거나 읽히지 않게), 그림 명령을 꺼낸다.
+/// 블록이 다 닫히길 기다리지 않고 도형 하나가 써질 때마다 바로 내보낸다(그림이 빨리 보이게).
 public struct DrawExtractor {
-    private var emitted = 0
+    private var emitted = 0          // 다 내보낸 블록 수
+    private var partialShapes = 0    // 쓰는 중인 블록에서 이미 내보낸 도형 수
     static let open = "<draw>", close = "</draw>"
 
     public init() {}
-    public mutating func reset() { emitted = 0 }
+    public mutating func reset() { emitted = 0; partialShapes = 0 }
 
     public mutating func process(_ text: String) -> (visible: String, newCommands: [DrawCommand]) {
         var visible = ""
@@ -82,8 +93,24 @@ public struct DrawExtractor {
         while let o = rest.range(of: Self.open) {
             visible += rest[..<o.lowerBound]
             let after = rest[o.upperBound...]
-            guard let c = after.range(of: Self.close) else { rest = ""; break }   // 아직 안 닫힘 → 숨김
-            if index >= emitted, let cmd = try? DrawCommand.decode(String(after[..<c.lowerBound])) { commands.append(cmd) }
+            guard let c = after.range(of: Self.close) else {
+                // 아직 안 닫힘 → 숨기고, 다 써진 도형만 먼저 내보낸다
+                if index >= emitted, let cmd = partial(String(after)) { commands.append(cmd) }
+                rest = ""; break
+            }
+            if index >= emitted {
+                let body = String(after[..<c.lowerBound])
+                if partialShapes == 0 {
+                    if let cmd = try? DrawCommand.decode(body) { commands.append(cmd) }
+                } else if let d = body.data(using: .utf8),
+                          let o = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any] {
+                    // 앞부분은 이미 그렸다 → 나머지만
+                    let target = DrawTarget(rawValue: o["target"] as? String ?? "") ?? .screen
+                    let more = (o["shapes"] as? [[String: Any]] ?? []).dropFirst(partialShapes).flatMap(DrawCommand.shapes)
+                    if !more.isEmpty { commands.append(DrawCommand(target: target, clear: false, shapes: more)) }
+                }
+                partialShapes = 0
+            }
             index += 1
             rest = after[c.upperBound...]
         }
@@ -97,5 +124,131 @@ public struct DrawExtractor {
         }
         emitted = max(emitted, index)
         return (visible, commands)
+    }
+
+    /// 쓰는 중인 블록: "target" 이 "shapes" 보다 먼저 나왔을 때만(어디에 그릴지 알아야 하니) 다 써진 도형 객체를 꺼낸다
+    private mutating func partial(_ body: String) -> DrawCommand? {
+        guard let sk = body.range(of: "\"shapes\""),
+              let tk = body.range(of: "\"target\""), tk.lowerBound < sk.lowerBound else { return nil }
+        let head = body[..<sk.lowerBound]
+        let target: DrawTarget = head.contains("\"board\"") ? .board : .screen
+        let clear = head.range(of: #""clear"\s*:\s*true"#, options: .regularExpression) != nil
+        guard let lb = body[sk.upperBound...].firstIndex(of: "[") else { return nil }
+        // 대괄호 안의 맨 바깥 { … } 들 (문자열 안의 괄호는 무시)
+        var objects: [String] = []
+        var depth = 0, inStr = false, esc = false
+        var start: String.Index?
+        var i = body.index(after: lb)
+        while i < body.endIndex {
+            let ch = body[i]
+            if inStr {
+                if esc { esc = false } else if ch == "\\" { esc = true } else if ch == "\"" { inStr = false }
+            } else if ch == "\"" { inStr = true }
+            else if ch == "{" { if depth == 0 { start = i }; depth += 1 }
+            else if ch == "}" {
+                depth -= 1
+                if depth == 0, let s0 = start { objects.append(String(body[s0...i])); start = nil }
+            } else if ch == "]", depth == 0 { break }
+            i = body.index(after: i)
+        }
+        guard objects.count > partialShapes else { return nil }
+        let first = partialShapes == 0
+        let new = objects[partialShapes...].flatMap { o -> [DrawShape] in
+            guard let d = o.data(using: .utf8), let dict = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any] else { return [] }
+            return DrawCommand.shapes(dict)
+        }
+        partialShapes = objects.count
+        guard !new.isEmpty || (first && clear) else { return nil }
+        return DrawCommand(target: target, clear: first && clear, shapes: new)
+    }
+}
+
+/// 그림판(720×440) 자동 배치 — AI 는 내용만 쓰고 좌표는 Aide 가 정한다 (빠르고 깔끔)
+enum DrawLayout {
+    static let W = 720.0, H = 440.0
+
+    static func color(_ s: [String: Any], _ def: DrawColor) -> DrawColor { DrawColor(rawValue: s["color"] as? String ?? "") ?? def }
+    static func textSize(_ t: String, width: Double) -> Double {
+        // 한 글자 ≈ 글자 크기 × 0.62 (한글은 거의 1) 로 어림해서 상자에 들어가게
+        let units = t.reduce(0.0) { $0 + ($1.isASCII ? 0.58 : 1.0) }
+        return max(11, min(18, (width - 12) / max(1, units)))
+    }
+
+    /// {"type":"flow","steps":["A","B","C"]} → 왼쪽→오른쪽 상자와 화살표. 4개 넘으면 다음 줄은 오른쪽→왼쪽(지그재그)이라 화살표가 바로 아래로 내려간다.
+    static func flow(_ s: [String: Any]) -> [DrawShape] {
+        let steps = (s["steps"] as? [Any] ?? []).map { "\($0)" }.filter { !$0.isEmpty }
+        guard !steps.isEmpty else { return [] }
+        let c = color(s, .blue)
+        let perRow = min(4, steps.count)
+        let rows = Int((Double(steps.count) / Double(perRow)).rounded(.up))
+        let margin = 30.0, gap = 44.0, boxH = 64.0
+        let boxW = min(170, (W - 2 * margin - Double(perRow - 1) * gap) / Double(perRow))
+        let rowGap = min(70, rows > 1 ? (H - 2 * 30 - Double(rows) * boxH) / Double(rows - 1) : 0)
+        let blockH = Double(rows) * boxH + Double(rows - 1) * rowGap
+        let top = (H - blockH) / 2
+        let gridW = Double(perRow) * boxW + Double(perRow - 1) * gap
+        let left = (W - gridW) / 2
+        var rects: [DRect] = []
+        for i in steps.indices {
+            let r = i / perRow, k = i % perRow
+            let col = r % 2 == 0 ? k : perRow - 1 - k
+            rects.append(DRect(left + Double(col) * (boxW + gap), top + Double(r) * (boxH + rowGap), boxW, boxH))
+        }
+        var out: [DrawShape] = []
+        for (i, t) in steps.enumerated() {
+            let b = rects[i]
+            out.append(.box(rect: b, color: c))
+            out.append(.text(at: Pt(b.x + b.w / 2, b.y + b.h / 2), text: t, size: textSize(t, width: b.w), color: .white))
+            guard i + 1 < steps.count else { continue }
+            let n = rects[i + 1]
+            if abs(n.y - b.y) < 1 {
+                if n.x > b.x { out.append(.arrow(from: Pt(b.x + b.w + 4, b.y + b.h / 2), to: Pt(n.x - 4, n.y + n.h / 2), color: .white)) }
+                else { out.append(.arrow(from: Pt(b.x - 4, b.y + b.h / 2), to: Pt(n.x + n.w + 4, n.y + n.h / 2), color: .white)) }
+            } else {
+                out.append(.arrow(from: Pt(b.x + b.w / 2, b.y + b.h + 4), to: Pt(n.x + n.w / 2, n.y - 4), color: .white))
+            }
+        }
+        return out
+    }
+
+    /// {"type":"seq","actors":["Client","Server"],"messages":[["Client","Server","SYN"],…]} → 주고받기 그림
+    static func seq(_ s: [String: Any]) -> [DrawShape] {
+        let actors = (s["actors"] as? [Any] ?? []).map { "\($0)" }
+        guard actors.count >= 1 else { return [] }
+        let msgs: [(Int, Int, String)] = (s["messages"] as? [[Any]] ?? []).compactMap { m in
+            guard m.count >= 2, let a = actors.firstIndex(of: "\(m[0])"), let b = actors.firstIndex(of: "\(m[1])") else { return nil }
+            return (a, b, m.count >= 3 ? "\(m[2])" : "")
+        }
+        let c = color(s, .blue)
+        let n = actors.count
+        let margin = 90.0
+        let xs: [Double] = n == 1 ? [W / 2] : (0..<n).map { margin + Double($0) * (W - 2 * margin) / Double(n - 1) }
+        let boxW = min(140, n == 1 ? 140 : (W - 2 * margin) / Double(n - 1) - 16), boxH = 40.0, top = 18.0
+        var out: [DrawShape] = []
+        let y0 = top + boxH + 42
+        let step = msgs.isEmpty ? 0 : min(62, (H - 30 - y0) / Double(max(1, msgs.count - 1)))
+        let lifeEnd = min(H - 14, y0 + Double(max(0, msgs.count - 1)) * step + 46)   // 마지막 메시지 조금 아래까지만
+        for (i, a) in actors.enumerated() {
+            out.append(.box(rect: DRect(xs[i] - boxW / 2, top, boxW, boxH), color: c))
+            out.append(.text(at: Pt(xs[i], top + boxH / 2), text: a, size: textSize(a, width: boxW), color: .white))
+            out.append(.line(points: [Pt(xs[i], top + boxH), Pt(xs[i], lifeEnd)], color: .white))
+        }
+        for (k, m) in msgs.enumerated() {
+            let y = y0 + Double(k) * step
+            let mc = DrawColor.yellow
+            if m.0 == m.1 {
+                let x = xs[m.0]
+                out.append(.line(points: [Pt(x, y), Pt(x + 40, y), Pt(x + 40, y + 18), Pt(x + 4, y + 18)], color: mc))
+                if !m.2.isEmpty { out.append(.text(at: Pt(x + 46 + Double(m.2.count) * 4, y + 8), text: m.2, size: 14, color: .white)) }
+            } else {
+                let dir = m.1 > m.0 ? 1.0 : -1.0
+                out.append(.arrow(from: Pt(xs[m.0] + dir * 3, y), to: Pt(xs[m.1] - dir * 3, y), color: mc))
+                if !m.2.isEmpty {
+                    let w = abs(xs[m.1] - xs[m.0])
+                    out.append(.text(at: Pt((xs[m.0] + xs[m.1]) / 2, y - 13), text: m.2, size: min(16, textSize(m.2, width: w)), color: .white))
+                }
+            }
+        }
+        return out
     }
 }

@@ -80,3 +80,59 @@ import Testing
         #expect(PromptBuilder.systemPrompt.contains("<draw>"))
     }
 }
+
+@Suite struct DrawStreamingTests {
+    @Test func emitsEachShapeAsItIsWritten() {
+        var x = DrawExtractor()
+        let a = #"<draw>{"target":"board","clear":true,"shapes":[{"type":"box","rect":[1,2,3,4]},{"type":"ci"#
+        let r1 = x.process(a)
+        #expect(r1.visible.isEmpty)
+        #expect(r1.newCommands == [DrawCommand(target: .board, clear: true, shapes: [.box(rect: DRect(1, 2, 3, 4), color: .yellow)])])
+        let b = a + #"rcle","center":[5,6],"radius":7}"#
+        let r2 = x.process(b)
+        #expect(r2.newCommands == [DrawCommand(target: .board, clear: false, shapes: [.circle(center: Pt(5, 6), radius: 7, color: .yellow)])])
+        let c = b + #",{"type":"number","at":[1,1],"n":3}]}</draw> 설명"#
+        let r3 = x.process(c)
+        #expect(r3.visible == " 설명")
+        #expect(r3.newCommands == [DrawCommand(target: .board, clear: false, shapes: [.number(at: Pt(1, 1), n: 3, color: .yellow)])])
+        #expect(x.process(c + " 끝.").newCommands.isEmpty)   // 다시 안 그림
+    }
+    @Test func waitsForTargetBeforeStreaming() {
+        var x = DrawExtractor()
+        #expect(x.process(#"<draw>{"shapes":[{"type":"box","rect":[1,2,3,4]},"#).newCommands.isEmpty)
+        let r = x.process(#"<draw>{"shapes":[{"type":"box","rect":[1,2,3,4]}],"target":"board"}</draw>"#)
+        #expect(r.newCommands.count == 1 && r.newCommands[0].target == .board)
+    }
+    @Test func bracesInsideStringsDontConfuse() {
+        var x = DrawExtractor()
+        let r = x.process(#"<draw>{"target":"screen","shapes":[{"type":"text","at":[1,1],"text":"a}b{"},{"type":"bo"#)
+        #expect(r.newCommands.first?.shapes == [.text(at: Pt(1, 1), text: "a}b{", size: 18, color: .yellow)])
+    }
+}
+
+@Suite struct DrawLayoutTests {
+    @Test func flowPlacesBoxesAndArrows() throws {
+        let c = try DrawCommand.decode(#"{"target":"board","shapes":[{"type":"flow","steps":["입력","처리","출력"]}]}"#)
+        let boxes = c.shapes.compactMap { if case .box(let r, _) = $0 { return r } else { return nil } }
+        let arrows = c.shapes.filter { if case .arrow = $0 { return true } else { return false } }
+        #expect(boxes.count == 3 && arrows.count == 2)
+        #expect(boxes[0].x < boxes[1].x && boxes[1].x < boxes[2].x)
+        #expect(boxes.allSatisfy { $0.x >= 0 && $0.x + $0.w <= 720 && $0.y >= 0 && $0.y + $0.h <= 440 })
+    }
+    @Test func flowWrapsAfterFour() throws {
+        let c = try DrawCommand.decode(#"{"target":"board","shapes":[{"type":"flow","steps":["1","2","3","4","5","6"]}]}"#)
+        let boxes = c.shapes.compactMap { if case .box(let r, _) = $0 { return r } else { return nil } }
+        #expect(boxes.count == 6 && boxes[4].y > boxes[0].y)
+        #expect(abs(boxes[4].x - boxes[3].x) < 1)   // 지그재그: 5번째는 4번째 바로 아래
+        #expect(boxes[5].x < boxes[4].x)
+        #expect(boxes.allSatisfy { $0.y + $0.h <= 440 })
+    }
+    @Test func seqDrawsMessagesInOrder() throws {
+        let c = try DrawCommand.decode(#"{"target":"board","shapes":[{"type":"seq","actors":["Client","Server"],"messages":[["Client","Server","SYN"],["Server","Client","SYN-ACK"],["Client","Server","ACK"]]}]}"#)
+        let arrows = c.shapes.compactMap { if case .arrow(let f, let t, _) = $0 { return (f, t) } else { return nil } }
+        #expect(arrows.count == 3)
+        #expect(arrows[0].0.x < arrows[0].1.x && arrows[1].0.x > arrows[1].1.x)   // 오른쪽, 왼쪽, 오른쪽
+        #expect(arrows[0].0.y < arrows[1].0.y && arrows[1].0.y < arrows[2].0.y)
+        #expect(arrows.allSatisfy { $0.0.y <= 440 })
+    }
+}
