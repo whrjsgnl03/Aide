@@ -384,13 +384,17 @@
   @media (max-width: 860px) { #hicCanvas .hc-beat h2 { font-size: 34px; } #hicCanvas .hc-beat { width: 360px; } }
   @media (max-width: 600px) { .chaps { grid-template-columns: 1fr; } }
 
-  /* ── 비교 ── */  /* ── 비교 ── */
+  /* ── 비교 ── */
   .plainpanel { padding-top: 24px; padding-bottom: 24px; }
+  #compare.cmp-pinned { padding: 0; }
+  #compare.cmp-pinned .cmp-pin { position: sticky; top: 0; min-height: 100vh; display: flex; align-items: center; }
   .cmp { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
-  .cmp > div { padding: 28px; border-radius: 24px; background: rgba(255,255,255,.045); border: 1px solid rgba(255,255,255,.1); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+  .cmp > div { padding: 28px; border-radius: 24px; background: rgba(255,255,255,.045); border: 1px solid rgba(255,255,255,.1); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); will-change: transform, opacity; }
   .cmp b { font-size: 20px; } .cmp p { margin: 10px 0 0; color: var(--soft); font-size: 16px; line-height: 1.6; }
-  .cmp .me { background: linear-gradient(140deg, rgba(84,204,219,.14), rgba(143,120,245,.18), rgba(245,133,194,.12)); border-color: rgba(255,255,255,.18); }
+  .cmp .me { background: linear-gradient(140deg, rgba(84,204,219,.14), rgba(143,120,245,.18), rgba(245,133,194,.12)); border-color: rgba(255,255,255,.18); transition: box-shadow .5s, border-color .5s; }
+  .cmp .me.lit { border-color: rgba(143,120,245,.55); box-shadow: 0 22px 60px -16px rgba(143,120,245,.45), inset 0 1px 0 rgba(255,255,255,.35); }
   .cmp .me b { background: var(--rim); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .sr-ready [data-sr], .sr-ready #compare h2, .sr-ready #compare .cmp > div { opacity: 0; will-change: transform, opacity; }
   .prerelease { display: inline-block; margin: 0 0 14px; padding: 6px 14px; border-radius: 999px; font-size: 13px; color: #ffd78a; background: rgba(254,188,46,.1); border: 1px solid rgba(254,188,46,.3); }
   .prerelease[hidden] { display: none; }
   @media (max-width: 500px) { .download .meta { display: none; } .download { padding: 15px 24px; } }
@@ -491,14 +495,14 @@
   </div>
 </section>
 
-<section id="compare"><div class="panel plainpanel">
+<section id="compare"><div class="cmp-pin"><div class="panel plainpanel">
   <h2 data-t="c.title">뭐가 달라요?</h2>
   <div class="cmp">
     <div><b data-t="c.1t">Siri</b><p data-t="c.1p">정해진 일(타이머, 메시지, 앱 열기)을 해요. 지금 보는 화면 속 버튼을 대신 누르진 못해요.</p></div>
     <div><b data-t="c.2t">AI 챗봇 앱</b><p data-t="c.2p">대화창에서 똑똑하게 답해요. 그 답을 실제로 옮기고 누르는 건 대부분 내 몫이에요.</p></div>
     <div class="me"><b data-t="c.3t">Aide</b><p data-t="c.3p">어떤 앱에서든 ⌥ 하나로 불러서, 보고 있는 화면에서 바로 누르고·입력하고·그려요. 쓰던 구독으로요.</p></div>
   </div>
-</div></section>
+</div></div></section>
 
 <section id="install"><div class="glass panel install">
   <div>
@@ -703,6 +707,7 @@ applyLang();
 <script src="aide-web.js"></script>
 <script src="story-canvas.js"></script>
 <script src="install-canvas.js"></script>
+<script src="scroll-reveal.js"></script>
 <script src="auto-scroll.js"></script>
 </body>
 </html>

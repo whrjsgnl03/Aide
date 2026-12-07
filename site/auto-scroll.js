@@ -10,6 +10,7 @@
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   const storyEl = document.getElementById("story");
+  const compareEl = document.getElementById("compare");
   const installEl = document.getElementById("install");
 
   let active = false;
@@ -32,17 +33,18 @@
     btn.tabIndex = visible ? 0 : -1;
   }
 
-  function inCanvasRange(el, activeClass) {
-    if (!el || !document.documentElement.classList.contains(activeClass)) return false;
+  function inPinnedRange(el, activeClass) {
+    if (!el) return false;
+    if (activeClass && !document.documentElement.classList.contains(activeClass) && !el.classList.contains(activeClass)) return false;
     const r = el.getBoundingClientRect();
-    // 고정 캔버스 애니메이션이 화면에 걸려 있는 구간
     return r.top <= 40 && r.bottom >= innerHeight + 40;
   }
 
   function targetSpeed() {
     // HTML-in-Canvas 구간(장면당 2.9~3.3 화면 높이)은 장면당 약 3.2~3.5초로 경쾌하게 진행
-    if (inCanvasRange(storyEl, "hic-on")) return innerHeight * 0.95;
-    if (inCanvasRange(installEl, "hic-install-on")) return innerHeight * 0.9;
+    if (inPinnedRange(storyEl, "hic-on")) return innerHeight * 0.95;
+    if (inPinnedRange(compareEl, "cmp-pinned")) return innerHeight * 0.45;
+    if (inPinnedRange(installEl, "hic-install-on")) return innerHeight * 0.9;
     // 일반 읽기 구간
     return 280;
   }

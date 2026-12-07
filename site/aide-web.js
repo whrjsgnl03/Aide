@@ -159,7 +159,10 @@
         T("개인이 만든 앱이라 아직 Apple 공증 전이에요. 서명은 되어 있고 코드는 전부 공개돼 있어요.",
           "It's made by one person and isn't notarized yet. It is signed, and all the code is public.")) },
     { k: ["시리", "siri", "챗gpt", "chatgpt", "차이", "달라", "다른점", "different", "vs", "비교"], async run() {
-        const me = $("#compare .me"); await go(me); await point(me); draw(me, "box");
+        const me = $("#compare .me");
+        if (window.aideCompare) { scrollTo({ top: window.aideCompare.top(), behavior: reduce ? "auto" : "smooth" }); await settle(); }
+        else await go(me);
+        await point(me); draw(me, "box");
         return T("Siri는 정해진 일만, 챗봇은 대화창 안에서만 해요. Aide는 지금 보고 있는 화면에서 직접 누르고 입력해요 — 지금처럼요.",
                  "Siri does set tasks; chatbots stay in their window. Aide clicks and types right in the screen you're looking at — like it's doing now."); } },
     { k: ["권한", "안전", "보안", "개인정보", "privacy", "safe", "secur", "permission", "데이터", "data"], async run() {
