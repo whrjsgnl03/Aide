@@ -671,6 +671,8 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
 
 63. **말을 걸면 그림이 지워짐** (사용자: "말을 걸면 그림이 지워지네 이거 불편하다 수정해줘"): `SessionController` 의 `listeningStarted`(인자 `keepDrawings` 없앰)·`startTyping`·질문 보내기에서 `onClearDrawings` 뺌. 지우는 길: ✕ 그림 지우기·Esc·텍스트 창 ✕·AI 의 clear. 지시문(한·영)에 그림이 남는다는 것과 clear 쓰는 법. 테스트 2개 바꿈(`listeningKeepsDrawings`, `newQuestionKeepsDrawings`), 297개 통과. 정식 설치·재시작, DMG. 미확인: 실제로 그림 띄운 채 말 걸기, AI 가 바꿀 때 clear:true 를 잘 쓰는지.
 
+64. **이어폰 연결 순간 또 먹먹** (사용자: "씨벌꺼 또 먹먹하네"): 이어폰 연결 전엔 호출어가 '기본 입력'(그때 내장 마이크)을 따라가는 AVAudioEngine 이었는데, Buds 가 붙자 기본 입력이 Buds 로 바뀌며 엔진이 **다시 연결되기 전 2초 동안 저절로 Buds 마이크로 옮겨 감** → 통화 모드(16kHz)로 바뀐 뒤 마이크를 놔도 16kHz 에 머묾. 고침: `AudioDevicePicker.builtInForWake()` — 기본 입력이 내장이거나 블루투스면 **항상 내장 마이크를 장치 지정으로**(`BuiltInMicCapture`) 연다(USB 마이크 같은 걸 기본으로 골랐을 때만 기본 입력). 이어폰 없을 때 '조용하면 이어폰으로' 전환 반복 막음. 검증: 테스트 297개, 정식 설치·재시작 후 'MacBook Pro 마이크 (내장 마이크 직접, 이어폰 음질 보호)', `pmset` 에 Aide 는 BuiltInMicrophoneDevice 만, Buds 출력 16000→44100Hz 로 돌아옴. 참고: ⌥ 누르고 말하기는 사용자 뜻대로 누르는 동안만 기본(이어폰) 마이크 — 떼고 1~2초 먹먹할 수 있음. 미확인: 이어폰을 새로 연결하는 순간 실제로 안 먹먹해지는지(사용자 확인).
+
 ### 2026-12-07 (Gemini 4 Neon)
 1. **배포 사이트 첫 화면 레이아웃·다운로드 버튼·스크롤 안내 추가** (사용자 요청: 알림 받기 → 다운로드 버튼, 첫 화면 요소 조금 내리기, 아래 "스크롤을 통해 설명 듣기" + 화살표)
    - 수정: `site/index.html`

@@ -160,13 +160,15 @@ final class WakeWordListener {
         // 기본 마이크가 블루투스(이어폰)일 때:
         //  - 다른 앱이 소리를 내는 중(음악·영상)이면 내장 마이크 — 이어폰 마이크를 열면 통화 모드로 바뀌어 음질이 망가진다
         //  - 조용하면(설정이 켜져 있을 때) 이어폰 마이크 — 맥에서 멀리 떨어져도 "하이 에이드"가 들린다
-        if let builtIn = AudioDevicePicker.builtInFallbackIfBluetooth() {
+        if AudioDevicePicker.builtInFallbackIfBluetooth() != nil, let builtIn = AudioDevicePicker.builtInMic() {
             if wantBuiltIn() { startBuiltIn(builtIn); return }
             startDefaultEngine(label: L("\(AudioDevicePicker.defaultInputName()) (이어폰 마이크 — 소리 나면 내장으로)",
                                         "\(AudioDevicePicker.defaultInputName()) (earbuds — switches to built-in when audio plays)"),
                                mode: .earbuds)
             return
         }
+        // 기본 입력이 내장 마이크여도 장치를 직접 지정해 연다 — 나중에 이어폰이 붙어도 따라가지 않게
+        if let mic = AudioDevicePicker.builtInForWake() { startBuiltIn(mic); return }
         startDefaultEngine(label: AudioDevicePicker.defaultInputName(), mode: .defaultInput)
     }
 
@@ -206,7 +208,7 @@ final class WakeWordListener {
         startRetries = 0
         vad.reset()
         startTimer()
-        AideLog.write("wake: 호출어 대기 시작 — \(dev.name) (이어폰 음질 보호)")
+        AideLog.write("wake: 호출어 대기 시작 — \(dev.name) (내장 마이크 직접\(AudioDevicePicker.builtInFallbackIfBluetooth() != nil ? ", 이어폰 음질 보호" : ""))")
     }
 
     private func startDefaultEngine(label: String, mode: MicMode) {
@@ -288,7 +290,7 @@ final class WakeWordListener {
             // 소리가 나기 시작 → 바로 내장 마이크로 (이어폰을 음악 모드로 돌려준다)
             quietSince = nil
             switchMic(reason: playing ? "다른 앱 소리 재생" : "이어폰으로 부르기 꺼짐")
-        } else if mode == .builtIn, AideSettings.earbudsWake, !playing {
+        } else if mode == .builtIn, AideSettings.earbudsWake, !playing, AudioDevicePicker.builtInFallbackIfBluetooth() != nil {
             // 3초 넘게 조용하면 이어폰 마이크로 (멀리서도 부를 수 있게)
             if let q = quietSince {
                 if t - q >= 3 { quietSince = nil; switchMic(reason: "소리 멈춤") }

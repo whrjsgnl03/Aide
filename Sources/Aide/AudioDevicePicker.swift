@@ -15,10 +15,24 @@ enum AudioDevicePicker {
     /// 기본 입력이 이미 내장·USB 마이크이거나 내장 마이크가 없으면 nil (시스템 기본 사용).
     static func builtInFallbackIfBluetooth() -> Choice? {
         guard let def = defaultInputDevice(), isBluetooth(def) else { return nil }
+        return builtInMic()
+    }
+
+    /// 맥 내장 마이크
+    static func builtInMic() -> Choice? {
         for id in allDevices() where isAlive(id) && hasInputChannels(id) && transportType(of: id) == kAudioDeviceTransportTypeBuiltIn {
             return Choice(id: id, name: deviceName(of: id))
         }
         return nil
+    }
+
+    /// 호출어를 맥 내장 마이크로 직접 들어야 하나: 기본 입력이 내장이거나 블루투스일 때.
+    /// (기본 입력을 따라가는 엔진은 이어폰이 연결되는 순간 저절로 이어폰 마이크로 옮겨 가 통화 모드로 만든다)
+    /// 사용자가 USB 마이크 같은 걸 기본으로 골랐으면 nil → 그 마이크를 쓴다
+    static func builtInForWake() -> Choice? {
+        guard let mic = builtInMic() else { return nil }
+        guard let def = defaultInputDevice() else { return mic }
+        return def == mic.id || isBluetooth(def) ? mic : nil
     }
 
     static func defaultInputName() -> String {
