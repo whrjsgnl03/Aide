@@ -7,6 +7,8 @@ final class BuiltInMicCapture: NSObject, AVCaptureAudioDataOutputSampleBufferDel
     private let session = AVCaptureSession()
     private let queue = DispatchQueue(label: "com.chogunhwy.Aide.builtin-mic", qos: .userInitiated)
     private var onBuffer: ((AVAudioPCMBuffer) -> Void)?
+    private var cachedDesc: CMFormatDescription?
+    private var cachedFormat: AVAudioFormat?
 
     func start(uid: String, onBuffer: @escaping (AVAudioPCMBuffer) -> Void) -> Bool {
         guard let dev = AVCaptureDevice(uniqueID: uid) ?? AVCaptureDevice.default(for: .audio),
@@ -35,11 +37,20 @@ final class BuiltInMicCapture: NSObject, AVCaptureAudioDataOutputSampleBufferDel
     func stop() {
         session.stopRunning()
         onBuffer = nil
+        cachedDesc = nil
+        cachedFormat = nil
     }
 
     func captureOutput(_ output: AVCaptureOutput, didOutput sb: CMSampleBuffer, from connection: AVCaptureConnection) {
         guard let desc = CMSampleBufferGetFormatDescription(sb) else { return }
-        let fmt = AVAudioFormat(cmAudioFormatDescription: desc)
+        let fmt: AVAudioFormat
+        if let cDesc = cachedDesc, let cFmt = cachedFormat, CMFormatDescriptionEqual(cDesc, otherFormatDescription: desc) {
+            fmt = cFmt
+        } else {
+            fmt = AVAudioFormat(cmAudioFormatDescription: desc)
+            cachedDesc = desc
+            cachedFormat = fmt
+        }
         let frames = AVAudioFrameCount(CMSampleBufferGetNumSamples(sb))
         guard frames > 0, let buf = AVAudioPCMBuffer(pcmFormat: fmt, frameCapacity: frames) else { return }
         buf.frameLength = frames

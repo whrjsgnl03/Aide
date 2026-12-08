@@ -216,8 +216,9 @@ enum Tone {
 
 /// 뒤에 천천히 떠다니는 빛 (웹사이트 .aurora 와 같은 색)
 struct Aurora: View {
+    @State private var windowVisible = true
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 20)) { tl in
+        TimelineView(.animation(minimumInterval: 1.0 / 12, paused: !windowVisible)) { tl in
             let t = tl.date.timeIntervalSinceReferenceDate
             Canvas { ctx, size in
                 let blobs: [(Color, Double, Double, Double, Double)] = [
@@ -232,8 +233,28 @@ struct Aurora: View {
                 }
             }
         }
+        .onWindowVisibilityChange { windowVisible = $0 }
         .ignoresSafeArea()
         .allowsHitTesting(false)
+    }
+}
+
+/// 생각하는 중 점 3개 (15fps, 창이 안 보이면 멈춤)
+private struct ThinkingDots: View {
+    let label: String
+    @State private var windowVisible = true
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 15, paused: !windowVisible)) { tl in
+            let t = tl.date.timeIntervalSinceReferenceDate
+            HStack(spacing: 8) {
+                ForEach(0..<3, id: \.self) { i in
+                    Circle().fill(Tone.flow).frame(width: 5, height: 5)
+                        .opacity(0.3 + 0.7 * max(0, sin(t * 4 - Double(i) * 0.7)))
+                }
+                Text(label).font(.system(size: 12)).foregroundStyle(Tone.soft)
+            }
+        }
+        .onWindowVisibilityChange { windowVisible = $0 }
     }
 }
 
@@ -586,16 +607,7 @@ struct ChatPane: View {
             default: return L("생각하는 중…", "Thinking…")
             }
         }()
-        return TimelineView(.animation) { tl in
-            let t = tl.date.timeIntervalSinceReferenceDate
-            HStack(spacing: 8) {
-                ForEach(0..<3) { i in
-                    Circle().fill(Tone.flow).frame(width: 5, height: 5)
-                        .opacity(0.3 + 0.7 * max(0, sin(t * 4 - Double(i) * 0.7)))
-                }
-                Text(s).font(.system(size: 12)).foregroundStyle(Tone.soft)
-            }
-        }
+        return ThinkingDots(label: s)
     }
 
     private var inputBar: some View {

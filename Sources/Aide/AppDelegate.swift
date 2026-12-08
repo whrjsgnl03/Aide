@@ -192,7 +192,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                             || UserDefaults.standard.bool(forKey: Onboarding.doneKey))
         let env0 = ProcessInfo.processInfo.environment
         let automated0 = env0["AIDE_ASK"] != nil || env0["AIDE_TEXTVIEW"] != nil || env0["AIDE_TYPE"] != nil
-            || env0["AIDE_NOWAKE"] != nil || env0["AIDE_WAKE_AUDIO"] != nil
+            || env0["AIDE_NOWAKE"] != nil || env0["AIDE_WAKE_AUDIO"] != nil || env0["AIDE_SHOW_ORB"] != nil
         // 처음이면 설정 도우미가 권한을 하나씩 안내한다 (시스템 창을 한꺼번에 띄우지 않는다)
         let onboarding = !automated0 && Onboarding.shouldShowAtLaunch()
         if !onboarding { Permissions.requestAll() }
@@ -390,6 +390,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// 개발용: AIDE_ASK="질문" 으로 실행하면 말한 것처럼 흘려보내고, 상태를 로그로 남긴다
     private func debugAskIfRequested() {
+        // 개발용: 대기 상태 물방울만 띄워서 CPU·겉모습 확인 (포커스 안 가져감)
+        if ProcessInfo.processInfo.environment["AIDE_SHOW_ORB"] != nil {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+                guard let self else { return }
+                self.orbPinned = true
+                self.bubble.windowShadow = false
+                self.bubble.show()
+            }
+        }
         // 개발용: 키보드 포커스를 가져가지 않고 텍스트 모드 화면만 띄운다 (스크린샷 확인용)
         if let q = ProcessInfo.processInfo.environment["AIDE_TEXTVIEW"] {
             DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in

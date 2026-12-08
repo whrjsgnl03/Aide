@@ -54,4 +54,35 @@ import Testing
             #expect(r > 0.6 && r < 1.4)
         }
     }
+    @Test func freeDecayMatchesAcrossFrameRates() {
+        // 12fps / 30fps / 60fps 모두 같은 시간(1초)이 흐르면 진동 위상과 에너지가 같다
+        var p12 = DropletPhysics(), p30 = DropletPhysics(), p60 = DropletPhysics()
+        p12.tap(angle: 0.4, strength: 1)
+        p30.tap(angle: 0.4, strength: 1)
+        p60.tap(angle: 0.4, strength: 1)
+        for _ in 0..<12 { p12.step(dt: 1.0 / 12, drive: 0) }
+        for _ in 0..<30 { p30.step(dt: 1.0 / 30, drive: 0) }
+        for _ in 0..<60 { p60.step(dt: 1.0 / 60, drive: 0) }
+        #expect(abs(p12.cosCoef(2) - p60.cosCoef(2)) < 1e-6)
+        #expect(abs(p30.cosCoef(2) - p60.cosCoef(2)) < 1e-6)
+        #expect(abs(p12.energy - p60.energy) < 1e-6)
+        #expect(abs(p30.energy - p60.energy) < 1e-6)
+    }
+    @Test func drivenEnergyMatchesAcrossFrameRates() {
+        // 같은 drive 로 20초 돌렸을 때 12fps 와 60fps 의 평균 출렁임 에너지가 비슷한 범위
+        func averageEnergy(fps: Int) -> Double {
+            var p = DropletPhysics()
+            let dt = 1.0 / Double(fps)
+            var sum = 0.0
+            let total = fps * 20
+            for _ in 0..<total {
+                p.step(dt: dt, drive: 6)
+                sum += p.energy
+            }
+            return sum / Double(total)
+        }
+        let e12 = averageEnergy(fps: 12)
+        let e60 = averageEnergy(fps: 60)
+        #expect(e12 > e60 * 0.5 && e12 < e60 * 2.0)
+    }
 }

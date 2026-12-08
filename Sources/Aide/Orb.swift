@@ -52,12 +52,13 @@ struct OrbView: View {
     @State private var bounce: CGFloat = 1
     /// 마지막으로 건드린 시각 (물방울이 출렁였다가 가라앉는다)
     @State private var pokedAt: Double = 0
+    @State private var windowVisible = true
 
     private var small: Bool { size < 40 }
 
     var body: some View {
         if !small, LogoGlyph.image(for: provider) != nil {
-            LiquidOrb(provider: provider, state: effectiveState, model: model, size: size, pokedAt: pokedAt)
+            LiquidOrb(provider: provider, state: effectiveState, model: model, size: size, pokedAt: pokedAt, hover: hover)
                 .scaleEffect(bounce)
                 .onContinuousHover { phase in
                     if case .active(let p) = phase, !hover {
@@ -73,13 +74,26 @@ struct OrbView: View {
                     pokedAt = Date.timeIntervalSinceReferenceDate
                     if let onTap { DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { onTap() } }   // 튀는 모습을 잠깐 보여 준 뒤
                 })
+        } else if small, let glyph = LogoGlyph.image(for: provider) {
+            // 작은 목록·헤더 아이콘은 움직이지 않으므로 TimelineView 없이 정적으로 그린다
+            ZStack {
+                Canvas { ctx, sz in drawDisc(&ctx, CGPoint(x: sz.width / 2, y: sz.height / 2), sz) }
+                Image(nsImage: glyph)
+                    .resizable().interpolation(.high)
+                    .frame(width: size * 0.52, height: size * 0.52)
+            }
+            .frame(width: size, height: size)
         } else {
             legacyBody
         }
     }
 
+    private var legacyInterval: TimeInterval {
+        (effectiveState == .idle && !hover) ? (1.0 / 12) : (1.0 / 30)
+    }
+
     private var legacyBody: some View {
-        TimelineView(.animation) { tl in
+        TimelineView(.animation(minimumInterval: legacyInterval, paused: !windowVisible)) { tl in
             let t = tl.date.timeIntervalSinceReferenceDate
             let st = effectiveState
             let m = motion(st, t)
@@ -117,6 +131,7 @@ struct OrbView: View {
             .scaleEffect((hover ? 1.08 : 1) * bounce)
         }
         .frame(width: size, height: size)
+        .onWindowVisibilityChange { windowVisible = $0 }
         .onContinuousHover { phase in
             guard !small else { return }
             withAnimation(.spring(response: 0.35, dampingFraction: 0.6)) {
@@ -177,7 +192,7 @@ struct OrbView: View {
 
     /// 일렁이는 물방울 테두리: 반지름에 속도가 다른 물결 여러 개를 더해 부드러운 닫힌 곡선으로
     private func blob(_ c: CGPoint, _ r: CGFloat, _ t: Double, _ amp: CGFloat) -> Path {
-        let n = 120
+        let n = 64
         var pts: [CGPoint] = []
         for i in 0..<n {
             let th = Double(i) / Double(n) * 2 * .pi

@@ -633,9 +633,10 @@ private struct Check: View {
 /// 진행만큼 차오르는 물방울 (물결이 살랑인다)
 private struct FillingDrop: View {
     let progress: Double
+    @State private var windowVisible = true
 
     var body: some View {
-        TimelineView(.animation) { tl in
+        TimelineView(.animation(minimumInterval: 1.0 / 24, paused: !windowVisible)) { tl in
             let t = tl.date.timeIntervalSinceReferenceDate
             Canvas { ctx, size in
                 let drop = Self.dropPath(in: CGRect(origin: .zero, size: size))
@@ -664,6 +665,7 @@ private struct FillingDrop: View {
                 ctx.stroke(drop, with: .color(.primary.opacity(0.18)), lineWidth: 1.5)
             }
         }
+        .onWindowVisibilityChange { windowVisible = $0 }
         .animation(.easeInOut(duration: 0.6), value: progress)
     }
 

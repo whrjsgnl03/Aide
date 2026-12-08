@@ -284,13 +284,25 @@ final class WakeWordListener {
     private func checkPlayback() {
         guard enabled, !suspended, isRunning, !stateMachine.isCapturing,
               let mode = micMode, mode != .defaultInput else { return }
+        if mode == .earbuds, !AideSettings.earbudsWake {
+            quietSince = nil
+            switchMic(reason: "이어폰으로 부르기 꺼짐")
+            return
+        }
+        if mode == .builtIn {
+            // 이어폰 호출어가 꺼져 있거나 블루투스 이어폰이 없으면 재생 감지를 돌릴 필요가 없다
+            guard AideSettings.earbudsWake, AudioDevicePicker.builtInFallbackIfBluetooth() != nil else {
+                quietSince = nil
+                return
+            }
+        }
         let playing = AudioDevicePicker.otherAppsPlayingAudio()
         let t = now()
-        if mode == .earbuds, playing || !AideSettings.earbudsWake {
+        if mode == .earbuds, playing {
             // 소리가 나기 시작 → 바로 내장 마이크로 (이어폰을 음악 모드로 돌려준다)
             quietSince = nil
-            switchMic(reason: playing ? "다른 앱 소리 재생" : "이어폰으로 부르기 꺼짐")
-        } else if mode == .builtIn, AideSettings.earbudsWake, !playing, AudioDevicePicker.builtInFallbackIfBluetooth() != nil {
+            switchMic(reason: "다른 앱 소리 재생")
+        } else if mode == .builtIn, !playing {
             // 3초 넘게 조용하면 이어폰 마이크로 (멀리서도 부를 수 있게)
             if let q = quietSince {
                 if t - q >= 3 { quietSince = nil; switchMic(reason: "소리 멈춤") }

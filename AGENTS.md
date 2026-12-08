@@ -62,7 +62,7 @@ Aide는 사용자가 직접 만든 **macOS 메뉴바 음성 비서**다. "자비
 - AppKit + SwiftUI. `LSUIElement` 메뉴바 앱 (Dock 아이콘 없음).
 - 음성 인식: `SFSpeechRecognizer` ko-KR, 기기 내 인식. 오디오: `AVAudioEngine`(듣는 동안만 생성, 끝나면 버림).
 - 음성 출력(TTS): 맥 기본 목소리 / OpenAI TTS / **Gemini TTS(스트리밍)** / 로컬 Supertonic.
-- 테스트: **swift-testing** (`import Testing`, `@Test`, `#expect`). 현재 **286개 테스트, 64개 스위트**.
+- 테스트: **swift-testing** (`import Testing`, `@Test`, `#expect`). 현재 **299개 테스트, 68개 스위트**.
 - 서명: 로그인 키체인의 자체 서명 인증서 **"Aide Self Sign"** → 다시 빌드해도 macOS 권한(손쉬운 사용·마이크 등)이 유지된다.
 
 ---
@@ -197,6 +197,7 @@ open ~/Applications/Aide.app
 | `AIDE_TEXTVIEW="…"` | 텍스트 창으로 열기 |
 | `AIDE_TYPE=1` | 입력칸 포커스 시험 |
 | `AIDE_WAKE_AUDIO="경로"` | 오디오 파일을 실제 `WakeWordListener` + 온디바이스 `SFSpeechRecognizer` 로 주입 (`AIDE_WAKE_DRYRUN=1` 이면 AI 호출 생략) |
+| `AIDE_SHOW_ORB=1` | 대기 상태 물방울만 띄워서 CPU·겉모습 확인 (포커스 안 가져감, 호출어 설정은 그대로) |
 
 예시 (답 소리 끄고, Claude로 시험):
 ```bash
@@ -286,6 +287,11 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
   - 마이크 소리가 갑자기 커지면(음절 시작, 직전 대비 +0.18 이상) `OrbModel.setLevel`이 무작위 각도로 tap(세기 `상승폭×4.5`, 최대 2.2). 대기 중 tap은 최근 4개만 남긴다.
   - 누르면 그 각도로 tap(1.8), 마우스가 닿으면 tap(0.7), 끌어서 옮기면 반대쪽으로 push.
 - 사용자 반응 이력: "조잡하다" → 물방울 → "더 인터렉티브" → "더 복잡하게" → "진짜 물 파동 자료로" → "**강하게 출렁이게**"(현재).
+- **성능·프레임레이트 최적화**(2026-12-08~):
+  - `LiquidOrb` `TimelineView`는 상태에 따라 가변 FPS로 동작한다: 대기+포인터 멀 때 **12fps**, 말하기·작업·듣기·생각·호버·포인터 접근·찌르기 직후(1.5초)·드래그 중 **30fps**, 창이 숨겨지거나 가려지면(`WindowVisibilityObserver`, `occlusionState` + `isVisible` KVO) **완전 정지(`.paused`)**.
+  - `DropletPhysics.step(dt:drive:)`는 `dt`를 1/60초 단위로 분할 적분하고 백색잡음 세기를 `√(refDt/chunkDt)`로 보정해 프레임레이트가 달라져도 진동 속도·감쇠·출렁임 크기가 동일하다.
+  - `DropletShape` 정점 128 → 64개 + 프레임당 1회 `Path` 사전 계산 재사용, `DropletBlur`를 제외한 그라데이션·빛무늬·테두리·로고 레이어는 `.drawingGroup()`으로 Metal GPU 합성.
+  - 기타 `TimelineView`도 전부 프레임 제한·가림 정지 적용: `OrbView` 작은 아이콘(size<40)은 정적 뷰(`TimelineView` 제거), `legacyBody` 12/30fps + 64점, `MainWindow.Aurora` 12fps, `ThinkingDots` 15fps, `Onboarding.FillingDrop` 24fps.
 - `OrbModel.pointer` 클로저는 창이 만들어지기 전에도 불린다 → `bubble`/`session`이 nil일 수 있음(실제로 시작 즉시 죽는 버그가 있었다).
 
 ### 8.6 목소리
@@ -715,4 +721,13 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
     - 추가: 실제 앱 오프스크린 렌더(`--render-main ... --sample`, 1280px 리사이즈) 6장 — `site/assets/main-{auto,activity,settings}-{ko,en}.png` (`chat` 탭은 실제 사용자 대화가 포함돼 제외·삭제).
     - 수정: `site/index.html`(`#workspace` v1.1 유리판 섹션 + 3탭 실제 스크린샷 전환 + 2×2 핵심 설명 + 한/영 문구), `site/scroll-reveal.js`(`#workspace` 글래스 패널 동일 등장 적용), `site/aide-web.js`(루틴/예약·한 일/되돌리기·메인 창/메뉴바 숨기기 질문 응답 추가), `site/auto-scroll.js`(`#wsTabs` 클릭 시 자동 스크롤 정지), `site/assets/og.png`(v1.1.0 최신 첫 화면 1200×630으로 갱신), `README.md` / `README.ko.md`(v1.1 하이라이트·메인 창 스크린샷·단축키 `⌘O`/`⌘,`·메뉴 참고 반영).
     - 검증: `node --check` 통과, Chrome DevTools로 `#workspace` 글래스 등장·탭 전환·영어 이미지 전환·예외 0건 확인 및 캡처 육안 검수. Vercel 배포 및 GitHub 커밋·푸시.
+13. **대기 상태 CPU 사용량 대폭 절감 (47% → 6~7%)** (사용자: "가만히 있는데도 CPU를 35~46% 먹는다")
+    - 원인: ① `LiquidOrb.swift:101` 등 `TimelineView(.animation)`이 프레임 제한 없이 최대 120Hz로 CoreGraphics CPU 그리기를 반복(전체 샘플의 ~56.5%, `CABackingStoreUpdate_` 21.9%) ② `DropletShape` 128점 경로를 프레임당 6번 중복 계산 ③ `ChatView` 작은 아이콘·`MainWindow`·`Onboarding`도 제한 없는 `TimelineView` ④ `WakeWordListener.checkPlayback()`이 이어폰이 없거나 `earbudsWake`가 꺼진 상태에서도 0.5초마다 `AudioDevicePicker.otherAppsPlayingAudio()`를 호출(약 2.4%).
+    - 수정:
+      - `Sources/AideCore/DropletPhysics.swift`: `dt` 1/30s 상한 제거(최대 0.25s) + 1/60s 단위 분할 적분 + `√(refDt/chunkDt)` 잡음 분산 보정으로 12fps·30fps·60fps 속도·진폭 완전 동일화. `DropletPhysicsTests.swift`에 프레임레이트 불변 테스트 2건 추가.
+      - `Sources/Aide/LiquidOrb.swift`: `WindowVisibilityObserver`(`occlusionState`·최소화·닫힘·`isVisible` KVO) 추가, 가변 FPS `TimelineView`(대기 12fps / 말하기·작업·듣기·생각·호버·포인터 접근·찌르기 직후 1.5초·드래그 30fps / 숨김·가려짐 `.paused`), `DropletShape` 128→64점 + 프레임당 1회 `Path` 캐싱, `DropletBlur` 제외 레이어 `.drawingGroup()` Metal GPU 합성.
+      - `Sources/Aide/Orb.swift`, `MainWindow.swift`, `Onboarding.swift`: `ChatView` 작은 아이콘 정적 렌더(TimelineView 제거), `legacyBody` 12/30fps + 64점, `Aurora` 12fps + 가림 정지, `ThinkingDots` 15fps + 가림 정지, `FillingDrop` 24fps + 가림 정지.
+      - `Sources/Aide/WakeWordListener.swift`, `BuiltInMicCapture.swift`: `BuiltInMicCapture`는 `"하이 에이드"` 호출어가 켜져 있을 때만 동작(끄면 미실행, Option 길게 누르기는 별도 `SpeechInput`으로 독립). 이어폰 호출어 꺼짐/이어폰 미연결 시 `otherAppsPlayingAudio()` 폴링 생략, `BuiltInMicCapture` `AVAudioFormat` 캐싱.
+      - `Sources/Aide/AppDelegate.swift`: 개발용 `AIDE_SHOW_ORB=1` 훅 추가.
+    - 검증: `swift test` 299개(68개 스위트) 통과. 설치된 정식 `Aide.app`(PID 27126, 종료 안 함)과 동일 조건(대기·물방울 보임·호출어 켜짐)에서 `Aide Dev` 측정 비교: `top -l 4` **47.1~47.6% → 6.3~7.7%**(호출어 꺼짐 4.6~5.2%, 물방울 숨김 0.0%). `sample` 3초 비교에서 `CA::Transaction::flush` 56.5%→7.0%, CoreGraphics CPU 그리기 21.9%→0.5%, `otherAppsPlayingAudio()` 2.4%→0.0%. `Aide Dev` 물방울 0.5초 간격 캡처 2장으로 외형·출렁임 유지 확인(마우스 끌림·찌르기 체감은 설치 후 직접 확인 필요). `dist/Aide.dmg` 재빌드, 커밋·푸시(Release 미생성).
 

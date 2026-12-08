@@ -42,25 +42,37 @@ public struct DropletPhysics {
         }
     }
 
+    /// 기준 프레임 간격 (60fps) — 프레임레이트가 달라져도 출렁임 속도·세기가 같게 유지한다
+    private static let refDt = 1.0 / 60.0
+
     /// drive: 무작위로 흔드는 세기 (공기·목소리·말소리). 0 이면 자유 진동.
     public mutating func step(dt: Double, drive: Double) {
-        let h = min(dt, 1.0 / 30)
-        let sub = 4, d = h / Double(sub)
-        for (i, n) in Self.modes.enumerated() {
-            let w = omega(n), b = beta(n)
-            // 무작위 힘: 낮은 모드에 더 (큰 출렁임이 주가 되게)
-            let kick = drive / Double(n * n) * 6
-            let fc = kick * gaussian(), fs = kick * gaussian()
-            for _ in 0..<sub {
-                // 반암시적 오일러 (주파수가 높아도 안정)
-                vc[i] += (fc - 2 * b * vc[i] - w * w * c[i]) * d
-                vs[i] += (fs - 2 * b * vs[i] - w * w * s[i]) * d
-                c[i] += vc[i] * d
-                s[i] += vs[i] * d
+        let h = min(max(0, dt), 0.25)
+        guard h > 0 else { return }
+        // 낮은 프레임레이트(10~15fps)에서도 느려지거나 불안정해지지 않게 1/60초 단위로 나눠 적분
+        let chunks = max(1, Int(ceil(h / Self.refDt)))
+        let chunkDt = h / Double(chunks)
+        let sub = 4, d = chunkDt / Double(sub)
+        // 백색잡음 충격의 분산이 시간당 일정하게 유지되도록 √(refDt / chunkDt) 로 보정
+        let noiseScale = (Self.refDt / chunkDt).squareRoot()
+        for _ in 0..<chunks {
+            for (i, n) in Self.modes.enumerated() {
+                let w = omega(n), b = beta(n)
+                // 무작위 힘: 낮은 모드에 더 (큰 출렁임이 주가 되게)
+                let kick = drive / Double(n * n) * 6 * noiseScale
+                let fc = kick == 0 ? 0 : kick * gaussian()
+                let fs = kick == 0 ? 0 : kick * gaussian()
+                for _ in 0..<sub {
+                    // 반암시적 오일러 (주파수가 높아도 안정)
+                    vc[i] += (fc - 2 * b * vc[i] - w * w * c[i]) * d
+                    vs[i] += (fs - 2 * b * vs[i] - w * w * s[i]) * d
+                    c[i] += vc[i] * d
+                    s[i] += vs[i] * d
+                }
+                // 부드럽게 한계를 둔다 (딱 잘리면 출렁임이 멈칫해 보인다)
+                c[i] = Self.limit * tanh(c[i] / Self.limit)
+                s[i] = Self.limit * tanh(s[i] / Self.limit)
             }
-            // 부드럽게 한계를 둔다 (딱 잘리면 출렁임이 멈칫해 보인다)
-            c[i] = Self.limit * tanh(c[i] / Self.limit)
-            s[i] = Self.limit * tanh(s[i] / Self.limit)
         }
     }
 
