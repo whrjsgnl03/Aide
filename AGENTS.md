@@ -730,4 +730,7 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
       - `Sources/Aide/WakeWordListener.swift`, `BuiltInMicCapture.swift`: `BuiltInMicCapture`는 `"하이 에이드"` 호출어가 켜져 있을 때만 동작(끄면 미실행, Option 길게 누르기는 별도 `SpeechInput`으로 독립). 이어폰 호출어 꺼짐/이어폰 미연결 시 `otherAppsPlayingAudio()` 폴링 생략, `BuiltInMicCapture` `AVAudioFormat` 캐싱.
       - `Sources/Aide/AppDelegate.swift`: 개발용 `AIDE_SHOW_ORB=1` 훅 추가.
     - 검증: `swift test` 299개(68개 스위트) 통과. 설치된 정식 `Aide.app`(PID 27126, 종료 안 함)과 동일 조건(대기·물방울 보임·호출어 켜짐)에서 `Aide Dev` 측정 비교: `top -l 4` **47.1~47.6% → 6.3~7.7%**(호출어 꺼짐 4.6~5.2%, 물방울 숨김 0.0%). `sample` 3초 비교에서 `CA::Transaction::flush` 56.5%→7.0%, CoreGraphics CPU 그리기 21.9%→0.5%, `otherAppsPlayingAudio()` 2.4%→0.0%. `Aide Dev` 물방울 0.5초 간격 캡처 2장으로 외형·출렁임 유지 확인(마우스 끌림·찌르기 체감은 설치 후 직접 확인 필요). `dist/Aide.dmg` 재빌드, 커밋·푸시(Release 미생성).
+14. **GitHub Release `v1.2.1` 발행 및 로컬 설치본 갱신** (사용자 요청: "ㄱㄱ")
+    - 수정: `VERSION` `1.2.0 → 1.2.1` (`5fc41ee`), `scripts/release.sh` 실행 → `dist/Aide.dmg`(383MB, `Aide Self Sign` 서명·버전 검증 통과)를 `https://github.com/whrjsgnl03/Aide/releases/tag/v1.2.1`로 발행.
+    - 검증: `releases/latest/download/Aide.dmg` 리다이렉트·HTTP 200 확인, 로컬 `~/Applications/Aide.app` `1.2.1`로 설치·재시작 확인.
 
