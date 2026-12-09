@@ -62,7 +62,7 @@ Aide는 사용자가 직접 만든 **macOS 메뉴바 음성 비서**다. "자비
 - AppKit + SwiftUI. `LSUIElement` 메뉴바 앱 (Dock 아이콘 없음).
 - 음성 인식: `SFSpeechRecognizer` ko-KR, 기기 내 인식. 오디오: `AVAudioEngine`(듣는 동안만 생성, 끝나면 버림).
 - 음성 출력(TTS): 맥 기본 목소리 / OpenAI TTS / **Gemini TTS(스트리밍)** / 로컬 Supertonic.
-- 테스트: **swift-testing** (`import Testing`, `@Test`, `#expect`). 현재 **312개 테스트, 70개 스위트**.
+- 테스트: **swift-testing** (`import Testing`, `@Test`, `#expect`). 현재 **313개 테스트, 70개 스위트**.
 - 서명: 로그인 키체인의 자체 서명 인증서 **"Aide Self Sign"** → 다시 빌드해도 macOS 권한(손쉬운 사용·마이크 등)이 유지된다.
 
 ---
@@ -742,5 +742,5 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
    - 설계·계획: `docs/superpowers/specs/2026-12-09-native-computer-use-design.md`, `docs/superpowers/plans/2026-12-09-native-computer-use.md`.
    - 추가: `Sources/AideCore/AXTree.swift`, `Sources/AideCore/MacMCP.swift`, `Sources/Aide/NativeScreenCapture.swift`, `Sources/Aide/MacAutomationEngine.swift`, `Tests/AideCoreTests/AXTreeTests.swift`, `Tests/AideCoreTests/MacMCPTests.swift`.
    - 수정: `Package.swift`·`scripts/build-app.sh`(최소 macOS 14.0 상향), `ChromeHub.swift`(`mac-tool` 라우트·영속 WebSocket `MacMCPRunner`·`AgyMCPConfig`), `main.swift`(`--mac-mcp`), `ScreenGrab.swift`(질문 시 접근성 프리-스냅샷), `TextAnchor.swift`(인메모리 `ScreenCaptureKit` OCR), `ClaudeBackend`/`CodexBackend`/`AgyBackend`/`BackendFactory`/`PromptBuilder`/`SessionController`/`ToolKind`, `Permissions`/`Connections`/`MenuBarController`/`Onboarding`/`MainWindow`/`AppDelegate`(`cua-driver` 설치·권한·세션 완전 제거, Aide 자체 화면 기록 선택 권한 안내), `README.md`/`README.ko.md`.
-   - 검증: `swift test` **312개(70개 스위트)** 통과. `PATH=/usr/bin:/bin`(`cua-driver` 숨김) 환경에서 `Aide Dev` + `Aide --mac-mcp` 종단간 실측: `tools/list` 0.4ms(14도구), 영속 WebSocket `mac_apps` 3.9ms, `mac_windows` 26.5ms, `mac_read` 67.3ms(603자 압축 AX 트리), `mac_batch`(2단계) 4.7ms, `mac_screenshot` 67.1ms(JPEG+base64).
+   - 검증: `swift test` **313개(70개 스위트)** 통과. `PATH=/usr/bin:/bin`(`cua-driver` 숨김) 환경에서 `Aide Dev` + `Aide --mac-mcp` 종단간 실측: `tools/list` 0.4ms(14도구), 영속 WebSocket `mac_apps` 3.9ms, `mac_windows` 26.5ms, `mac_read` 67.3ms(603자 압축 AX 트리), `mac_batch`(2단계) 4.7ms, `mac_screenshot` 67.1ms(JPEG+base64).
 

@@ -54,7 +54,7 @@ public final class CodexBackend: AgentBackend {
         let ns = configText as NSString
         return re.matches(in: configText, range: NSRange(location: 0, length: ns.length))
             .map { ns.substring(with: $0.range(at: 1)) }
-            .filter { $0 != "cua" && $0 != "aide-mac" && $0 != "aide-chrome" }
+            .filter { $0 != "aide-mac" && $0 != "aide-chrome" }
     }
 
     /// 저장된 스레드가 있으면 이어 붙이고, 없으면 새로 시작

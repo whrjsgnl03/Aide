@@ -194,21 +194,31 @@ enum ChromeMCPRunner {
 /// 메인 Aide.app 의 로컬 WebSocket 허브에 영속 연결을 유지해 호출당 지연을 최소화(~1ms)하고,
 /// 모든 AX·ScreenCaptureKit·CGEvent 를 메인 앱 권한(TCC)으로 실행한다.
 final class MacMCPRunner {
+    private enum ReceiveOutcome {
+        case message([String: Any])
+        case timedOut
+        case disconnected
+    }
+
+    private let dev: Bool
     private let url: URL
-    private let token: String
+    private var token: String
     private var task: URLSessionWebSocketTask?
     private var nextId = 1
 
-    private init(url: URL, token: String) {
-        self.url = url
-        self.token = token
+    private init(dev: Bool) {
+        self.dev = dev
+        self.url = URL(string: "ws://127.0.0.1:\(ChromeBridgeConfig.port(dev: dev))")!
+        self.token = Self.loadToken(dev: dev)
+    }
+
+    private static func loadToken(dev: Bool) -> String {
+        (try? String(contentsOf: ChromeBridgeConfig.tokenURL(dev: dev), encoding: .utf8))?
+            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
     }
 
     static func run(dev: Bool) -> Never {
-        let token = (try? String(contentsOf: ChromeBridgeConfig.tokenURL(dev: dev), encoding: .utf8))?
-            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        let url = URL(string: "ws://127.0.0.1:\(ChromeBridgeConfig.port(dev: dev))")!
-        let runner = MacMCPRunner(url: url, token: token)
+        let runner = MacMCPRunner(dev: dev)
         while let line = readLine(strippingNewline: true) {
             if line.isEmpty { continue }
             let reply = MacMCP.handle(line: line) { name, args in runner.call(name: name, args: args) }
@@ -221,17 +231,25 @@ final class MacMCPRunner {
     private func ensureConnected() -> URLSessionWebSocketTask? {
         if let t = task, t.state == .running { return t }
         disconnect()
+        if token.isEmpty { token = Self.loadToken(dev: dev) }
         guard !token.isEmpty else { return nil }
-        let t = URLSession.shared.webSocketTask(with: url)
-        t.maximumMessageSize = 16 << 20
-        t.resume()
-        guard sendSync(t, ["type": "hello", "role": "mac-tool", "token": token]),
-              receiveSync(t, timeout: 5)?["type"] as? String == "hello_ok" else {
+        for refreshAttempt in 0..<2 {
+            let t = URLSession.shared.webSocketTask(with: url)
+            t.maximumMessageSize = 16 << 20
+            t.resume()
+            if sendSync(t, ["type": "hello", "role": "mac-tool", "token": token]),
+               case .message(let hello) = receiveSync(t, timeout: 5),
+               hello["type"] as? String == "hello_ok" {
+                task = t
+                return t
+            }
             t.cancel(with: .normalClosure, reason: nil)
-            return nil
+            if refreshAttempt == 0 {
+                token = Self.loadToken(dev: dev)
+                if token.isEmpty { return nil }
+            }
         }
-        task = t
-        return t
+        return nil
     }
 
     private func disconnect() {
@@ -240,24 +258,37 @@ final class MacMCPRunner {
     }
 
     private func call(name: String, args: [String: Any]) -> MacCallResult {
+        let timeout: Double = (name == "mac_batch") ? 75 : 30
         for attempt in 0..<2 {
             guard let t = ensureConnected() else {
                 return MacCallResult(text: "Aide 본체에 연결하지 못했어요. Aide 가 켜져 있는지 확인해 주세요.", isError: true)
             }
             let callId = nextId; nextId += 1
-            if sendSync(t, ["type": "call", "id": callId, "tool": name, "args": args]),
-               let r = receiveSync(t, timeout: 30) {
+            guard sendSync(t, ["type": "call", "id": callId, "tool": name, "args": args]) else {
+                // 전송 자체가 실패했을 때만 재연결 후 1회 재시도
+                disconnect()
+                if attempt == 0 { continue }
+                return MacCallResult(text: "Aide 에 명령을 보내지 못했어요.", isError: true)
+            }
+            switch receiveSync(t, timeout: timeout) {
+            case .message(let r):
                 return MacCallResult(
                     text: r["text"] as? String ?? "",
                     isError: !(r["ok"] as? Bool ?? false),
                     imageBase64: r["imageBase64"] as? String,
                     imageMimeType: r["imageMimeType"] as? String
                 )
+            case .timedOut:
+                // 이미 전송되어 실행 중일 수 있으므로 비멱등 도구를 중복 재시도하지 않는다
+                disconnect()
+                return MacCallResult(text: "Aide 응답 시간이 초과됐어요(\(Int(timeout))초).", isError: true)
+            case .disconnected:
+                disconnect()
+                if attempt == 0 { continue }
+                return MacCallResult(text: "Aide 연결이 끊겼어요.", isError: true)
             }
-            disconnect()
-            if attempt == 1 { break }
         }
-        return MacCallResult(text: "Aide 응답 시간이 지났거나 연결이 끊겼어요.", isError: true)
+        return MacCallResult(text: "Aide 에 연결하지 못했어요.", isError: true)
     }
 
     private func sendSync(_ t: URLSessionWebSocketTask, _ o: [String: Any]) -> Bool {
@@ -267,17 +298,22 @@ final class MacMCPRunner {
         return s.wait(timeout: .now() + 5) == .success && ok
     }
 
-    private func receiveSync(_ t: URLSessionWebSocketTask, timeout: Double) -> [String: Any]? {
-        let s = DispatchSemaphore(value: 0); var out: [String: Any]?
+    private func receiveSync(_ t: URLSessionWebSocketTask, timeout: Double) -> ReceiveOutcome {
+        final class Box: @unchecked Sendable { var outcome: ReceiveOutcome = .disconnected }
+        let box = Box()
+        let s = DispatchSemaphore(value: 0)
         t.receive { r in
             if case .success(let m) = r {
                 var d: Data?
                 switch m { case .string(let txt): d = txt.data(using: .utf8); case .data(let x): d = x; @unknown default: break }
-                out = d.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+                if let obj = d.flatMap({ try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }) {
+                    box.outcome = .message(obj)
+                }
             }
             s.signal()
         }
-        return s.wait(timeout: .now() + timeout) == .success ? out : nil
+        guard s.wait(timeout: .now() + timeout) == .success else { return .timedOut }
+        return box.outcome
     }
 }
 

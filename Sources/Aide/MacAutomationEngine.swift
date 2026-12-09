@@ -21,6 +21,8 @@ final class MacAutomationEngine: @unchecked Sendable {
 
     private let snapshots = MacSnapshotIndex<StoredRef>(maxSnapshots: 14, ttl: 180)
     private let stateLock = NSLock()
+    /// 포그라운드 입력·클립보드 조작 직렬화 (동시 호출 시 클립보드 복원 충돌 방지)
+    private let inputLock = NSLock()
     private var enabledManualAXPids: Set<Int32> = []
 
     private static let batchAttributes: CFArray = [
@@ -36,6 +38,19 @@ final class MacAutomationEngine: @unchecked Sendable {
         kAXChildrenAttribute as CFString,
     ] as CFArray
 
+    /// 리프 깊이에서는 kAXChildrenAttribute 를 요청하지 않아 불필요한 AX 직렬화를 피한다
+    private static let batchAttributesNoChildren: CFArray = [
+        kAXRoleAttribute as CFString,
+        kAXSubroleAttribute as CFString,
+        kAXTitleAttribute as CFString,
+        kAXDescriptionAttribute as CFString,
+        kAXValueAttribute as CFString,
+        kAXEnabledAttribute as CFString,
+        kAXFocusedAttribute as CFString,
+        kAXPositionAttribute as CFString,
+        kAXSizeAttribute as CFString,
+    ] as CFArray
+
     private static let skipActionRoles: Set<String> = [
         "AXStaticText", "AXImage", "AXGroup", "AXScrollArea", "AXSplitGroup", "AXLayoutArea", "AXHeading"
     ]
@@ -45,19 +60,20 @@ final class MacAutomationEngine: @unchecked Sendable {
     /// 질문 시점 초고속 프리-스냅샷 (수동 · 비침해적: Electron AX 강제 활성화 안 함, 0.35초 예산)
     func capturePreSnapshot(pid: Int32, windowId: Int?, budget: TimeInterval = 0.35) -> String? {
         guard AXIsProcessTrusted() else { return nil }
+        let deadline = ProcessInfo.processInfo.systemUptime + budget
         guard let target = resolveWindow(pid: pid, windowId: windowId) else { return nil }
+        guard ProcessInfo.processInfo.systemUptime < deadline else { return nil }
         let options = AXReadOptions(scope: .interactive, find: nil, maxDepth: 7, maxElements: 90,
                                     includeBounds: false, maxChars: 2800)
-        let deadline = ProcessInfo.processInfo.systemUptime + budget
-        let (root, elements) = readRawTree(window: target.window, maxDepth: options.maxDepth,
-                                           deadline: deadline, maxVisited: 700)
+        let (root, elements, rawTruncated) = readRawTree(window: target.window, maxDepth: options.maxDepth + 6,
+                                                         deadline: deadline, maxVisited: 700)
         guard !elements.isEmpty else { return nil }
         let appName = NSRunningApplication(processIdentifier: pid)?.localizedName ?? "App"
         let winTitle = stringAttr(target.window, kAXTitleAttribute)
         let placeholderId = "__pending__"
         let formatted = AXTreeFormatter.format(root: root, snapshotId: placeholderId, appName: appName,
                                                windowTitle: winTitle, pid: pid, windowId: target.windowId,
-                                               options: options)
+                                               options: options, rawTruncated: rawTruncated)
         // 빈 트리면 질문에 잡음만 되므로 생략 (AI 가 필요 시 mac_read / mac_screenshot 호출)
         guard !formatted.entries.isEmpty else { return nil }
         let map = buildStoredMap(entries: formatted.entries, elements: elements)
@@ -134,7 +150,9 @@ final class MacAutomationEngine: @unchecked Sendable {
         ws.openApplication(at: appURL, configuration: cfg) { app, err in
             box.app = app; box.err = err; sem.signal()
         }
-        _ = sem.wait(timeout: .now() + 5)
+        guard sem.wait(timeout: .now() + 5) == .success else {
+            return MacCallResult(text: "앱 열기 시간 초과: \(query)", isError: true)
+        }
         if let err = box.err { return MacCallResult(text: "앱 열기 실패: \(err.localizedDescription)", isError: true) }
         let pid = box.app?.processIdentifier ?? 0
         let name = box.app?.localizedName ?? query
@@ -186,11 +204,15 @@ final class MacAutomationEngine: @unchecked Sendable {
             } else {
                 pidsToCheck = Array(Set(rows.map(\.pid)))
             }
+            let axDeadline = ProcessInfo.processInfo.systemUptime + 1.5
             var axTitleByWid: [Int: (title: String, minimized: Bool)] = [:]
             for pid in pidsToCheck {
+                if ProcessInfo.processInfo.systemUptime >= axDeadline { break }
                 let appEl = AXUIElementCreateApplication(pid)
                 AXUIElementSetMessagingTimeout(appEl, 0.15)
                 for win in axWindows(of: appEl) {
+                    if ProcessInfo.processInfo.systemUptime >= axDeadline { break }
+                    AXUIElementSetMessagingTimeout(win, 0.15)
                     var wid: CGWindowID = 0
                     guard _AXUIElementGetWindow(win, &wid) == .success, wid != 0 else { continue }
                     let id = Int(wid)
@@ -251,11 +273,11 @@ final class MacAutomationEngine: @unchecked Sendable {
 
         func runPass(budget: TimeInterval) -> (AXFormatOutput, [AXUIElement]) {
             let deadline = ProcessInfo.processInfo.systemUptime + budget
-            let (root, elements) = readRawTree(window: target.window, maxDepth: options.maxDepth,
-                                               deadline: deadline, maxVisited: 1200)
+            let (root, elements, rawTruncated) = readRawTree(window: target.window, maxDepth: options.maxDepth + 6,
+                                                             deadline: deadline, maxVisited: 1200)
             let formatted = AXTreeFormatter.format(root: root, snapshotId: placeholderId, appName: appName,
                                                    windowTitle: winTitle, pid: pid, windowId: target.windowId,
-                                                   options: options)
+                                                   options: options, rawTruncated: rawTruncated)
             return (formatted, elements)
         }
 
@@ -265,11 +287,12 @@ final class MacAutomationEngine: @unchecked Sendable {
             Thread.sleep(forTimeInterval: 0.12)
             if let retryTarget = resolveWindow(pid: pid, windowId: target.windowId) {
                 let deadline = ProcessInfo.processInfo.systemUptime + 1.2
-                let (root, els) = readRawTree(window: retryTarget.window, maxDepth: options.maxDepth,
-                                              deadline: deadline, maxVisited: 1200)
+                let (root, els, rawTruncated) = readRawTree(window: retryTarget.window, maxDepth: options.maxDepth + 6,
+                                                            deadline: deadline, maxVisited: 1200)
                 let retryOut = AXTreeFormatter.format(root: root, snapshotId: placeholderId, appName: appName,
                                                       windowTitle: stringAttr(retryTarget.window, kAXTitleAttribute) ?? winTitle,
-                                                      pid: pid, windowId: retryTarget.windowId, options: options)
+                                                      pid: pid, windowId: retryTarget.windowId, options: options,
+                                                      rawTruncated: rawTruncated)
                 if retryOut.entries.count > formatted.entries.count {
                     formatted = retryOut
                     elements = els
@@ -373,14 +396,13 @@ final class MacAutomationEngine: @unchecked Sendable {
         if args["submit"] as? Bool == true {
             if AXUIElementPerformAction(el, kAXConfirmAction as CFString) == .success {
                 submitted = " + submitted(AXConfirm)"
+            } else if NSWorkspace.shared.frontmostApplication?.processIdentifier == hit.pid && boolAttr(el, kAXFocusedAttribute) == true {
+                // 대상 앱이 실제로 맨 앞이고 해당 입력칸이 포커스된 경우에만 Return 전송 (다른 앱 방해 방지)
+                inputLock.lock(); defer { inputLock.unlock() }
+                postKeyCombo(keyCode: UInt16(kVK_Return), flags: [])
+                submitted = " + submitted(Return)"
             } else {
-                // 포커스가 이미 이 요소에 있으면 Return 키 전송
-                if boolAttr(el, kAXFocusedAttribute) == true {
-                    postKeyCombo(keyCode: UInt16(kVK_Return), flags: [])
-                    submitted = " + submitted(Return)"
-                } else {
-                    submitted = " (submit 미지원 — 필요 시 확인 버튼 mac_press)"
-                }
+                submitted = " (submit 미지원 — 필요 시 확인 버튼 mac_press)"
             }
         }
         return MacCallResult(text: "ok: set_value \(ref) (\(finalValue.count) chars)\(submitted)", isError: false)
@@ -407,10 +429,12 @@ final class MacAutomationEngine: @unchecked Sendable {
         }
 
         var container = barRef as! AXUIElement
+        AXUIElementSetMessagingTimeout(container, 0.25)
         var matched: AXUIElement?
         for (idx, rawSegment) in path.enumerated() {
             let want = normalizeMenuTitle(rawSegment)
             let children = childElements(of: container)
+            for child in children { AXUIElementSetMessagingTimeout(child, 0.2) }
             guard let found = children.first(where: { normalizeMenuTitle(stringAttr($0, kAXTitleAttribute) ?? "") == want })
                 ?? children.first(where: { normalizeMenuTitle(stringAttr($0, kAXTitleAttribute) ?? "").contains(want) }) else {
                 let avail = children.compactMap { stringAttr($0, kAXTitleAttribute) }.filter { !$0.isEmpty }.prefix(12).joined(separator: ", ")
@@ -421,12 +445,14 @@ final class MacAutomationEngine: @unchecked Sendable {
             } else {
                 // 메뉴바 항목 안에는 보통 단일 AXMenu 자식이 들어 있다
                 let sub = childElements(of: found)
+                for s in sub { AXUIElementSetMessagingTimeout(s, 0.2) }
                 container = sub.first(where: { stringAttr($0, kAXRoleAttribute) == "AXMenu" }) ?? found
             }
         }
         guard let target = matched else {
             return MacCallResult(text: "메뉴 항목을 찾지 못했어요.", isError: true)
         }
+        AXUIElementSetMessagingTimeout(target, 0.4)
         let err = AXUIElementPerformAction(target, kAXPressAction as CFString)
         guard err == .success else {
             return MacCallResult(text: "메뉴 실행 실패(code=\(err.rawValue))", isError: true)
@@ -444,6 +470,9 @@ final class MacAutomationEngine: @unchecked Sendable {
     // MARK: - 7. mac_scroll
 
     private func handleScroll(_ args: [String: Any]) -> MacCallResult {
+        guard AXIsProcessTrusted() else {
+            return MacCallResult(text: "손쉬운 사용(Accessibility) 권한이 필요해요.", isError: true)
+        }
         let dir = (args["direction"] as? String)?.lowercased()
         let amount = intArg(args, "amount") ?? 5
         var dy = intArg(args, "dy") ?? 0
@@ -458,31 +487,38 @@ final class MacAutomationEngine: @unchecked Sendable {
             }
         }
 
-        // 대상 좌표 결정 (ref → window 중심)
+        // 대상 좌표 결정 (명시적 snapshot_id+ref 가 만료/무효면 다른 창으로 넘어가기 전에 실패 반환)
         var point: CGPoint?
-        if let snapId = args["snapshot_id"] as? String, let ref = args["ref"] as? String,
-           let hit = snapshots.lookup(snapshotId: snapId, ref: ref) {
+        if let snapId = args["snapshot_id"] as? String, let ref = args["ref"] as? String {
+            guard let hit = snapshots.lookup(snapshotId: snapId, ref: ref) else {
+                return MacCallResult(text: "유효하지 않거나 만료된 요소(\(snapId)/\(ref)). mac_read 로 다시 읽어 주세요.", isError: true)
+            }
             if let f = frameAttr(hit.entry.element) ?? hit.entry.frame {
                 point = CGPoint(x: f.center.x, y: f.center.y)
             }
-        }
-        if point == nil, let pid = resolvePid(args) ?? frontmostNonAidePid(),
-           let target = resolveWindow(pid: pid, windowId: intArg(args, "window_id")),
-           let f = frameAttr(target.window) {
+        } else if let pid = resolvePid(args) ?? frontmostNonAidePid(),
+                  let target = resolveWindow(pid: pid, windowId: intArg(args, "window_id")),
+                  let f = frameAttr(target.window) {
             point = CGPoint(x: f.center.x, y: f.center.y)
         }
         guard let pt = point else {
             return MacCallResult(text: "스크롤할 창이나 요소를 찾지 못했어요.", isError: true)
         }
 
+        inputLock.lock(); defer { inputLock.unlock() }
         let prevCursor = currentCGMouseLocation()
+        let src = CGEventSource(stateID: .privateState)
         CGWarpMouseCursorPosition(pt)
-        if let ev = CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 2,
+        if let ev = CGEvent(scrollWheelEvent2Source: src, units: .line, wheelCount: 2,
                             wheel1: Int32(dy), wheel2: Int32(dx), wheel3: 0) {
             ev.location = pt
+            ev.flags = []
             ev.post(tap: .cghidEventTap)
         }
-        if let prevCursor { CGWarpMouseCursorPosition(prevCursor) }
+        if let prevCursor {
+            Thread.sleep(forTimeInterval: 0.015)
+            CGWarpMouseCursorPosition(prevCursor)
+        }
         return MacCallResult(text: "ok: scroll dx=\(dx) dy=\(dy) at (\(Int(pt.x)),\(Int(pt.y)))", isError: false)
     }
 
@@ -584,6 +620,7 @@ final class MacAutomationEngine: @unchecked Sendable {
             return MacCallResult(text: "클릭할 (x, y) 좌표 또는 유효한 snapshot_id+ref 가 필요해요.", isError: true)
         }
 
+        inputLock.lock(); defer { inputLock.unlock() }
         let bringToFront = args["bring_to_front"] as? Bool ?? true
         if bringToFront, let pid = targetPid {
             if let t = resolveWindow(pid: pid, windowId: targetWinId) {
@@ -634,9 +671,10 @@ final class MacAutomationEngine: @unchecked Sendable {
     }
 
     private func postMouse(type: CGEventType, point: CGPoint, button: CGMouseButton, clickState: Int64, flags: CGEventFlags) {
-        guard let ev = CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: point, mouseButton: button) else { return }
+        let src = CGEventSource(stateID: .privateState)
+        guard let ev = CGEvent(mouseEventSource: src, mouseType: type, mouseCursorPosition: point, mouseButton: button) else { return }
         ev.setIntegerValueField(.mouseEventClickState, value: clickState)
-        if !flags.isEmpty { ev.flags = flags }
+        ev.flags = flags
         ev.post(tap: .cghidEventTap)
     }
 
@@ -649,6 +687,7 @@ final class MacAutomationEngine: @unchecked Sendable {
         guard let text = args["text"] as? String else {
             return MacCallResult(text: "text 가 필요해요.", isError: true)
         }
+        inputLock.lock(); defer { inputLock.unlock() }
         if let pid = resolvePid(args) {
             NSRunningApplication(processIdentifier: pid)?.activate()
             Thread.sleep(forTimeInterval: 0.05)
@@ -667,13 +706,16 @@ final class MacAutomationEngine: @unchecked Sendable {
     }
 
     private func typeUnicodeDirect(_ text: String) {
+        let src = CGEventSource(stateID: .privateState)
         for ch in text {
             var utf16 = Array(String(ch).utf16)
-            if let down = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: true) {
+            if let down = CGEvent(keyboardEventSource: src, virtualKey: 0, keyDown: true) {
+                down.flags = []
                 down.keyboardSetUnicodeString(stringLength: utf16.count, unicodeString: &utf16)
                 down.post(tap: .cghidEventTap)
             }
-            if let up = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: false) {
+            if let up = CGEvent(keyboardEventSource: src, virtualKey: 0, keyDown: false) {
+                up.flags = []
                 up.keyboardSetUnicodeString(stringLength: utf16.count, unicodeString: &utf16)
                 up.post(tap: .cghidEventTap)
             }
@@ -681,25 +723,33 @@ final class MacAutomationEngine: @unchecked Sendable {
         }
     }
 
-    /// 한글/이모지/긴 글 안전 입력: 기존 클립보드 전체 백업 → 텍스트 붙여넣기(⌘V) → 기존 클립보드 복원
+    /// 한글/이모지/긴 글 안전 입력: 메인 스레드에서 기존 클립보드 백업 → 붙여넣기(⌘V) → 외부 변경 없을 때만 복원
     private func pasteWithClipboardRestore(_ text: String) {
-        let pb = NSPasteboard.general
-        let saved: [[(NSPasteboard.PasteboardType, Data)]] = (pb.pasteboardItems ?? []).map { item in
-            item.types.compactMap { type in item.data(forType: type).map { (type, $0) } }
+        let (saved, expectedChangeCount): ([[(NSPasteboard.PasteboardType, Data)]], Int) = onMainSync {
+            let pb = NSPasteboard.general
+            let backup: [[(NSPasteboard.PasteboardType, Data)]] = (pb.pasteboardItems ?? []).map { item in
+                item.types.compactMap { type in item.data(forType: type).map { (type, $0) } }
+            }
+            pb.clearContents()
+            pb.setString(text, forType: .string)
+            return (backup, pb.changeCount)
         }
-        pb.clearContents()
-        pb.setString(text, forType: .string)
         Thread.sleep(forTimeInterval: 0.02)
         postKeyCombo(keyCode: UInt16(kVK_ANSI_V), flags: .maskCommand)
-        Thread.sleep(forTimeInterval: 0.09)
-        pb.clearContents()
-        if !saved.isEmpty {
-            let restored = saved.map { entries -> NSPasteboardItem in
-                let item = NSPasteboardItem()
-                for (t, d) in entries { item.setData(d, forType: t) }
-                return item
+        Thread.sleep(forTimeInterval: 0.15)
+        onMainSync {
+            let pb = NSPasteboard.general
+            // 대기 중 사용자가 직접 복사했으면 덮어쓰지 않는다
+            guard pb.changeCount == expectedChangeCount else { return }
+            pb.clearContents()
+            if !saved.isEmpty {
+                let restored = saved.map { entries -> NSPasteboardItem in
+                    let item = NSPasteboardItem()
+                    for (t, d) in entries { item.setData(d, forType: t) }
+                    return item
+                }
+                pb.writeObjects(restored)
             }
-            pb.writeObjects(restored)
         }
     }
 
@@ -712,6 +762,7 @@ final class MacAutomationEngine: @unchecked Sendable {
         guard let keys = args["keys"] as? [String], !keys.isEmpty else {
             return MacCallResult(text: "keys 배열이 필요해요 (예: ['cmd', 's']).", isError: true)
         }
+        inputLock.lock(); defer { inputLock.unlock() }
         if let pid = resolvePid(args) {
             NSRunningApplication(processIdentifier: pid)?.activate()
             Thread.sleep(forTimeInterval: 0.05)
@@ -740,13 +791,14 @@ final class MacAutomationEngine: @unchecked Sendable {
     }
 
     private func postKeyCombo(keyCode: UInt16, flags: CGEventFlags) {
-        if let down = CGEvent(keyboardEventSource: nil, virtualKey: keyCode, keyDown: true) {
-            if !flags.isEmpty { down.flags = flags }
+        let src = CGEventSource(stateID: .privateState)
+        if let down = CGEvent(keyboardEventSource: src, virtualKey: keyCode, keyDown: true) {
+            down.flags = flags
             down.post(tap: .cghidEventTap)
         }
         Thread.sleep(forTimeInterval: 0.015)
-        if let up = CGEvent(keyboardEventSource: nil, virtualKey: keyCode, keyDown: false) {
-            if !flags.isEmpty { up.flags = flags }
+        if let up = CGEvent(keyboardEventSource: src, virtualKey: keyCode, keyDown: false) {
+            up.flags = flags
             up.post(tap: .cghidEventTap)
         }
     }
@@ -781,15 +833,18 @@ final class MacAutomationEngine: @unchecked Sendable {
 
     private func handleClipboard(_ args: [String: Any]) -> MacCallResult {
         let action = (args["action"] as? String)?.lowercased() ?? "read"
-        let pb = NSPasteboard.general
+        inputLock.lock(); defer { inputLock.unlock() }
         switch action {
         case "read":
-            let s = pb.string(forType: .string) ?? ""
+            let s: String = onMainSync { NSPasteboard.general.string(forType: .string) ?? "" }
             return MacCallResult(text: s.isEmpty ? "(클립보드 비어 있음)" : s, isError: false)
         case "write":
             let text = args["text"] as? String ?? ""
-            pb.clearContents()
-            pb.setString(text, forType: .string)
+            onMainSync {
+                let pb = NSPasteboard.general
+                pb.clearContents()
+                pb.setString(text, forType: .string)
+            }
             return MacCallResult(text: "ok: copied \(text.count) chars", isError: false)
         default:
             return MacCallResult(text: "action 은 read 또는 write 여야 해요.", isError: true)
@@ -798,17 +853,20 @@ final class MacAutomationEngine: @unchecked Sendable {
 
     // MARK: - 고속 배치 AX 트리 순회
 
-    private func readRawTree(window: AXUIElement, maxDepth: Int, deadline: TimeInterval, maxVisited: Int) -> (AXRawNode, [AXUIElement]) {
+    private func readRawTree(window: AXUIElement, maxDepth: Int, deadline: TimeInterval, maxVisited: Int) -> (AXRawNode, [AXUIElement], Bool) {
         var elements: [AXUIElement] = []
         elements.reserveCapacity(256)
+        var rawTruncated = false
 
         func walk(_ el: AXUIElement, depth: Int) -> AXRawNode {
             let idx = elements.count
             elements.append(el)
             AXUIElementSetMessagingTimeout(el, 0.15)
 
+            let wantChildren = depth < maxDepth && elements.count < maxVisited && ProcessInfo.processInfo.systemUptime < deadline
+            let attrs = wantChildren ? Self.batchAttributes : Self.batchAttributesNoChildren
             var valuesRef: CFArray?
-            let err = AXUIElementCopyMultipleAttributeValues(el, Self.batchAttributes, [], &valuesRef)
+            let err = AXUIElementCopyMultipleAttributeValues(el, attrs, [], &valuesRef)
             let vals = (err == .success ? (valuesRef as? [AnyObject]) : nil) ?? []
 
             func raw(_ i: Int) -> AnyObject? {
@@ -833,13 +891,14 @@ final class MacAutomationEngine: @unchecked Sendable {
                 var p = CGPoint.zero, s = CGSize.zero
                 if AXValueGetValue(posObj as! AXValue, .cgPoint, &p),
                    AXValueGetValue(sizeObj as! AXValue, .cgSize, &s),
+                   p.x.isFinite, p.y.isFinite, s.width.isFinite, s.height.isFinite,
                    s.width > 0 || s.height > 0 {
                     frame = AXFrame(x: p.x, y: p.y, width: s.width, height: s.height)
                 }
             }
 
             var actions: [String] = []
-            if !Self.skipActionRoles.contains(role) {
+            if !Self.skipActionRoles.contains(role) && ProcessInfo.processInfo.systemUptime < deadline {
                 var actRef: CFArray?
                 if AXUIElementCopyActionNames(el, &actRef) == .success, let arr = actRef as? [String] {
                     actions = arr
@@ -847,14 +906,18 @@ final class MacAutomationEngine: @unchecked Sendable {
             }
 
             var children: [AXRawNode] = []
-            if depth < maxDepth && elements.count < maxVisited && ProcessInfo.processInfo.systemUptime < deadline,
-               let rawKids = raw(9) as? [AnyObject] {
+            if wantChildren, let rawKids = raw(9) as? [AnyObject] {
                 children.reserveCapacity(min(rawKids.count, 32))
                 for k in rawKids {
-                    if elements.count >= maxVisited || ProcessInfo.processInfo.systemUptime >= deadline { break }
+                    if elements.count >= maxVisited || ProcessInfo.processInfo.systemUptime >= deadline {
+                        rawTruncated = true
+                        break
+                    }
                     guard CFGetTypeID(k) == AXUIElementGetTypeID() else { continue }
                     children.append(walk(k as! AXUIElement, depth: depth + 1))
                 }
+            } else if !wantChildren && depth < maxDepth {
+                rawTruncated = true
             }
 
             return AXRawNode(role: role, subrole: subrole, title: title, description: desc, value: value,
@@ -863,7 +926,7 @@ final class MacAutomationEngine: @unchecked Sendable {
         }
 
         let root = walk(window, depth: 0)
-        return (root, elements)
+        return (root, elements, rawTruncated)
     }
 
     private func buildStoredMap(entries: [AXFormattedEntry], elements: [AXUIElement]) -> [String: StoredRef] {
@@ -880,14 +943,17 @@ final class MacAutomationEngine: @unchecked Sendable {
         let appEl = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(appEl, 0.12)
         var parts: [String] = []
-        if let win = resolveWindow(pid: pid, windowId: windowId)?.window,
-           let title = stringAttr(win, kAXTitleAttribute), !title.isEmpty {
-            parts.append("win=\"\(title)\"")
+        if let win = resolveWindow(pid: pid, windowId: windowId)?.window {
+            AXUIElementSetMessagingTimeout(win, 0.12)
+            if let title = stringAttr(win, kAXTitleAttribute), !title.isEmpty {
+                parts.append("win=\"\(title)\"")
+            }
         }
         var fRef: CFTypeRef?
         if AXUIElementCopyAttributeValue(appEl, kAXFocusedUIElementAttribute as CFString, &fRef) == .success,
            let fRef, CFGetTypeID(fRef) == AXUIElementGetTypeID() {
             let fEl = fRef as! AXUIElement
+            AXUIElementSetMessagingTimeout(fEl, 0.12)
             let role = AXTreeFormatter.shortRole(stringAttr(fEl, kAXRoleAttribute) ?? "")
             let label = stringAttr(fEl, kAXTitleAttribute) ?? stringAttr(fEl, kAXDescriptionAttribute) ?? ""
             if !label.isEmpty { parts.append("focus=\(role) \"\(label)\"") }
@@ -901,6 +967,7 @@ final class MacAutomationEngine: @unchecked Sendable {
         let appEl = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(appEl, 0.2)
         let wins = axWindows(of: appEl)
+        for w in wins { AXUIElementSetMessagingTimeout(w, 0.15) }
 
         if let wantId = windowId {
             // 1) _AXUIElementGetWindow 정확 1:1 매핑
@@ -920,6 +987,8 @@ final class MacAutomationEngine: @unchecked Sendable {
                     return (match, wantId)
                 }
             }
+            // 명시적 window_id 를 찾지 못하면 절대 다른 창으로 폴백하지 않는다
+            return nil
         }
 
         // windowId 미지정 시 포커스 창 → 메인 창 → 첫 창
@@ -928,14 +997,15 @@ final class MacAutomationEngine: @unchecked Sendable {
             if AXUIElementCopyAttributeValue(appEl, attr as CFString, &wRef) == .success,
                let wRef, CFGetTypeID(wRef) == AXUIElementGetTypeID() {
                 let w = wRef as! AXUIElement
+                AXUIElementSetMessagingTimeout(w, 0.15)
                 var wid: CGWindowID = 0
-                let resolvedId = (_AXUIElementGetWindow(w, &wid) == .success && wid != 0) ? Int(wid) : windowId
+                let resolvedId = (_AXUIElementGetWindow(w, &wid) == .success && wid != 0) ? Int(wid) : nil
                 return (w, resolvedId)
             }
         }
         if let first = wins.first {
             var wid: CGWindowID = 0
-            let resolvedId = (_AXUIElementGetWindow(first, &wid) == .success && wid != 0) ? Int(wid) : windowId
+            let resolvedId = (_AXUIElementGetWindow(first, &wid) == .success && wid != 0) ? Int(wid) : nil
             return (first, resolvedId)
         }
         return nil
@@ -1018,10 +1088,14 @@ final class MacAutomationEngine: @unchecked Sendable {
         return nil
     }
 
+    /// AppKit 없이 스레드 안전하게 현재 마우스 CG 좌표 반환
     private func currentCGMouseLocation() -> CGPoint? {
-        guard let mainH = NSScreen.screens.first?.frame.height else { return nil }
-        let p = NSEvent.mouseLocation
-        return CGPoint(x: p.x, y: mainH - p.y)
+        CGEvent(source: nil)?.location
+    }
+
+    private func onMainSync<T>(_ body: () -> T) -> T {
+        if Thread.isMainThread { return body() }
+        return DispatchQueue.main.sync(execute: body)
     }
 
     private func parseModifierFlags(_ list: [String]) -> CGEventFlags {

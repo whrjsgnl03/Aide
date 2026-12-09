@@ -155,7 +155,8 @@ public enum AXTreeFormatter {
     }
 
     public static func format(root: AXRawNode, snapshotId: String, appName: String, windowTitle: String?,
-                              pid: Int32, windowId: Int?, options: AXReadOptions) -> AXFormatOutput {
+                              pid: Int32, windowId: Int?, options: AXReadOptions,
+                              rawTruncated: Bool = false) -> AXFormatOutput {
         let titlePart = (windowTitle?.isEmpty == false) ? " \"\(escape(windowTitle!, maxLen: 80))\"" : ""
         let winPart = windowId.map { " win=\($0)" } ?? ""
         let header = "[snapshot: \(snapshotId) | \(appName)\(titlePart) | pid=\(pid)\(winPart)]"
@@ -164,18 +165,19 @@ public enum AXTreeFormatter {
         var charCount = header.count
         var entries: [AXFormattedEntry] = []
         var interactiveCount = 0
-        var truncated = false
+        var truncated = rawTruncated
+        var limitHit = false
         let needle = options.find?.lowercased()
 
         func visit(_ node: AXRawNode, depth: Int) {
-            if truncated { return }
+            if limitHit { return }
             if depth > options.maxDepth { return }
 
             // 의미 없는 단일 자식 래퍼는 들여쓰기를 늘리지 않고 바로 안쪽으로 내려간다
             if isMeaninglessWrapper(node) {
                 for child in node.children {
                     visit(child, depth: depth)
-                    if truncated { return }
+                    if limitHit { return }
                 }
                 return
             }
@@ -194,6 +196,7 @@ public enum AXTreeFormatter {
                                       node: node, depth: depth, includeBounds: options.includeBounds)
                 if entries.count >= options.maxElements || charCount + line.count + 1 > options.maxChars {
                     truncated = true
+                    limitHit = true
                     return
                 }
                 lines.append(line)
@@ -208,14 +211,14 @@ public enum AXTreeFormatter {
 
             for child in node.children {
                 visit(child, depth: nextDepth)
-                if truncated { return }
+                if limitHit { return }
             }
         }
 
         // 루트(AXWindow)의 자식부터 0단계 들여쓰기로 시작
         for child in root.children {
             visit(child, depth: 0)
-            if truncated { break }
+            if limitHit { break }
         }
 
         if truncated {

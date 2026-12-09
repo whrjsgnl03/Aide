@@ -94,4 +94,15 @@ import Testing
         #expect(out.entries.isEmpty)
         #expect(out.text.contains("mac_screenshot"))
     }
+
+    @Test func rawTruncatedReportsTruncationNotEmptyCanvas() {
+        let empty = AXRawNode(role: "AXGroup", opaqueIndex: 1)
+        let root = AXRawNode(role: "AXWindow", title: "HugeApp", children: [empty], opaqueIndex: 0)
+
+        let out = AXTreeFormatter.format(root: root, snapshotId: "s1", appName: "Big", windowTitle: "HugeApp",
+                                         pid: 9, windowId: 99, options: AXReadOptions(), rawTruncated: true)
+        #expect(out.truncated)
+        #expect(out.text.contains("truncated"))
+        #expect(!out.text.contains("accessibility tree is empty"))
+    }
 }

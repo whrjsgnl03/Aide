@@ -62,7 +62,7 @@ import Testing
 
 @Suite struct CodexConfigTests {
     @Test func otherServersFromConfig() {
-        let toml = "[mcp_servers.node_repl]\ncommand=\"x\"\n[mcp_servers.node_repl.env]\nA=1\n[mcp_servers.cua]\n[mcp_servers.computer-use]\n"
-        #expect(CodexBackend.otherMcpServers(configText: toml) == ["node_repl", "computer-use"])
+        let toml = "[mcp_servers.node_repl]\ncommand=\"x\"\n[mcp_servers.node_repl.env]\nA=1\n[mcp_servers.aide-mac]\n[mcp_servers.aide-chrome]\n[mcp_servers.cua]\n[mcp_servers.computer-use]\n"
+        #expect(CodexBackend.otherMcpServers(configText: toml) == ["node_repl", "cua", "computer-use"])
     }
 }

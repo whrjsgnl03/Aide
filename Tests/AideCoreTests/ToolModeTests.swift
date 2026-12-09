@@ -21,14 +21,16 @@ import Testing
         let toml = """
         [mcp_servers.node_repl]
         command = "node"
+        [mcp_servers.cua]
+        command = "/Users/u/.local/bin/cua-driver"
         [mcp_servers.cua-computer-use]
         command = "/Users/u/.local/bin/cua-driver"
         args = ["mcp"]
         [mcp_servers.figma]
         url = "https://x"
         """
-        #expect(CodexBackend.serversToDisable(configText: toml, fullTools: true) == ["cua-computer-use"])
-        #expect(CodexBackend.serversToDisable(configText: toml, fullTools: false) == ["node_repl", "cua-computer-use", "figma"])
+        #expect(CodexBackend.serversToDisable(configText: toml, fullTools: true) == ["cua", "cua-computer-use"])
+        #expect(CodexBackend.serversToDisable(configText: toml, fullTools: false) == ["node_repl", "cua", "cua-computer-use", "figma"])
     }
     @Test func agyFullToolsInstructionsAllowTools() {
         #expect(!AgyBackend.instructions(fullTools: true).contains("명령도 실행하지 말고"))

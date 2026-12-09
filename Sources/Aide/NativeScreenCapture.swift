@@ -37,7 +37,7 @@ enum NativeScreenCapture {
             let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)
             guard let win = content.windows.first(where: { Int($0.windowID) == windowId }) else { return nil }
             let filter = SCContentFilter(desktopIndependentWindow: win)
-            let scale = NSScreen.main?.backingScaleFactor ?? 2.0
+            let scale = displayScale(for: win.frame, in: content.displays)
             let w = max(1, Int(win.frame.width * scale))
             let h = max(1, Int(win.frame.height * scale))
             let cfg = scaledConfig(width: w, height: h, maxDimension: maxDimension)
@@ -95,7 +95,7 @@ enum NativeScreenCapture {
         init() {}
     }
 
-    /// 비동기 ScreenCaptureKit 호출을 백그라운드 스레드에서 동기 대기 (메인 스레드 호출 금지)
+    /// 비동기 ScreenCaptureKit 호출을 백그라운드 스레드에서 동기 대기 (타임아웃 시 박스를 읽지 않아 데이터 레이스 방지)
     private static func runSync<T: Sendable>(timeout: TimeInterval, _ work: @escaping @Sendable () async throws -> T?) -> T? {
         let box = SyncBox<T>()
         let sem = DispatchSemaphore(value: 0)
@@ -103,7 +103,14 @@ enum NativeScreenCapture {
             box.value = try? await work()
             sem.signal()
         }
-        _ = sem.wait(timeout: .now() + timeout)
+        guard sem.wait(timeout: .now() + timeout) == .success else { return nil }
         return box.value
+    }
+
+    private static func displayScale(for frame: CGRect, in displays: [SCDisplay]) -> CGFloat {
+        let center = CGPoint(x: frame.midX, y: frame.midY)
+        let match = displays.first { $0.frame.contains(center) } ?? displays.first
+        guard let id = match?.displayID, let mode = CGDisplayCopyDisplayMode(id), mode.width > 0 else { return 2.0 }
+        return max(1.0, CGFloat(mode.pixelWidth) / CGFloat(mode.width))
     }
 }
