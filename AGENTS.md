@@ -114,8 +114,9 @@ Aide는 사용자가 직접 만든 **macOS 메뉴바 음성 비서**다. "자비
 | `AppDelegate.swift` | 전체 연결: 단축키, 대상 창 찾기(`FrontTarget`), 질문 시 접근성 프리-스냅샷, 대화방 전환, 개발용 환경변수 훅(§7.4) |
 | `BubblePanel.swift` | 화면 아래 가운데 non-activating 패널 (끌어서 이동, 음성 모드에선 창 그림자 끔) |
 | `ChatView.swift` | 채팅 창(접힌/펼친 두 모드, 대화 목록), `BubbleView`(텍스트면 ChatView, 아니면 VoiceView) |
-| `Orb.swift` | `OrbModel`(마이크 크기·말소리 크기·마우스 위치·물리 상태), `OrbView`, `VoiceView`, 옛 그리기 |
-| `LiquidOrb.swift` | **물방울**: `DropletShape`, `DropletBlur`(뒤 화면 흐림), 반사광·테두리·물속 빛무늬·로고 |
+| `Orb.swift` | `OrbModel`(마이크 크기·말소리 크기·마우스 위치·끌기 속도), `OrbView`(큰 화면은 `AideCompanion`, 작은 방 목록은 AI 모델 아이콘), `VoiceView` |
+| `AideCompanion.swift` | **친근한 GPU Aide 컴패니언**: 물방울·모델 로고 대신 Aide 고유 다크 글래스 + 청록·보라·분홍 회전 테두리 + 눈 표정(깜박임·마우스 시선·호버 미소 `^ ^`) + 5막대 음성 파형을 순수 CoreAnimation(`CALayer`)으로 60~120fps · ~2% CPU 렌더 |
+| `LiquidOrb.swift` | 창 가림 관찰(`WindowVisibilityObserver`) 및 기존 물방울 유틸리티 |
 | `LogoGlyph.swift` | 설치된 Claude.app / Gemini.app / ChatGPT.app 아이콘에서 **진짜 로고만 오려 냄** |
 | `ChromeHub.swift` | 로컬 **WebSocket 허브**(Chrome 확장 + `aide-mac` 로컬 라우트), 영속 `MacMCPRunner`, 확장 설치기, `AgyMCPConfig` 전역 설정 등록 |
 | `MacAutomationEngine.swift`, `NativeScreenCapture.swift`, `AgentCursor.swift` | **내장 macOS 접근성·화면 제어 엔진 & 에이전트 커서** (§8.2): 배치 AX IPC, `_AXUIElementGetWindow`, Electron AX 활성화, 14개 `mac_*` 도구, `ScreenCaptureKit` 선택적 캡처, 물방울 색 GPU 에이전트 커서+파동 오버레이 |
@@ -748,4 +749,8 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
    - 추가: `Sources/Aide/AgentCursor.swift` (`.nonactivatingPanel` + `ignoresMouseEvents = true` + GPU `CALayer` 커서·물방울 그라데이션 테두리·액션 뱃지·이중 파동 링·대상 요소 테두리 하이라이트·드래그 점선 궤적·멀티모니터 좌표 매핑·이중 자동 숨김).
    - 수정: `Sources/Aide/MacAutomationEngine.swift`(`mac_press`, `mac_set_value`, `mac_scroll`, `mac_click`/드래그, `mac_type`에 비차단 `DispatchQueue.main.async` 연동), `Sources/Aide/AppDelegate.swift`(`session.onTurnEnded`·`escape()`에서 즉시 숨김), `Sources/AideCore/SessionController.swift`(주석 갱신).
    - 검증: `swift test` **313개(70개 스위트)** 통과, `scripts/build-app.sh --dev` 빌드·서명 성공, `Aide Dev` 재실행(PID 확인) 후 `Aide --mac-mcp` `mac_scroll(amount: 0)` 실측 47.1ms 정상 응답 확인. 실제 화면의 움직임·색감·자동 숨김 체감은 사용자가 `Aide Dev`에서 직접 확인.
+3. **물방울 → 친근한 GPU Aide 컴패니언 (`AideCompanion`) 교체** (사용자 요청: 물방울 12fps 끊김 해소 + 초저 CPU + 모델 로고 대신 친근한 Aide 고유 캐릭터)
+   - 추가: `Sources/Aide/AideCompanion.swift` — SwiftUI `TimelineView`·CPU 경로 그리기를 완전히 제거하고 순수 CoreAnimation(`CALayer` · `CAGradientLayer` · `CAShapeLayer` · `CAAnimation`)으로 WindowServer GPU에서 60~120fps 부유·호흡·바닥 그림자 동기화·continuous superellipse 무지개 테두리 회전·자연스러운 눈 깜박임·마우스 시선 추적·호버/클릭 미소(`^ ^`+볼터치+파동)·Aide AppIcon 오마주 미니 `A` 마크 & 5막대 실시간 음성 파형 구현. 창이 숨겨지거나 가려지면 `layer.speed = 0` + 타이머 정지로 CPU·GPU 0%.
+   - 수정: `Sources/Aide/Orb.swift` — 큰 `OrbView`(음성 도우미 96pt · 메인 창 64pt)는 모델 로고 대신 `AideCompanion`을 표시하고, 대화방 목록·헤더의 작은 아이콘(`size < 40`)만 AI 모델 로고 유지.
+   - 검증: `swift test` **313개(70개 스위트)** 통과, `--render-main` 오프스크린 캡처 2회 확대 검수(테두리 continuous 곡률·광택 경계·5막대 파형 다듬기 반영), `AIDE_SHOW_ORB=1`로 `Aide Dev`(PID 58893, 호출어 켜짐·컴패니언 표시) 실측 `top -l 4` **CPU 2.3~2.9%** 달성(기존 물방울 47% → 12fps 6.3~7.7% → 60~120fps GPU 2.3~2.9%). 실제 화면의 60~120fps 부드러움·호버 미소·시선 추적·말할 때 파형은 `Aide Dev`에서 직접 확인.
 

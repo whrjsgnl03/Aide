@@ -50,31 +50,27 @@ struct OrbView: View {
     @State private var hover = false
     @State private var tilt: CGSize = .zero
     @State private var bounce: CGFloat = 1
-    /// 마지막으로 건드린 시각 (물방울이 출렁였다가 가라앉는다)
+    /// 톡 건드린 횟수 (AideCompanion 이 바운스·파동으로 반응)
+    @State private var pokeCount = 0
     @State private var pokedAt: Double = 0
     @State private var windowVisible = true
 
     private var small: Bool { size < 40 }
 
     var body: some View {
-        if !small, LogoGlyph.image(for: provider) != nil {
-            LiquidOrb(provider: provider, state: effectiveState, model: model, size: size, pokedAt: pokedAt, hover: hover)
-                .scaleEffect(bounce)
+        if !small {
+            AideCompanion(state: effectiveState, model: model, size: size, hover: hover, pokeCount: pokeCount)
                 .onContinuousHover { phase in
-                    if case .active(let p) = phase, !hover {
-                        // 마우스가 닿은 곳을 살짝 톡 (물방울이 손끝에 반응)
-                        model.pendingTaps.append((atan2(Double(p.y - size / 2), Double(p.x - size / 2)), 0.7))
-                        hover = true
+                    switch phase {
+                    case .active: if !hover { hover = true }
+                    case .ended: if hover { hover = false }
                     }
-                    if case .ended = phase { hover = false }
                 }
-                .simultaneousGesture(SpatialTapGesture().onEnded { e in
-                    // 누른 자리를 세게 톡 → 그 지점부터 여러 모드가 각자 빠르기로 울리다 잦아든다
-                    model.pendingTaps.append((atan2(Double(e.location.y - size / 2), Double(e.location.x - size / 2)), 1.8))
-                    pokedAt = Date.timeIntervalSinceReferenceDate
-                    if let onTap { DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { onTap() } }   // 튀는 모습을 잠깐 보여 준 뒤
+                .simultaneousGesture(TapGesture().onEnded {
+                    pokeCount &+= 1
+                    if let onTap { DispatchQueue.main.asyncAfter(deadline: .now() + 0.10) { onTap() } }
                 })
-        } else if small, let glyph = LogoGlyph.image(for: provider) {
+        } else if let glyph = LogoGlyph.image(for: provider) {
             // 작은 목록·헤더 아이콘은 움직이지 않으므로 TimelineView 없이 정적으로 그린다
             ZStack {
                 Canvas { ctx, sz in drawDisc(&ctx, CGPoint(x: sz.width / 2, y: sz.height / 2), sz) }
@@ -137,7 +133,7 @@ struct OrbView: View {
             withAnimation(.spring(response: 0.35, dampingFraction: 0.6)) {
                 switch phase {
                 case .active(let p):
-                    if !hover { pokedAt = Date.timeIntervalSinceReferenceDate }
+                    if !hover { pokeCount &+= 1 }
                     hover = true
                     tilt = CGSize(width: (p.x / size - 0.5) * 2, height: (p.y / size - 0.5) * 2)
                 case .ended:
@@ -431,7 +427,7 @@ struct VoiceView: View {
                 .accessibilityAddTraits(.isButton)
                 .accessibilityAction { onTap() }
             .help(L("눌러서 대화 창 열기", "Click to open the chat window"))
-            .accessibilityLabel(L("\(provider().title) 대화 창 열기", "Open \(provider().title) chat window"))
+            .accessibilityLabel(L("Aide 대화 창 열기", "Open Aide chat window"))
             if let caption {
                 Text(caption)
                     .font(.system(size: 12)).foregroundStyle(isError ? .red : .secondary)
