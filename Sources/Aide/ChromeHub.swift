@@ -12,6 +12,7 @@ final class ChromeHub {
     private var listener: NWListener?
     private var ext: NWConnection?
     private var pending: [String: (NWConnection, Any)] = [:]   // 확장에 보낸 id → (보낸 도구 연결, 원래 id)
+    private var internalPending: [String: (Bool, String) -> Void] = [:]   // 본체 내부 호출(프리-스냅샷 등)
     private let queue = DispatchQueue(label: "aide.chromehub")
     private(set) var token = ""
     /// 확장이 연결돼 있는지 (메뉴 표시용)
@@ -85,6 +86,9 @@ final class ChromeHub {
             // 기다리던 도구들에 알려 준다
             for (id, (tool, orig)) in pending { _ = id; send(tool, ["type": "result", "id": orig, "ok": false, "text": "Chrome 확장 연결이 끊겼어요."]) }
             pending.removeAll()
+            let callbacks = Array(internalPending.values)
+            internalPending.removeAll()
+            for cb in callbacks { cb(false, "") }
             DispatchQueue.main.async { self.onChange?() }
         }
         pending = pending.filter { $0.value.0 !== c }
@@ -117,9 +121,47 @@ final class ChromeHub {
     }
 
     private func fromExtension(_ msg: [String: Any]) {
-        guard msg["type"] as? String == "result", let id = msg["id"] as? String, let (tool, orig) = pending.removeValue(forKey: id) else { return }
-        var back = msg; back["id"] = orig
-        send(tool, back)
+        guard msg["type"] as? String == "result", let id = msg["id"] as? String else { return }
+        if let (tool, orig) = pending.removeValue(forKey: id) {
+            var back = msg; back["id"] = orig
+            send(tool, back)
+            return
+        }
+        if let cb = internalPending.removeValue(forKey: id) {
+            let ok = msg["ok"] as? Bool ?? false
+            let text = msg["text"] as? String ?? ""
+            cb(ok, text)
+        }
+    }
+
+    /// 질문 시점 Chrome 활성 탭의 초압축 DOM 프리-스냅샷 (≤0.35초, 미연결·오류·시간초과 시 nil).
+    /// 메인 스레드에서 부르지 말 것(백그라운드 스레드에서 세마포어 대기).
+    func captureActiveTabSnapshot(budget: TimeInterval = 0.35) -> String? {
+        final class Box: @unchecked Sendable { var text: String? }
+        let box = Box()
+        let sem = DispatchSemaphore(value: 0)
+        let id = "snap-" + UUID().uuidString
+        var sent = false
+        queue.sync {
+            guard let ext else { return }
+            internalPending[id] = { ok, text in
+                if ok, !text.isEmpty { box.text = text }
+                sem.signal()
+            }
+            send(ext, [
+                "type": "call",
+                "id": id,
+                "tool": "chrome_read",
+                "args": ["compact": true, "max_chars": 1200, "max_elements": 75]
+            ])
+            sent = true
+        }
+        guard sent else { return nil }
+        if sem.wait(timeout: .now() + budget) != .success {
+            queue.async { [weak self] in self?.internalPending.removeValue(forKey: id) }
+            return nil
+        }
+        return box.text
     }
 
     private func send(_ c: NWConnection, _ o: [String: Any]) {
@@ -139,54 +181,122 @@ final class ChromeHub {
     }
 }
 
-/// AI CLI 가 띄우는 MCP 도우미: `Aide --chrome-mcp`. 표준 입출력으로 MCP 를 말하고, 도구 호출은 ChromeHub 로 넘긴다.
-enum ChromeMCPRunner {
-    static func run(dev: Bool) -> Never {
-        let token = (try? String(contentsOf: ChromeBridgeConfig.tokenURL(dev: dev), encoding: .utf8))?
+/// AI CLI 가 띄우는 MCP 도우미: `Aide --chrome-mcp`.
+/// 메인 Aide.app 의 로컬 WebSocket 허브에 영속 연결을 유지해 매 호출 핸드셰이크 오버헤드를 제거한다.
+final class ChromeMCPRunner {
+    private enum ReceiveOutcome {
+        case message([String: Any])
+        case timedOut
+        case disconnected
+    }
+
+    private let dev: Bool
+    private let url: URL
+    private var token: String
+    private var task: URLSessionWebSocketTask?
+    private var nextId = 1
+
+    private init(dev: Bool) {
+        self.dev = dev
+        self.url = URL(string: "ws://127.0.0.1:\(ChromeBridgeConfig.port(dev: dev))")!
+        self.token = Self.loadToken(dev: dev)
+    }
+
+    private static func loadToken(dev: Bool) -> String {
+        (try? String(contentsOf: ChromeBridgeConfig.tokenURL(dev: dev), encoding: .utf8))?
             .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        let url = URL(string: "ws://127.0.0.1:\(ChromeBridgeConfig.port(dev: dev))")!
+    }
+
+    static func run(dev: Bool) -> Never {
+        let runner = ChromeMCPRunner(dev: dev)
         while let line = readLine(strippingNewline: true) {
             if line.isEmpty { continue }
-            let reply = ChromeMCP.handle(line: line) { name, args in call(url: url, token: token, name: name, args: args) }
+            let reply = ChromeMCP.handle(line: line) { name, args in runner.call(name: name, args: args) }
             if let r = reply { print(r); fflush(stdout) }
         }
+        runner.disconnect()
         exit(0)
     }
 
-    /// 한 번 호출: 연결 → 토큰 → 명령 → 결과 (최대 40초)
-    private static func call(url: URL, token: String, name: String, args: [String: Any]) -> ChromeMCP.CallResult {
-        guard !token.isEmpty else { return .init(text: "Aide 가 Chrome 연결을 준비하지 않았어요. Aide 를 켜 주세요.", isError: true) }
-        let task = URLSession.shared.webSocketTask(with: url)
-        task.maximumMessageSize = 8 << 20
-        task.resume()
-        defer { task.cancel(with: .normalClosure, reason: nil) }
-        func sendSync(_ o: [String: Any]) -> Bool {
-            let s = DispatchSemaphore(value: 0); var ok = false
-            let text = String(data: (try? JSONSerialization.data(withJSONObject: o)) ?? Data(), encoding: .utf8) ?? "{}"
-            task.send(.string(text)) { e in ok = e == nil; s.signal() }
-            return s.wait(timeout: .now() + 5) == .success && ok
-        }
-        func receiveSync(timeout: Double) -> [String: Any]? {
-            let s = DispatchSemaphore(value: 0); var out: [String: Any]?
-            task.receive { r in
-                if case .success(let m) = r {
-                    var d: Data?
-                    switch m { case .string(let t): d = t.data(using: .utf8); case .data(let x): d = x; @unknown default: break }
-                    out = d.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
-                }
-                s.signal()
+    private func ensureConnected() -> URLSessionWebSocketTask? {
+        if let t = task, t.state == .running { return t }
+        disconnect()
+        if token.isEmpty { token = Self.loadToken(dev: dev) }
+        guard !token.isEmpty else { return nil }
+        for refreshAttempt in 0..<2 {
+            let t = URLSession.shared.webSocketTask(with: url)
+            t.maximumMessageSize = 8 << 20
+            t.resume()
+            if sendSync(t, ["type": "hello", "role": "tool", "token": token]),
+               case .message(let hello) = receiveSync(t, timeout: 5),
+               hello["type"] as? String == "hello_ok" {
+                task = t
+                return t
             }
-            return s.wait(timeout: .now() + timeout) == .success ? out : nil
+            t.cancel(with: .normalClosure, reason: nil)
+            if refreshAttempt == 0 {
+                token = Self.loadToken(dev: dev)
+                if token.isEmpty { return nil }
+            }
         }
-        guard sendSync(["type": "hello", "role": "tool", "token": token]),
-              receiveSync(timeout: 5)?["type"] as? String == "hello_ok" else {
-            return .init(text: "Aide 에 연결하지 못했어요. Aide 가 켜져 있는지 확인하세요. 그동안은 aide-mac 도구로 하세요.", isError: true)
+        return nil
+    }
+
+    private func disconnect() {
+        task?.cancel(with: .normalClosure, reason: nil)
+        task = nil
+    }
+
+    private func call(name: String, args: [String: Any]) -> ChromeMCP.CallResult {
+        let timeout: Double = (name == "chrome_batch") ? 75 : 40
+        for attempt in 0..<2 {
+            guard let t = ensureConnected() else {
+                return .init(text: "Aide 에 연결하지 못했어요. Aide 가 켜져 있는지 확인하세요. 그동안은 aide-mac 도구로 하세요.", isError: true)
+            }
+            let callId = nextId; nextId += 1
+            guard sendSync(t, ["type": "call", "id": callId, "tool": name, "args": args]) else {
+                disconnect()
+                if attempt == 0 { continue }
+                return .init(text: "명령을 보내지 못했어요.", isError: true)
+            }
+            switch receiveSync(t, timeout: timeout) {
+            case .message(let r):
+                return .init(text: r["text"] as? String ?? "", isError: !(r["ok"] as? Bool ?? false))
+            case .timedOut:
+                disconnect()
+                return .init(text: "Chrome 이 \(Int(timeout))초 안에 답하지 않았어요.", isError: true)
+            case .disconnected:
+                disconnect()
+                if attempt == 0 { continue }
+                return .init(text: "Aide 연결이 끊겼어요.", isError: true)
+            }
         }
-        guard sendSync(["type": "call", "id": 1, "tool": name, "args": args]) else {
-            return .init(text: "명령을 보내지 못했어요.", isError: true)
+        return .init(text: "Aide 에 연결하지 못했어요. 그동안은 aide-mac 도구로 하세요.", isError: true)
+    }
+
+    private func sendSync(_ t: URLSessionWebSocketTask, _ o: [String: Any]) -> Bool {
+        let s = DispatchSemaphore(value: 0); var ok = false
+        let text = String(data: (try? JSONSerialization.data(withJSONObject: o)) ?? Data(), encoding: .utf8) ?? "{}"
+        t.send(.string(text)) { e in ok = e == nil; s.signal() }
+        return s.wait(timeout: .now() + 5) == .success && ok
+    }
+
+    private func receiveSync(_ t: URLSessionWebSocketTask, timeout: Double) -> ReceiveOutcome {
+        final class Box: @unchecked Sendable { var outcome: ReceiveOutcome = .disconnected }
+        let box = Box()
+        let s = DispatchSemaphore(value: 0)
+        t.receive { r in
+            if case .success(let m) = r {
+                var d: Data?
+                switch m { case .string(let txt): d = txt.data(using: .utf8); case .data(let x): d = x; @unknown default: break }
+                if let obj = d.flatMap({ try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }) {
+                    box.outcome = .message(obj)
+                }
+            }
+            s.signal()
         }
-        guard let r = receiveSync(timeout: 40) else { return .init(text: "Chrome 이 40초 안에 답하지 않았어요.", isError: true) }
-        return .init(text: r["text"] as? String ?? "", isError: !(r["ok"] as? Bool ?? false))
+        guard s.wait(timeout: .now() + timeout) == .success else { return .timedOut }
+        return box.outcome
     }
 }
 

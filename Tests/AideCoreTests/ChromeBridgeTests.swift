@@ -25,8 +25,20 @@ import Testing
         let out = json(ChromeMCP.handle(line: #"{"jsonrpc":"2.0","id":"a","method":"tools/list"}"#, call: noCall))
         let tools = ((out["result"] as? [String: Any])?["tools"] as? [[String: Any]]) ?? []
         let names = Set(tools.compactMap { $0["name"] as? String })
-        #expect(names.isSuperset(of: ["chrome_tabs", "chrome_read", "chrome_click", "chrome_type", "chrome_open", "chrome_scroll"]))
+        #expect(names.isSuperset(of: ["chrome_tabs", "chrome_read", "chrome_click", "chrome_type", "chrome_open", "chrome_scroll", "chrome_batch"]))
         #expect(tools.allSatisfy { $0["inputSchema"] is [String: Any] && $0["description"] is String })
+    }
+
+    @Test func chromeBatchClassifiedAsAction() {
+        #expect(ToolKind.classify("chrome_batch") == .act)
+        #expect(ToolKind.classify("mcp__aide-chrome__chrome_batch") == .act)
+        #expect(ActionLog.isAction("mcp__aide-chrome__chrome_batch") == true)
+    }
+
+    @Test func promptGuidesChromeBatchAndPreSnapshot() {
+        #expect(PromptBuilder.koreanPrompt.contains("chrome_batch"))
+        #expect(PromptBuilder.koreanPrompt.contains("Chrome 활성 탭 DOM"))
+        #expect(PromptBuilder.englishPrompt.contains("chrome_batch"))
     }
 
     @Test func toolsCallForwardsNameAndArgs() {

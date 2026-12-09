@@ -25,8 +25,16 @@ final class ScreenGrab {
         guard let pid else { snapshotDone = true; return }
         snapshotDone = false
         let token = snapshotToken
+        let isChrome = NSRunningApplication(processIdentifier: pid)?.bundleIdentifier == "com.google.Chrome"
         DispatchQueue.global(qos: .userInitiated).async {
-            let snap = MacAutomationEngine.shared.capturePreSnapshot(pid: pid, windowId: windowId, budget: 0.35)
+            // Chrome 이고 Aide 확장이 붙어 있으면 DOM 프리-스냅샷을 최우선으로 읽어 첫 턴 chrome_read 를 생략한다
+            let snap: String?
+            if isChrome, ChromeHub.shared.extensionConnected,
+               let chromeSnap = ChromeHub.shared.captureActiveTabSnapshot(budget: 0.35) {
+                snap = chromeSnap
+            } else {
+                snap = MacAutomationEngine.shared.capturePreSnapshot(pid: pid, windowId: windowId, budget: 0.35)
+            }
             DispatchQueue.main.async { [weak self] in
                 guard let self, token == self.snapshotToken else { return }
                 self.snapshot = snap; self.snapshotDone = true

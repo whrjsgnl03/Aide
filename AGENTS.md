@@ -253,7 +253,8 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
 - 통로는 **127.0.0.1에만** 열린다. 처음 메시지 `{"type":"hello","role":"ext"|"tool","token":…}` 가 틀리면 끊는다(상수 시간 비교).
 - 토큰: `~/Library/Application Support/Aide/chrome-token` (0600, 처음 실행 때 무작위 생성). 확장 폴더의 `config.js`에 같이 들어간다.
 - 도구 (이름 충돌을 피해 `chrome_` 접두사, MCP 서버 이름 `aide-chrome`):
-  `chrome_tabs`, `chrome_read`(본문 + `[번호] 종류 "이름"` 요소 목록, `find`로 좁히기), `chrome_click`(ref), `chrome_type`(ref, text, submit, append; select 도 됨), `chrome_open`(url/검색어/back/forward/reload, new_tab은 **뒤에서** 열고 탭 id 안내), `chrome_scroll`.
+  `chrome_tabs`, `chrome_read`(본문 + `[번호] 종류 "이름"` 요소 목록, Shadow DOM + `allFrames` iframe 통합, `find`/`max_elements` 지원), `chrome_click`(ref, 스마트 settle·모달/알림 변경 요약·물방울 파동), `chrome_type`(ref, text, submit, append; select·contenteditable 지원), `chrome_open`(url/검색어/back/forward/reload, new_tab은 **뒤에서** 열고 탭 id 안내), `chrome_scroll`(기본 60ms, `wait_ms` 선택), `chrome_batch`(최대 20단계 연속 실행).
+- **속도 최적화(v2, 2026-12-09~)**: `ChromeMCPRunner` 영속 WebSocket(~0.3ms 재사용), Chrome이 맨 앞이고 확장 연결 시 `ScreenGrab` → `ChromeHub.captureActiveTabSnapshot`(≤0.35초)로 질문 시점 DOM 프리-스냅샷 첨부(첫 `chrome_read` 왕복 생략), 고정 `sleep(300/400)` 대신 `settleSmart` 적용.
 - 클릭은 페이지 안에서 이벤트를 보내므로 **실제 마우스가 안 움직인다**. `target=_blank` 링크는 팝업 차단 때문에 확장이 직접 새 탭으로 연다. 입력은 React도 알아채게 원래 setter + input 이벤트.
 - 연결 방식:
   - Claude: `--mcp-config`에 `aide-chrome` 추가 (`ClaudeBackend.mcpConfig`).
@@ -753,4 +754,7 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
    - 추가: `Sources/Aide/AideCompanion.swift` — SwiftUI `TimelineView`·CPU 경로 그리기를 완전히 제거하고 순수 CoreAnimation(`CALayer` · `CAGradientLayer` · `CAShapeLayer` · `CAAnimation`)으로 WindowServer GPU에서 60~120fps 부유·호흡·바닥 그림자 동기화·continuous superellipse 무지개 테두리 회전·자연스러운 눈 깜박임·마우스 시선 추적·호버/클릭 미소(`^ ^`+볼터치+파동)·Aide AppIcon 오마주 미니 `A` 마크 & 5막대 실시간 음성 파형 구현. 창이 숨겨지거나 가려지면 `layer.speed = 0` + 타이머 정지로 CPU·GPU 0%.
    - 수정: `Sources/Aide/Orb.swift` — 큰 `OrbView`(음성 도우미 96pt · 메인 창 64pt)는 모델 로고 대신 `AideCompanion`을 표시하고, 대화방 목록·헤더의 작은 아이콘(`size < 40`)만 AI 모델 로고 유지.
    - 검증: `swift test` **313개(70개 스위트)** 통과, `--render-main` 오프스크린 캡처 2회 확대 검수(테두리 continuous 곡률·광택 경계·5막대 파형 다듬기 반영), `AIDE_SHOW_ORB=1`로 `Aide Dev`(PID 58893, 호출어 켜짐·컴패니언 표시) 실측 `top -l 4` **CPU 2.3~2.9%** 달성(기존 물방울 47% → 12fps 6.3~7.7% → 60~120fps GPU 2.3~2.9%). 실제 화면의 60~120fps 부드러움·호버 미소·시선 추적·말할 때 파형은 `Aide Dev`에서 직접 확인.
+4. **`aide-chrome` v2 초고속·호환성 업그레이드** (사용자 요청: `aide-mac` 알고리즘을 Chrome 확장에도 적용)
+   - 수정: `Resources/ChromeExtension/background.js`(open Shadow DOM + `allFrames` iframe 재귀 탐색 및 글로벌 ref 매핑, 고정 300/400ms 대기 → `settleSmart` 45/60ms, 클릭·입력 후 새 모달/알림 미니 요약, `chrome_batch` 최대 20단계, `compact` 프리-스냅샷 모드, 인페이지 Aide 물방울 파동), `Sources/Aide/ChromeHub.swift`(`ChromeMCPRunner` 영속 WebSocket + `captureActiveTabSnapshot`), `Sources/Aide/ScreenGrab.swift`(Chrome 활성 시 DOM 프리-스냅샷 우선), `Sources/AideCore/ChromeBridge.swift`(`chrome_batch`·`max_elements`·`wait_ms`), `Sources/AideCore/PromptBuilder.swift`(Chrome DOM 프리-스냅샷·`chrome_batch` 규칙), `Tests/AideCoreTests/ChromeBridgeTests.swift`(테스트 2건 추가).
+   - 검증: `swift test` **315개(70개 스위트)** 통과, `node --check background.js` 통과, `build-app.sh --dev` 빌드·서명 및 `Aide Dev` 재실행 후 `--chrome-mcp` 영속 WebSocket 실측(`tools/list` 0.6ms, 1차 호출 26.9ms → 2차 재사용 **0.3ms**). 실제 Chrome 탭 내 Shadow DOM·iframe·리플 동작은 `Aide Dev` 확장(`ChromeExtension-dev`) 로드 또는 정식 설치 자동 리로드 후 확인 필요.
 
