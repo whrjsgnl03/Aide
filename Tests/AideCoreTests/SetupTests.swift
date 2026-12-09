@@ -49,9 +49,6 @@ import Testing
                                            isExecutable: { $0 == "/Users/u/.local/bin/claude" })
         #expect(found == "/Users/u/.local/bin/claude")
     }
-    @Test func cuaInstallCommand() {
-        #expect(CuaDriverSetup.installCommand == "curl -fsSL https://cua.ai/driver/install.sh | bash")
-    }
     @Test func testPromptIsShort() {
         #expect(ConnectionTest.prompt.contains("연결됨"))
         #expect(ConnectionTest.timeout == 60)

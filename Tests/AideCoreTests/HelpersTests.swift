@@ -58,9 +58,20 @@ import Testing
         let s = PromptBuilder.userTurn(transcript: "눌러줘", frontApp: "Safari", windowTitle: "위키", pid: 123, windowId: 456)
         #expect(s.contains("pid 123") && s.contains("window_id 456"))
     }
-    @Test func promptForbidsForegroundAndFixesSession() {
-        #expect(PromptBuilder.systemPrompt.contains("foreground"))
-        #expect(PromptBuilder.systemPrompt.contains("\"aide\""))
+    @Test func promptPrefersAXAndWarnsBeforeFallback() {
+        #expect(PromptBuilder.systemPrompt.contains("aide-mac"))
+        #expect(PromptBuilder.systemPrompt.contains("mac_read"))
+        #expect(PromptBuilder.systemPrompt.contains("mac_batch"))
+        #expect(PromptBuilder.systemPrompt.contains("mac_screenshot"))
+        #expect(PromptBuilder.systemPrompt.contains("mac_click"))
+        #expect(!PromptBuilder.systemPrompt.contains("cua-driver"))
+    }
+    @Test func userTurnIncludesWindowSnapshot() {
+        let snap = "[snapshot: s1 | 메모 | pid=10]\ne1 btn \"저장\""
+        let s = PromptBuilder.userTurn(transcript: "저장 눌러줘", frontApp: "메모", windowTitle: "문서",
+                                       pid: 10, windowId: 20, windowSnapshot: snap)
+        #expect(s.contains("기본 작업 대상 창 스냅샷"))
+        #expect(s.contains("e1 btn \"저장\""))
     }
     @Test func promptPrefersChromeExtensionForWebPages() {
         #expect(PromptBuilder.systemPrompt.contains("chrome_read"))
@@ -75,13 +86,13 @@ import Testing
 
 @Suite struct ToolKindTests {
     @Test func toolKindClassify() {
-        for n in ["mcp__cua__get_window_state", "get_browser_state", "list_windows", "get_accessibility_tree", "zoom", "mcp__aide-chrome__chrome_read", "chrome_tabs"] {
+        for n in ["mcp__aide-mac__mac_read", "mac_apps", "mac_windows", "mac_screenshot", "mcp__aide-chrome__chrome_read", "chrome_tabs"] {
             #expect(ToolKind.classify(n) == .look)
         }
         for n in ["ToolSearch", "Skill", "Task"] {   // Claude 내장 도구(대문자)는 조작이 아님
             #expect(ToolKind.classify(n) == .look)
         }
-        for n in ["click", "type_text", "press_key", "mcp__cua__browser_click", "scroll", "hotkey", "whatever", "mcp__aide-chrome__chrome_click", "chrome_type"] {
+        for n in ["mac_press", "mac_set_value", "mac_batch", "mcp__aide-mac__mac_click", "mac_type", "mac_hotkey", "mcp__aide-chrome__chrome_click", "chrome_type"] {
             #expect(ToolKind.classify(n) == .act)
         }
     }

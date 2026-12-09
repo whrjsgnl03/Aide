@@ -5,9 +5,9 @@ import Testing
 @Suite struct ResumeArgsTests {
     let ws = URL(fileURLWithPath: "/tmp")
     @Test func claudeResumes() {
-        let a = ClaudeBackend(claudePath: "/x", cuaDriverPath: "/c", model: nil, resumeId: "S1", env: [:], workspace: ws).arguments()
+        let a = ClaudeBackend(claudePath: "/x", model: nil, resumeId: "S1", env: [:], workspace: ws).arguments()
         #expect(zip(a, a.dropFirst()).contains { $0 == "--resume" && $1 == "S1" })
-        let fresh = ClaudeBackend(claudePath: "/x", cuaDriverPath: "/c", model: nil, env: [:], workspace: ws).arguments()
+        let fresh = ClaudeBackend(claudePath: "/x", model: nil, env: [:], workspace: ws).arguments()
         #expect(!fresh.contains("--resume"))
     }
     @Test func agyResumes() {

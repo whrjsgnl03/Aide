@@ -111,8 +111,8 @@ public enum SupertonicText {
     }
 }
 
+/// Task 7 에서 Connections.swift 와 함께 제거 예정
 public enum CuaDriverSetup {
-    /// cua-driver 공식 설치 스크립트 (cua-driver 바이너리에 박혀 있는 주소)
     public static let installCommand = "curl -fsSL https://cua.ai/driver/install.sh | bash"
 }
 

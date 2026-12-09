@@ -17,9 +17,10 @@ import Testing
     @Test func englishPromptCoversSameRules() {
         let p = PromptBuilder.englishPrompt
         #expect(p.contains("plain English"))
-        for tool in ["aide-chrome", "chrome_read", "cua-driver", "session \"aide\"", "<draw>", "foreground"] {
+        for tool in ["aide-chrome", "chrome_read", "aide-mac", "mac_read", "mac_batch", "mac_screenshot", "<draw>", "mac_click"] {
             #expect(p.contains(tool), "영어 지시문에 \(tool) 없음")
         }
+        #expect(!p.contains("cua-driver"))
         #expect(!p.unicodeScalars.contains { (0xAC00...0xD7A3).contains($0.value) })   // 한글 없음
     }
     @Test func englishNewConversationCommands() {

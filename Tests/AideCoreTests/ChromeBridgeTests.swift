@@ -80,14 +80,19 @@ import Testing
 
 @Suite struct ChromeWiringTests {
     let ws = URL(fileURLWithPath: "/tmp")
-    @Test func claudeGetsAideChromeServerWhenAvailable() {
-        let cfg = ClaudeBackend.mcpConfig(cuaDriverPath: "/c", chromeMCP: "/A.app/Contents/MacOS/Aide")
-        #expect(cfg.contains("aide-chrome") && cfg.contains("--chrome-mcp") && cfg.contains("\"cua\""))
-        #expect(!ClaudeBackend.mcpConfig(cuaDriverPath: "/c", chromeMCP: nil).contains("aide-chrome"))
+    @Test func claudeGetsAideMacAndChromeWhenAvailable() {
+        let cfg = ClaudeBackend.mcpConfig(aideMCP: "/A.app/Contents/MacOS/Aide")
+        #expect(cfg.contains("aide-chrome") && cfg.contains("--chrome-mcp"))
+        #expect(cfg.contains("aide-mac") && cfg.contains("--mac-mcp"))
+        #expect(!cfg.contains("\"cua\""))
+        #expect(!ClaudeBackend.mcpConfig(aideMCP: nil).contains("aide-chrome"))
     }
-    @Test func codexGetsAideChromeServerWhenAvailable() {
-        let a = CodexBackend(codexPath: "/x", cuaDriverPath: "/c", model: nil, chromeMCP: "/A.app/Contents/MacOS/Aide", env: [:], workspace: ws).arguments()
+    @Test func codexGetsAideMacAndChromeWhenAvailable() {
+        let a = CodexBackend(codexPath: "/x", model: nil, aideMCP: "/A.app/Contents/MacOS/Aide", env: [:], workspace: ws).arguments()
         #expect(a.contains("mcp_servers.aide-chrome.command=\"/A.app/Contents/MacOS/Aide\""))
         #expect(a.contains("mcp_servers.aide-chrome.args=[\"--chrome-mcp\"]"))
+        #expect(a.contains("mcp_servers.aide-mac.command=\"/A.app/Contents/MacOS/Aide\""))
+        #expect(a.contains("mcp_servers.aide-mac.args=[\"--mac-mcp\"]"))
+        #expect(!a.contains { $0.contains("mcp_servers.cua.") })
     }
 }

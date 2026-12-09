@@ -3,8 +3,8 @@ import Foundation
 public final class CodexBackend: AgentBackend {
     public var onEvent: ((AgentEvent) -> Void)?
 
-    private let codexPath: String, cuaDriverPath: String, model: String?, effort: String
-    private let chromeMCP: String?
+    private let codexPath: String, model: String?, effort: String
+    private let aideMCP: String?
     private var resumeId: String?
     private let fullTools: Bool
     private var threadRequestId = 2
@@ -39,11 +39,11 @@ public final class CodexBackend: AgentBackend {
         return result
     }
 
-    public init(codexPath: String, cuaDriverPath: String, model: String?, effort: String = "low", resumeId: String? = nil,
-                fullTools: Bool = true, chromeMCP: String? = ChromeBridgeConfig.mcpCommand, env: [String: String], workspace: URL) {
+    public init(codexPath: String, model: String?, effort: String = "low", resumeId: String? = nil,
+                fullTools: Bool = true, aideMCP: String? = ChromeBridgeConfig.mcpCommand, env: [String: String], workspace: URL) {
         self.fullTools = fullTools
-        self.chromeMCP = chromeMCP
-        self.codexPath = codexPath; self.cuaDriverPath = cuaDriverPath; self.model = model; self.effort = effort
+        self.aideMCP = aideMCP
+        self.codexPath = codexPath; self.model = model; self.effort = effort
         self.resumeId = resumeId
         self.env = env; self.workspace = workspace
     }
@@ -54,7 +54,7 @@ public final class CodexBackend: AgentBackend {
         let ns = configText as NSString
         return re.matches(in: configText, range: NSRange(location: 0, length: ns.length))
             .map { ns.substring(with: $0.range(at: 1)) }
-            .filter { $0 != "cua" }
+            .filter { $0 != "cua" && $0 != "aide-mac" && $0 != "aide-chrome" }
     }
 
     /// 저장된 스레드가 있으면 이어 붙이고, 없으면 새로 시작
@@ -72,10 +72,9 @@ public final class CodexBackend: AgentBackend {
 
     func arguments() -> [String] {
         var a = ["app-server",
-                 "-c", "mcp_servers.cua.command=\"\(cuaDriverPath)\"",
-                 "-c", "mcp_servers.cua.args=[\"mcp\"]",
                  "-c", "model_reasoning_effort=\"\(effort)\""]
-        if let c = chromeMCP {
+        if let c = aideMCP {
+            a += ["-c", "mcp_servers.aide-mac.command=\"\(c)\"", "-c", "mcp_servers.aide-mac.args=[\"--mac-mcp\"]"]
             a += ["-c", "mcp_servers.aide-chrome.command=\"\(c)\"", "-c", "mcp_servers.aide-chrome.args=[\"--chrome-mcp\"]"]
         }
         let cfg = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".codex/config.toml")

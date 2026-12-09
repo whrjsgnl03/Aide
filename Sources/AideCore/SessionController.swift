@@ -107,9 +107,9 @@ public final class SessionController: ObservableObject {
     }
 
     public func submitTyped(_ text: String, frontApp: String?, windowTitle: String?, pid: Int32? = nil, windowId: Int? = nil,
-                            screenshot: URL? = nil, selection: SelectionContext? = nil) {
+                            screenshot: URL? = nil, windowSnapshot: String? = nil, selection: SelectionContext? = nil) {
         send(text, typed: true, frontApp: frontApp, windowTitle: windowTitle, pid: pid, windowId: windowId, screenshot: screenshot,
-             selection: selection)
+             windowSnapshot: windowSnapshot, selection: selection)
     }
 
     /// 사용자가 말하지 않은 지시를 보낸다 (예약된 작업, 되돌리기). 화면에는 shownAs 로 보인다. 답은 음성 턴처럼 읽는다.
@@ -125,13 +125,13 @@ public final class SessionController: ObservableObject {
     }
 
     public func finalTranscript(_ text: String, frontApp: String?, windowTitle: String?, pid: Int32? = nil, windowId: Int? = nil,
-                                screenshot: URL? = nil, selection: SelectionContext? = nil) {
+                                screenshot: URL? = nil, windowSnapshot: String? = nil, selection: SelectionContext? = nil) {
         send(text, typed: false, frontApp: frontApp, windowTitle: windowTitle, pid: pid, windowId: windowId, screenshot: screenshot,
-             selection: selection)
+             windowSnapshot: windowSnapshot, selection: selection)
     }
 
     private func send(_ text: String, typed: Bool, frontApp: String?, windowTitle: String?, pid: Int32?, windowId: Int?,
-                      screenshot: URL?, selection: SelectionContext? = nil, display: String? = nil) {
+                      screenshot: URL?, windowSnapshot: String? = nil, selection: SelectionContext? = nil, display: String? = nil) {
         interruptIfBusy()   // 답하는 중에 새로 물으면 앞 답은 멈춘다
         currentTurnTyped = typed
         var t = text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -170,7 +170,7 @@ public final class SessionController: ObservableObject {
         spokenCount = 0
         do {
             try b.send(PromptBuilder.userTurn(transcript: t, frontApp: frontApp, windowTitle: windowTitle, pid: pid, windowId: windowId,
-                                              hasScreenshot: screenshot != nil, selection: selection, now: now()), image: screenshot)
+                                              hasScreenshot: screenshot != nil, windowSnapshot: windowSnapshot, selection: selection, now: now()), image: screenshot)
             turnInFlight = true
             phase = .thinking
         } catch {

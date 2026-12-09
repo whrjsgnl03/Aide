@@ -17,14 +17,14 @@ public final class AgyBackend: AgentBackend {
 
     static func instructions(fullTools: Bool) -> String {
         fullTools
-            ? PromptBuilder.systemPrompt + L(" 화면 조작은 call_mcp_tool 로 cua-computer-use 도구를 써라. 중간 설명 없이 최종 답만 말하라.",
-                                             " For screen control use the cua-computer-use tools via call_mcp_tool. Give only the final answer, no running commentary.")
-            : PromptBuilder.systemPrompt + L(" 스킬 문서나 파일을 읽지 말고, 명령도 실행하지 말고, call_mcp_tool 로 cua-computer-use 도구를 바로 써라. 중간 설명 없이 최종 답만 말하라.",
-                                             " Don't read skill docs or files and don't run commands; use the cua-computer-use tools via call_mcp_tool directly. Give only the final answer, no running commentary.")
+            ? PromptBuilder.systemPrompt + L(" 화면 조작은 call_mcp_tool 로 aide-mac 도구를 써라. 중간 설명 없이 최종 답만 말하라.",
+                                             " For screen control use the aide-mac tools via call_mcp_tool. Give only the final answer, no running commentary.")
+            : PromptBuilder.systemPrompt + L(" 스킬 문서나 파일을 읽지 말고, 명령도 실행하지 말고, call_mcp_tool 로 aide-mac 도구를 바로 써라. 중간 설명 없이 최종 답만 말하라.",
+                                             " Don't read skill docs or files and don't run commands; use the aide-mac tools via call_mcp_tool directly. Give only the final answer, no running commentary.")
     }
     static var instructions: String { instructions(fullTools: AideSettings.fullTools) }
 
-    /// cua-driver 는 agy 전역 설정(cua-computer-use)에 이미 있어 따로 붙이지 않는다
+    /// aide-mac 과 aide-chrome 은 AgyMCPConfig 가 agy 전역 설정에 등록한다
     public init(agyPath: String, model: String?, resumeId: String? = nil, env: [String: String], workspace: URL) {
         self.agyPath = agyPath; self.model = model; self.resumeId = resumeId; self.env = env; self.workspace = workspace
     }

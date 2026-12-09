@@ -38,9 +38,9 @@ import Testing
         let ws = URL(fileURLWithPath: "/tmp")
         let agy = AgyBackend(agyPath: "/x", model: "gemini-4-carbon-medium", env: [:], workspace: ws).arguments()
         #expect(agy.contains("gemini-4-carbon-medium"))
-        let claude = ClaudeBackend(claudePath: "/x", cuaDriverPath: "/c", model: "opus", effort: "high", env: [:], workspace: ws).arguments()
+        let claude = ClaudeBackend(claudePath: "/x", model: "opus", effort: "high", env: [:], workspace: ws).arguments()
         #expect(zip(claude, claude.dropFirst()).contains { $0 == "--effort" && $1 == "high" })
-        let codex = CodexBackend(codexPath: "/x", cuaDriverPath: "/c", model: nil, effort: "medium", env: [:], workspace: ws).arguments()
+        let codex = CodexBackend(codexPath: "/x", model: nil, effort: "medium", env: [:], workspace: ws).arguments()
         #expect(codex.contains("model_reasoning_effort=\"medium\""))
     }
     @Test func geminiTTSModelChoice() {
