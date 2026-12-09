@@ -118,7 +118,7 @@ Aide는 사용자가 직접 만든 **macOS 메뉴바 음성 비서**다. "자비
 | `LiquidOrb.swift` | **물방울**: `DropletShape`, `DropletBlur`(뒤 화면 흐림), 반사광·테두리·물속 빛무늬·로고 |
 | `LogoGlyph.swift` | 설치된 Claude.app / Gemini.app / ChatGPT.app 아이콘에서 **진짜 로고만 오려 냄** |
 | `ChromeHub.swift` | 로컬 **WebSocket 허브**(Chrome 확장 + `aide-mac` 로컬 라우트), 영속 `MacMCPRunner`, 확장 설치기, `AgyMCPConfig` 전역 설정 등록 |
-| `MacAutomationEngine.swift`, `NativeScreenCapture.swift` | **내장 macOS 접근성·화면 제어 엔진** (§8.2): 배치 AX IPC, `_AXUIElementGetWindow`, Electron AX 활성화, 14개 `mac_*` 도구, `ScreenCaptureKit` 선택적 캡처 |
+| `MacAutomationEngine.swift`, `NativeScreenCapture.swift`, `AgentCursor.swift` | **내장 macOS 접근성·화면 제어 엔진 & 에이전트 커서** (§8.2): 배치 AX IPC, `_AXUIElementGetWindow`, Electron AX 활성화, 14개 `mac_*` 도구, `ScreenCaptureKit` 선택적 캡처, 물방울 색 GPU 에이전트 커서+파동 오버레이 |
 | `SystemSpeaker.swift`, `GeminiStreamPlayer.swift`, `SupertonicService.swift` | 음성 출력, 말소리 크기 측정 |
 | `SpeechInput.swift`, `WakeWordListener.swift`, `AudioDevicePicker.swift` | 마이크 받아쓰기(⌥ 길게) / "하이 에이드" 상시 대기(VAD + 블루투스 음질 보호용 내장 마이크 선택) |
 | `MenuBarController.swift` | 메뉴: AI 선택·모델·effort, 도구 모드, 목소리, 음성 API 키, AI 연결 테스트, Chrome 확장, 권한 |
@@ -237,6 +237,7 @@ pkill -f "Aide Dev.app/Contents/MacOS/Aide"; defaults delete $D speakAnswers
 - **속도 최적화**: 질문 시점 프리-스냅샷(`ScreenGrab` → `capturePreSnapshot`, ≤0.35초, 조작 가능한 `ref` 포함), `AXUIElementCopyMultipleAttributeValues` 배치 IPC(노드당 1회), 기본 좌표 생략 초압축 출력, 영속 WebSocket(~4ms), 연속 행동 `mac_batch`.
 - **창 매핑 & Electron 대응**: `_AXUIElementGetWindow`로 `CGWindowID ↔ AXWindow` 1:1 매핑(실패 시 프레임 폴백). 명시적 `mac_read`에서 트리가 얕으면 해당 PID에 `AXManualAccessibility`·`AXEnhancedUserInterface`를 1회 활성화해 재시도.
 - **선택적 화면 캡처 (`NativeScreenCapture`)**: macOS 14+ `ScreenCaptureKit`(`SCScreenshotManager`)으로 `mac_screenshot`과 `TextAnchor` `"find"` OCR을 외부 바이너리 없이 직접 수행(Aide 자신 창 제외). 화면 기록 권한은 선택(없어도 접근성 조작은 모두 동작).
+- **에이전트 커서 + 파동 (`AgentCursor`)**: AI가 `mac_press`/`mac_set_value`/`mac_click`/`mac_scroll`/`mac_type`을 실행할 때, Aide 물방울 팔레트(청록→보라→분홍) 에이전트 커서가 대상 좌표로 부드럽게 이동해 클릭 바운스·이중 파동·요소 테두리 하이라이트·드래그 궤적·작은 액션 뱃지를 GPU `CALayer`로 표시한다(`ignoresMouseEvents = true`, 비차단 메인 스레드 async → 자동화 지연 0ms). `SessionController.onTurnEnded`·`Esc` 즉시 숨김 + 2.2초 무활동 자동 숨김의 이중 안전장치로 숨김 시 `orderOut(nil)`(CPU 0%).
 
 ### 8.3 Aide Chrome 확장 (브라우저 직접 조작) — 최신 기능
 **왜 만들었나**: cua로 브라우저를 다루면 매 동작마다 스크린샷→좌표 클릭→확인(1–3초)이라 느렸다.
@@ -743,4 +744,8 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
    - 추가: `Sources/AideCore/AXTree.swift`, `Sources/AideCore/MacMCP.swift`, `Sources/Aide/NativeScreenCapture.swift`, `Sources/Aide/MacAutomationEngine.swift`, `Tests/AideCoreTests/AXTreeTests.swift`, `Tests/AideCoreTests/MacMCPTests.swift`.
    - 수정: `Package.swift`·`scripts/build-app.sh`(최소 macOS 14.0 상향), `ChromeHub.swift`(`mac-tool` 라우트·영속 WebSocket `MacMCPRunner`·`AgyMCPConfig`), `main.swift`(`--mac-mcp`), `ScreenGrab.swift`(질문 시 접근성 프리-스냅샷), `TextAnchor.swift`(인메모리 `ScreenCaptureKit` OCR), `ClaudeBackend`/`CodexBackend`/`AgyBackend`/`BackendFactory`/`PromptBuilder`/`SessionController`/`ToolKind`, `Permissions`/`Connections`/`MenuBarController`/`Onboarding`/`MainWindow`/`AppDelegate`(`cua-driver` 설치·권한·세션 완전 제거, Aide 자체 화면 기록 선택 권한 안내), `README.md`/`README.ko.md`.
    - 검증: `swift test` **313개(70개 스위트)** 통과. `PATH=/usr/bin:/bin`(`cua-driver` 숨김) 환경에서 `Aide Dev` + `Aide --mac-mcp` 종단간 실측: `tools/list` 0.4ms(14도구), 영속 WebSocket `mac_apps` 3.9ms, `mac_windows` 26.5ms, `mac_read` 67.3ms(603자 압축 AX 트리), `mac_batch`(2단계) 4.7ms, `mac_screenshot` 67.1ms(JPEG+base64).
+2. **Aide 물방울 에이전트 커서 + 파동 오버레이 (`AgentCursor`) 추가** (사용자 요청: "얘 마우스는 없는거?" → 옵션 2 선택)
+   - 추가: `Sources/Aide/AgentCursor.swift` (`.nonactivatingPanel` + `ignoresMouseEvents = true` + GPU `CALayer` 커서·물방울 그라데이션 테두리·액션 뱃지·이중 파동 링·대상 요소 테두리 하이라이트·드래그 점선 궤적·멀티모니터 좌표 매핑·이중 자동 숨김).
+   - 수정: `Sources/Aide/MacAutomationEngine.swift`(`mac_press`, `mac_set_value`, `mac_scroll`, `mac_click`/드래그, `mac_type`에 비차단 `DispatchQueue.main.async` 연동), `Sources/Aide/AppDelegate.swift`(`session.onTurnEnded`·`escape()`에서 즉시 숨김), `Sources/AideCore/SessionController.swift`(주석 갱신).
+   - 검증: `swift test` **313개(70개 스위트)** 통과, `scripts/build-app.sh --dev` 빌드·서명 성공, `Aide Dev` 재실행(PID 확인) 후 `Aide --mac-mcp` `mac_scroll(amount: 0)` 실측 47.1ms 정상 응답 확인. 실제 화면의 움직임·색감·자동 숨김 체감은 사용자가 `Aide Dev`에서 직접 확인.
 

@@ -34,7 +34,7 @@ public final class SessionController: ObservableObject {
     public var onAnswer: ((String) -> Void)?
     /// 말로 물은 턴의 답이 끝났을 때 (되물었으면 바로 대답을 듣기 위해)
     public var onVoiceAnswer: ((String) -> Void)?
-    /// 한 턴이 끝났을 때 (완료·오류·멈춤) — cua 세션 정리 등
+    /// 한 턴이 끝났을 때 (완료·오류·멈춤) — 에이전트 커서 숨김 등
     public var onTurnEnded: (() -> Void)?
     /// 새 질문·멈춤·닫기 때 그림 지우기
     public var onClearDrawings: (() -> Void)?

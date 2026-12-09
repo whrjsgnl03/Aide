@@ -355,6 +355,9 @@ final class MacAutomationEngine: @unchecked Sendable {
             let frameHint = liveFrame.map { " frame=\($0.jsonArray)" } ?? ""
             return MacCallResult(text: "AX \(actionKey) 실패(code=\(err.rawValue))\(frameHint). 필요하면 mac_click 폴백을 쓰세요.", isError: true)
         }
+        if let f = hit.entry.frame ?? frameAttr(el), f.width > 0, f.height > 0 {
+            showCursor(.click, at: CGPoint(x: f.center.x, y: f.center.y), rect: f, label: L("누르기", "Press"))
+        }
         Thread.sleep(forTimeInterval: 0.04)
         let summary = postActionSummary(pid: hit.pid, windowId: hit.windowId)
         return MacCallResult(text: "ok: \(actionKey) \(ref) \"\(hit.entry.label)\"\(summary)", isError: false)
@@ -391,6 +394,9 @@ final class MacAutomationEngine: @unchecked Sendable {
             let liveFrame = frameAttr(el) ?? hit.entry.frame
             let frameHint = liveFrame.map { " frame=\($0.jsonArray)" } ?? ""
             return MacCallResult(text: "AX 값 설정 실패(code=\(err.rawValue))\(frameHint).", isError: true)
+        }
+        if let f = hit.entry.frame ?? frameAttr(el), f.width > 0, f.height > 0 {
+            showCursor(.type, at: CGPoint(x: f.center.x, y: f.center.y), rect: f, label: L("입력", "Type"))
         }
         var submitted = ""
         if args["submit"] as? Bool == true {
@@ -489,12 +495,14 @@ final class MacAutomationEngine: @unchecked Sendable {
 
         // 대상 좌표 결정 (명시적 snapshot_id+ref 가 만료/무효면 다른 창으로 넘어가기 전에 실패 반환)
         var point: CGPoint?
+        var scrollRect: AXFrame?
         if let snapId = args["snapshot_id"] as? String, let ref = args["ref"] as? String {
             guard let hit = snapshots.lookup(snapshotId: snapId, ref: ref) else {
                 return MacCallResult(text: "유효하지 않거나 만료된 요소(\(snapId)/\(ref)). mac_read 로 다시 읽어 주세요.", isError: true)
             }
             if let f = frameAttr(hit.entry.element) ?? hit.entry.frame {
                 point = CGPoint(x: f.center.x, y: f.center.y)
+                scrollRect = f
             }
         } else if let pid = resolvePid(args) ?? frontmostNonAidePid(),
                   let target = resolveWindow(pid: pid, windowId: intArg(args, "window_id")),
@@ -505,6 +513,7 @@ final class MacAutomationEngine: @unchecked Sendable {
             return MacCallResult(text: "스크롤할 창이나 요소를 찾지 못했어요.", isError: true)
         }
 
+        showCursor(.scroll, at: pt, rect: scrollRect, label: L("스크롤", "Scroll"))
         inputLock.lock(); defer { inputLock.unlock() }
         let prevCursor = currentCGMouseLocation()
         let src = CGEventSource(stateID: .privateState)
@@ -604,6 +613,7 @@ final class MacAutomationEngine: @unchecked Sendable {
             return MacCallResult(text: "손쉬운 사용(Accessibility) 권한이 필요해요.", isError: true)
         }
         var pt: CGPoint?
+        var clickRect: AXFrame?
         var targetPid = resolvePid(args)
         var targetWinId = intArg(args, "window_id")
         if let x = doubleArg(args, "x"), let y = doubleArg(args, "y") {
@@ -614,6 +624,7 @@ final class MacAutomationEngine: @unchecked Sendable {
             targetWinId = targetWinId ?? hit.windowId
             if let f = frameAttr(hit.entry.element) ?? hit.entry.frame {
                 pt = CGPoint(x: f.center.x, y: f.center.y)
+                clickRect = f
             }
         }
         guard let point = pt else {
@@ -644,6 +655,7 @@ final class MacAutomationEngine: @unchecked Sendable {
         if let dragTo = args["drag_to"] as? [Any], dragTo.count == 2,
            let x2 = asDouble(dragTo[0]), let y2 = asDouble(dragTo[1]) {
             let end = CGPoint(x: x2, y: y2)
+            showCursor(.drag(to: end), at: point, rect: clickRect, label: L("끌기", "Drag"))
             postMouse(type: downType, point: point, button: btn, clickState: 1, flags: flags)
             Thread.sleep(forTimeInterval: 0.03)
             for i in 1...6 {
@@ -657,6 +669,10 @@ final class MacAutomationEngine: @unchecked Sendable {
             return MacCallResult(text: "ok: drag (\(Int(point.x)),\(Int(point.y))) -> (\(Int(end.x)),\(Int(end.y)))", isError: false)
         }
 
+        let clickLabel = clicks >= 2
+            ? L("더블클릭", "Double-click")
+            : (isRight ? L("우클릭", "Right-click") : L("클릭", "Click"))
+        showCursor(.click, at: point, rect: clickRect, label: clickLabel)
         for i in 1...clicks {
             postMouse(type: downType, point: point, button: btn, clickState: Int64(i), flags: flags)
             Thread.sleep(forTimeInterval: 0.015)
@@ -688,9 +704,14 @@ final class MacAutomationEngine: @unchecked Sendable {
             return MacCallResult(text: "text 가 필요해요.", isError: true)
         }
         inputLock.lock(); defer { inputLock.unlock() }
-        if let pid = resolvePid(args) {
+        let typePid = resolvePid(args)
+        if let pid = typePid {
             NSRunningApplication(processIdentifier: pid)?.activate()
             Thread.sleep(forTimeInterval: 0.05)
+        }
+        if let targetPid = typePid ?? NSWorkspace.shared.frontmostApplication?.processIdentifier,
+           let f = focusedElementFrame(pid: targetPid), f.width > 0, f.height > 0 {
+            showCursor(.type, at: CGPoint(x: f.center.x, y: f.center.y), rect: f, label: L("입력", "Type"))
         }
         let isSimpleASCII = text.count <= 40 && !text.contains("\n") && text.unicodeScalars.allSatisfy { $0.value >= 32 && $0.value < 127 }
         if isSimpleASCII {
@@ -703,6 +724,22 @@ final class MacAutomationEngine: @unchecked Sendable {
             postKeyCombo(keyCode: UInt16(kVK_Return), flags: [])
         }
         return MacCallResult(text: "ok: typed \(text.count) chars", isError: false)
+    }
+
+    /// 비차단(메인 스레드 async)으로 에이전트 커서와 파동을 띄워 자동화 지연을 0ms로 유지한다.
+    private func showCursor(_ action: AgentCursor.Action, at point: CGPoint, rect: AXFrame? = nil, label: String? = nil) {
+        DispatchQueue.main.async {
+            AgentCursor.shared.show(action, at: point, rect: rect, label: label)
+        }
+    }
+
+    private func focusedElementFrame(pid: Int32) -> AXFrame? {
+        let appEl = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(appEl, 0.15)
+        var focusedRef: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(appEl, kAXFocusedUIElementAttribute as CFString, &focusedRef) == .success,
+              let focusedRef, CFGetTypeID(focusedRef) == AXUIElementGetTypeID() else { return nil }
+        return frameAttr(focusedRef as! AXUIElement)
     }
 
     private func typeUnicodeDirect(_ text: String) {

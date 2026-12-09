@@ -278,6 +278,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.bubble.show()   // 말풍선을 그림 위로
         }
         session.onClearDrawings = { [weak self] in self?.drawing.clearAll() }
+        session.onTurnEnded = { AgentCursor.shared.hide() }
         connections.onFinished = { [weak self] p, s in
             switch s {
             case .ok(let sec): self?.notify(String(format: L("%@ 연결됨 (%.1f초)", "%@ connected (%.1fs)"), p.title, sec))
@@ -602,6 +603,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func escape() {
         replyToken += 1   // 읽는 중 Esc → 되물음에 바로 듣기도 취소
+        AgentCursor.shared.hide()
         if wake.isCapturing {
             wake.cancelCapture()
             session.cancelListening()
