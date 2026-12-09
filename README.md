@@ -13,7 +13,7 @@ A voice assistant in your macOS menu bar — powered by the AI subscription you 
 </p>
 
 <p>
-  <img src="https://img.shields.io/badge/macOS-13%2B%20%C2%B7%20Apple%20Silicon-27272a?style=flat-square" alt="macOS 13+ Apple Silicon">
+  <img src="https://img.shields.io/badge/macOS-14%2B%20%C2%B7%20Apple%20Silicon-27272a?style=flat-square" alt="macOS 14+ Apple Silicon">
   <img src="https://img.shields.io/badge/Swift-6-27272a?style=flat-square&logo=swift&logoColor=white" alt="Swift 6">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-27272a?style=flat-square" alt="MIT License"></a>
   <a href="README.ko.md"><img src="https://img.shields.io/badge/%ED%95%9C%EA%B5%AD%EC%96%B4-README.ko.md-27272a?style=flat-square" alt="한국어 README"></a>
@@ -97,15 +97,14 @@ It runs directly on your existing **Claude Code**, **OpenAI Codex**, or **Google
 <div align="center">
   <img src="site/assets/setup-en.png" width="660" alt="Aide Setup Guide">
   <br>
-  <sub>The built-in Setup Guide walks you through permissions, AI login, cua-driver, and the optional Chrome extension.</sub>
+  <sub>The built-in Setup Guide walks you through permissions, AI login, and the optional Chrome extension.</sub>
 </div>
 
 ### Requirements
 
-- **Apple Silicon Mac** (M1 or later) · built for macOS 13+ (tested on macOS 27)
+- **Apple Silicon Mac** (M1 or later) · built for macOS 14+ (tested on macOS 27)
 - **At least one AI CLI** installed and logged in: [Claude Code](https://docs.claude.com/en/docs/claude-code) (`claude`), [OpenAI Codex](https://github.com/openai/codex) (`codex`), or Google Antigravity (`agy`)
-- **[cua-driver](https://cua.ai)** for screen viewing & control (one-click install inside the Setup Guide)
-- **Google Chrome** *(optional)* for the fast browser extension
+- **Google Chrome** *(optional)* for the fast browser extension (native macOS Accessibility screen control is built directly into Aide — no extra drivers needed)
 
 ---
 
@@ -197,5 +196,4 @@ Tests/AideCoreTests/  Swift Testing suite
 - **Aide** is released under the [MIT License](LICENSE).
 - **[Supertonic 3](https://github.com/supertone-inc/supertonic)** by Supertone — Swift inference adapted from their official example (MIT); voice model under **BigScience Open RAIL-M** (full license & use restrictions bundled in `Aide.app/Contents/Resources/Licenses/`).
 - **[ONNX Runtime](https://onnxruntime.ai)** by Microsoft (MIT) — notices bundled in the same folder.
-- **[cua-driver](https://cua.ai)** by Cua — installed separately.
 - AI provider logos displayed inside the water drop are extracted locally from the AI apps installed on your Mac and belong to their respective owners.

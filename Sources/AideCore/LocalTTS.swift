@@ -111,11 +111,6 @@ public enum SupertonicText {
     }
 }
 
-/// Task 7 에서 Connections.swift 와 함께 제거 예정
-public enum CuaDriverSetup {
-    public static let installCommand = "curl -fsSL https://cua.ai/driver/install.sh | bash"
-}
-
 public enum ConnectionTest {
     public static let prompt = "연결 테스트예요. 도구를 쓰지 말고 '연결됨'이라고만 답하세요."
     public static let timeout: TimeInterval = 60

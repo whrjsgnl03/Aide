@@ -14,7 +14,7 @@ Aide는 사용자가 직접 만든 **macOS 메뉴바 음성 비서**다. "자비
 - **⌥⌘(Option+Command)를 누르면** 텍스트 채팅 창이 열린다. 한 번 더 누르면 닫힌다.
 - AI는 사용자의 **구독형 CLI**를 쓴다 (API 키 과금 없이):
   - **Claude Code** (`claude`) / **OpenAI Codex** (`codex`) / **Google Antigravity** (`agy`)
-- AI는 **cua-driver**(화면 보기·클릭·입력 도구)와 **Aide Chrome 확장**(브라우저 직접 조작)을 써서
+- AI는 **내장 `aide-mac` (macOS 접근성 우선 화면 읽기·조작)**과 **Aide Chrome 확장**(브라우저 직접 조작)을 써서
   화면을 설명하고, 앱과 웹을 대신 조작한다.
 - 음성 모드에서는 화면 아래 가운데에 **현재 AI의 진짜 로고가 든 물방울**이 떠서,
   실제 물리(Rayleigh·Lamb 공식)대로 출렁인다. 누르면 채팅 창이 열린다.
@@ -58,11 +58,11 @@ Aide는 사용자가 직접 만든 **macOS 메뉴바 음성 비서**다. "자비
 
 ## 4. 기술 스택
 
-- Swift 6.x, **SwiftPM** (Xcode 프로젝트 없음). macOS 13+ 대상, 실제 사용 환경은 macOS 27(Darwin 27).
+- Swift 6.x, **SwiftPM** (Xcode 프로젝트 없음). macOS 14+ 대상, 실제 사용 환경은 macOS 27(Darwin 27).
 - AppKit + SwiftUI. `LSUIElement` 메뉴바 앱 (Dock 아이콘 없음).
 - 음성 인식: `SFSpeechRecognizer` ko-KR, 기기 내 인식. 오디오: `AVAudioEngine`(듣는 동안만 생성, 끝나면 버림).
 - 음성 출력(TTS): 맥 기본 목소리 / OpenAI TTS / **Gemini TTS(스트리밍)** / 로컬 Supertonic.
-- 테스트: **swift-testing** (`import Testing`, `@Test`, `#expect`). 현재 **299개 테스트, 68개 스위트**.
+- 테스트: **swift-testing** (`import Testing`, `@Test`, `#expect`). 현재 **312개 테스트, 70개 스위트**.
 - 서명: 로그인 키체인의 자체 서명 인증서 **"Aide Self Sign"** → 다시 빌드해도 macOS 권한(손쉬운 사용·마이크 등)이 유지된다.
 
 ---
@@ -88,11 +88,12 @@ Aide는 사용자가 직접 만든 **macOS 메뉴바 음성 비서**다. "자비
 |---|---|
 | `Agent.swift` | `AgentBackend` 프로토콜, 이벤트(`session`, `messageStarted`, `textDelta`, `toolUse`, `turnFinished`, `error`, `exited`). `send(_:image:)` |
 | `SessionController.swift` | 한 대화의 상태 머신(`phase`: hidden/listening/thinking/looking/working/answered/error…). 백엔드 생성, 답 스트리밍, TTS 문장 분할, 텍스트 모드 |
-| `PromptBuilder.swift` | **AI 시스템 프롬프트**(도구 선택 규칙, 묻지 말고 하기, cua 규칙, 그리기 기능 안내). raw string 으로 되어 있다(따옴표 깨짐 방지) |
-| `Backends/ClaudeBackend.swift` | `claude -p --input-format stream-json --output-format stream-json --verbose --include-partial-messages --mcp-config … --resume` |
+| `PromptBuilder.swift` | **AI 시스템 프롬프트**(도구 선택 규칙, 묻지 말고 하기, `aide-mac` 접근성 우선·배치 규칙, 그리기 기능 안내). raw string 으로 되어 있다(따옴표 깨짐 방지) |
+| `Backends/ClaudeBackend.swift` | `claude -p --input-format stream-json --output-format stream-json --verbose --include-partial-messages --mcp-config … --resume` (`aide-mac`·`aide-chrome` 연결, 전역 `cua` 억제) |
 | `Backends/CodexBackend.swift` | `codex app-server` JSON-RPC (`initialize` → `thread/start`/`thread/resume` → `turn/start`, 이미지는 `localImage`, 중단은 `turn/interrupt`). MCP 는 `-c mcp_servers.…` 로 넘김 |
-| `Backends/AgyBackend.swift` | `agy --print= --input-format stream-json`, 메시지 `{"event":"user","message":{"content":…}}`, `--conversation` 으로 이어가기. **MCP를 실행 인자로 못 넘겨 전역 설정을 쓴다** |
-| `Backends/BackendFactory.swift` | 설정을 읽어 백엔드 생성. cua-driver 없으면 `UnavailableBackend` |
+| `Backends/AgyBackend.swift` | `agy --print= --input-format stream-json`, 메시지 `{"event":"user","message":{"content":…}}`, `--conversation` 으로 이어가기. **MCP를 실행 인자로 못 넘겨 전역 설정(`AgyMCPConfig`)을 쓴다** |
+| `Backends/BackendFactory.swift` | 설정을 읽어 백엔드 생성 (`cua-driver` 불필요) |
+| `AXTree.swift`, `MacMCP.swift` | **내장 접근성 화면 제어 순수 로직** (§8.2): 초압축 AX 트리 포맷터, `aide-mac` 14개 도구 JSON-RPC·`mac_batch`·`MacSnapshotIndex`·`AgyMCPConfigMerger` |
 | `Settings.swift` | `Provider`(claude/codex/agy), 모델·effort 목록, `AideSettings`(UserDefaults) |
 | `ConversationStore.swift` | 대화방 목록 JSON 저장 |
 | `ChromeBridge.swift` | Chrome 확장 연결 정보(포트·토큰·빌드 지문) + **MCP 표준입출력 규칙 처리**(`ChromeMCP.handle`)와 도구 정의 |
@@ -109,32 +110,32 @@ Aide는 사용자가 직접 만든 **macOS 메뉴바 음성 비서**다. "자비
 ### Aide (앱)
 | 파일 | 역할 |
 |---|---|
-| `main.swift` | 진입점. **`--chrome-mcp` 인자면 UI 없이 MCP 도우미로 동작**하고 끝난다 |
-| `AppDelegate.swift` | 전체 연결: 단축키, 대상 창 찾기(`FrontTarget`), 스크린샷 미리 찍기, 대화방 전환, 개발용 환경변수 훅(§7.4) |
+| `main.swift` | 진입점. **`--chrome-mcp` / `--mac-mcp` 인자면 UI 없이 MCP 도우미로 동작**하고 끝난다 |
+| `AppDelegate.swift` | 전체 연결: 단축키, 대상 창 찾기(`FrontTarget`), 질문 시 접근성 프리-스냅샷, 대화방 전환, 개발용 환경변수 훅(§7.4) |
 | `BubblePanel.swift` | 화면 아래 가운데 non-activating 패널 (끌어서 이동, 음성 모드에선 창 그림자 끔) |
 | `ChatView.swift` | 채팅 창(접힌/펼친 두 모드, 대화 목록), `BubbleView`(텍스트면 ChatView, 아니면 VoiceView) |
 | `Orb.swift` | `OrbModel`(마이크 크기·말소리 크기·마우스 위치·물리 상태), `OrbView`, `VoiceView`, 옛 그리기 |
 | `LiquidOrb.swift` | **물방울**: `DropletShape`, `DropletBlur`(뒤 화면 흐림), 반사광·테두리·물속 빛무늬·로고 |
 | `LogoGlyph.swift` | 설치된 Claude.app / Gemini.app / ChatGPT.app 아이콘에서 **진짜 로고만 오려 냄** |
-| `ChromeHub.swift` | Chrome 확장 ↔ MCP 도우미 사이 **WebSocket 통로**, 확장 설치기, AGY 전역 설정 등록 |
+| `ChromeHub.swift` | 로컬 **WebSocket 허브**(Chrome 확장 + `aide-mac` 로컬 라우트), 영속 `MacMCPRunner`, 확장 설치기, `AgyMCPConfig` 전역 설정 등록 |
+| `MacAutomationEngine.swift`, `NativeScreenCapture.swift` | **내장 macOS 접근성·화면 제어 엔진** (§8.2): 배치 AX IPC, `_AXUIElementGetWindow`, Electron AX 활성화, 14개 `mac_*` 도구, `ScreenCaptureKit` 선택적 캡처 |
 | `SystemSpeaker.swift`, `GeminiStreamPlayer.swift`, `SupertonicService.swift` | 음성 출력, 말소리 크기 측정 |
 | `SpeechInput.swift`, `WakeWordListener.swift`, `AudioDevicePicker.swift` | 마이크 받아쓰기(⌥ 길게) / "하이 에이드" 상시 대기(VAD + 블루투스 음질 보호용 내장 마이크 선택) |
 | `MenuBarController.swift` | 메뉴: AI 선택·모델·effort, 도구 모드, 목소리, 음성 API 키, AI 연결 테스트, Chrome 확장, 권한 |
 | `Keychain.swift` | 키 저장/읽기 — **`/usr/bin/security` CLI로만** (§9) |
-| `Connections.swift` | CLI 연결 테스트, cua-driver 설치, `CuaSession.end()` |
+| `Connections.swift` | CLI 연결 테스트 |
 | `MainWindow.swift` | **메인 창** (§8.13): 대화 / 루틴·예약 / 한 일 / 설정, `--render-main` 스냅숏 |
-| `ScreenGrab.swift`, `Drawing.swift`, `HotkeyMonitor.swift`, `Permissions.swift`, `AideLog.swift` | 보조 |
+| `ScreenGrab.swift`, `Drawing.swift`, `HotkeyMonitor.swift`, `Permissions.swift`, `AideLog.swift` | 질문 프리-스냅샷·선택 글 읽기, 화면 그림, 단축키, 권한, 로그 |
 
 ---
 
 ## 6. 동작 흐름
 
 ### 6.1 음성 질문
-1. ⌥ 0.4초 유지 → 물방울이 뜨고 마이크가 열림(`listening`). 이때 **대상 창의 스크린샷을 미리 찍어 둔다**.
+1. ⌥ 0.4초 유지 → 물방울이 뜨고 마이크가 열림(`listening`). 이때 **대상 창의 접근성 프리-스냅샷(요소 번호 `e1`, `e2`…)과 선택한 글·파일을 미리 읽어 둔다**(≤0.35초, 스크린샷 없음).
 2. ⌥ 떼면 받아쓰기 마무리(`Ack.finalWait` 0.8초까지 대기). 빈 문장이면 "못 알아들었어요…".
-3. 질문 + (대상 창 pid/window_id + 스크린샷)을 백엔드에 보냄. 동시에 **미리 만들어 둔 짧은 대답**("네, 볼게요")을 바로 재생.
+3. 질문 + (대상 창 pid/window_id + 접근성 프리-스냅샷)을 백엔드에 보냄. 동시에 **미리 만들어 둔 짧은 대답**("네, 볼게요")을 바로 재생.
 4. 답이 스트리밍되면 문장 단위로 TTS에 넣어 읽는다. 도구를 쓰면 상태가 `looking`/`working`으로 바뀐다.
-5. 답이 끝나면 `CuaSession.end()`로 cua 커서를 정리.
 
 **속도 최적화 이력**: 스크린샷을 질문에 붙여 보내 첫 글자까지 2.1초(전에는 4–9초). 짧은 대답 즉시 재생. Gemini TTS 첫 소리 약 0.5초.
 AGY는 effort high면 26초 이상 걸려서 low를 권했다.
@@ -221,19 +222,21 @@ pkill -f "Aide Dev.app/Contents/MacOS/Aide"; defaults delete $D speakAnswers
 
 ### 8.1 AI 백엔드 공통
 - 세 CLI 모두 **`--dangerously-skip-permissions`/`approvalPolicy: never`/`danger-full-access`** 로 돈다(묻지 않고 실행). 작업 폴더는 `AideSettings.workspace`.
-- **도구 모드** `fullTools`(기본 true): 사용자의 다른 MCP·스킬까지 다 쓸지, cua만 쓰고 빠르게 할지.
+- **도구 모드** `fullTools`(기본 true): 사용자의 다른 MCP·스킬까지 다 쓸지, `aide-mac`/`aide-chrome`만 쓰고 빠르게 할지.
 - 시스템 프롬프트 원칙(사용자 요구로 정해짐):
   - 되돌릴 수 있는 일(문서 편집, 사진 바꾸기 등)은 **묻지 말고 바로**. 결제·메시지 전송·영구 삭제·제출만 확인.
-  - 웹 정보 → 웹 검색, **Chrome 페이지 → aide-chrome 도구 먼저**, 파일 → 셸, 앱 화면 → cua.
-  - cua는 background(element_token) 우선, foreground는 최후 수단이며 직전에 "잠깐 마우스를 쓸게요"라고 말함. session 은 항상 `"aide"`.
+  - 웹 정보 → 웹 검색, **Chrome 페이지 → aide-chrome 도구 먼저**, 파일 → 셸, 앱 화면 → 내장 `aide-mac`.
+  - `aide-mac`은 질문 프리-스냅샷·접근성 백그라운드(`mac_press`, `mac_set_value`, `mac_menu`, `mac_batch`) 최우선, 시각 확인이 필요할 때만 `mac_screenshot`, 포그라운드 폴백(`mac_click`/`mac_type`/`mac_hotkey`)은 최후 수단이며 직전에 "잠깐 마우스를 쓸게요"라고 말함.
   - AI가 "저는 Claude예요" 같은 자기소개를 하지 않게 되어 있다.
-- **AGY 주의**: 첫 질문에 지시문을 다시 붙인다(이어 붙인 대화여도). `call_mcp_tool`로 cua 사용.
+- **AGY 주의**: 첫 질문에 지시문을 다시 붙인다(이어 붙인 대화여도). `call_mcp_tool`로 `aide-mac` 사용.
 
-### 8.2 cua-driver (화면 조작)
-- `~/.local/bin/cua-driver` (0.73.0). MCP: `cua-driver mcp`. 데몬은 `/Applications/CuaDriver.app` 의 `cua-driver serve`.
-- 빠른 스크린샷: `cua-driver call get_window_state` + `screenshot_out_file` (~0.25초).
-- **알려진 문제**: AI가 cua를 쓰면 cua 가상 커서가 실제 마우스를 따라다니는 것처럼 보였다 → cua 업데이트로 개선. 답 끝에 `end_session` 호출.
-- 데몬을 `cua-driver stop`으로 끄면, 그 데몬에 붙어 있던 **다른 세션(예: TermHub 안의 Claude Code)의 cua 연결도 끊긴다**. 필요할 때만.
+### 8.2 내장 macOS 화면 제어 (`aide-mac`, `cua-driver` 완전 대체 — 2026-12-09~)
+- **구조**: `[AI CLI] --MCP(stdio)--> [Aide --mac-mcp (영속 WebSocket)] --127.0.0.1:47821/47822 (0600 토큰)--> [Aide 본체: ChromeHub → MacAutomationEngine]`.
+  - 모든 `AXUIElement`·`ScreenCaptureKit`·`CGEvent`가 메인 `Aide.app` 프로세스 안에서 실행되어 **macOS TCC 권한이 `Aide.app` 하나로 일원화**되고, 스냅샷 요소 핸들(`s1`/`e1`…)이 메모리에 유지된다.
+- **14개 도구**: `mac_apps`, `mac_windows`, `mac_read`, `mac_press`, `mac_set_value`, `mac_menu`, `mac_scroll`, `mac_window`, `mac_batch`, `mac_click`, `mac_type`, `mac_hotkey`, `mac_screenshot`, `mac_clipboard`.
+- **속도 최적화**: 질문 시점 프리-스냅샷(`ScreenGrab` → `capturePreSnapshot`, ≤0.35초, 조작 가능한 `ref` 포함), `AXUIElementCopyMultipleAttributeValues` 배치 IPC(노드당 1회), 기본 좌표 생략 초압축 출력, 영속 WebSocket(~4ms), 연속 행동 `mac_batch`.
+- **창 매핑 & Electron 대응**: `_AXUIElementGetWindow`로 `CGWindowID ↔ AXWindow` 1:1 매핑(실패 시 프레임 폴백). 명시적 `mac_read`에서 트리가 얕으면 해당 PID에 `AXManualAccessibility`·`AXEnhancedUserInterface`를 1회 활성화해 재시도.
+- **선택적 화면 캡처 (`NativeScreenCapture`)**: macOS 14+ `ScreenCaptureKit`(`SCScreenshotManager`)으로 `mac_screenshot`과 `TextAnchor` `"find"` OCR을 외부 바이너리 없이 직접 수행(Aide 자신 창 제외). 화면 기록 권한은 선택(없어도 접근성 조작은 모두 동작).
 
 ### 8.3 Aide Chrome 확장 (브라우저 직접 조작) — 최신 기능
 **왜 만들었나**: cua로 브라우저를 다루면 매 동작마다 스크린샷→좌표 클릭→확인(1–3초)이라 느렸다.
@@ -733,4 +736,11 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
 14. **GitHub Release `v1.2.1` 발행 및 로컬 설치본 갱신** (사용자 요청: "ㄱㄱ")
     - 수정: `VERSION` `1.2.0 → 1.2.1` (`5fc41ee`), `scripts/release.sh` 실행 → `dist/Aide.dmg`(383MB, `Aide Self Sign` 서명·버전 검증 통과)를 `https://github.com/whrjsgnl03/Aide/releases/tag/v1.2.1`로 발행.
     - 검증: `releases/latest/download/Aide.dmg` 리다이렉트·HTTP 200 확인, 로컬 `~/Applications/Aide.app` `1.2.1`로 설치·재시작 확인.
+
+### 2026-12-09 (Gemini 4 Neon)
+1. **`cua-driver` 완전 제거 및 내장 초고속 접근성(AX) Computer-Use (`aide-mac`) 구현**
+   - 설계·계획: `docs/superpowers/specs/2026-12-09-native-computer-use-design.md`, `docs/superpowers/plans/2026-12-09-native-computer-use.md`.
+   - 추가: `Sources/AideCore/AXTree.swift`, `Sources/AideCore/MacMCP.swift`, `Sources/Aide/NativeScreenCapture.swift`, `Sources/Aide/MacAutomationEngine.swift`, `Tests/AideCoreTests/AXTreeTests.swift`, `Tests/AideCoreTests/MacMCPTests.swift`.
+   - 수정: `Package.swift`·`scripts/build-app.sh`(최소 macOS 14.0 상향), `ChromeHub.swift`(`mac-tool` 라우트·영속 WebSocket `MacMCPRunner`·`AgyMCPConfig`), `main.swift`(`--mac-mcp`), `ScreenGrab.swift`(질문 시 접근성 프리-스냅샷), `TextAnchor.swift`(인메모리 `ScreenCaptureKit` OCR), `ClaudeBackend`/`CodexBackend`/`AgyBackend`/`BackendFactory`/`PromptBuilder`/`SessionController`/`ToolKind`, `Permissions`/`Connections`/`MenuBarController`/`Onboarding`/`MainWindow`/`AppDelegate`(`cua-driver` 설치·권한·세션 완전 제거, Aide 자체 화면 기록 선택 권한 안내), `README.md`/`README.ko.md`.
+   - 검증: `swift test` **312개(70개 스위트)** 통과. `PATH=/usr/bin:/bin`(`cua-driver` 숨김) 환경에서 `Aide Dev` + `Aide --mac-mcp` 종단간 실측: `tools/list` 0.4ms(14도구), 영속 WebSocket `mac_apps` 3.9ms, `mac_windows` 26.5ms, `mac_read` 67.3ms(603자 압축 AX 트리), `mac_batch`(2단계) 4.7ms, `mac_screenshot` 67.1ms(JPEG+base64).
 

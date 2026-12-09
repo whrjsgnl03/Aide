@@ -12,11 +12,9 @@ final class OnboardingModel: ObservableObject {
     @Published var mic = false
     @Published var speech = false
     @Published var accessibility = false
+    @Published var screenRecording = false
     @Published var paths: [Provider: String] = [:]
     @Published var status: [Provider: Connections.Status] = [:]
-    @Published var cuaPath: String?
-    @Published var cuaAccessibility = false
-    @Published var cuaScreen = false
     @Published var chromeConnected = false
     @Published var chromeInstalled = false
     @Published var language = AppLanguage.current
@@ -27,33 +25,25 @@ final class OnboardingModel: ObservableObject {
     var onWakeToggled: ((Bool) -> Void)?
     @Published var wakeOn = AideSettings.wakeWordEnabled
     private var timer: Timer?
-    private var cuaTick = 0
-    private var cuaChecking = false
 
     init(connections: Connections) {
         self.connections = connections
         refresh()
-        checkCua()
     }
 
     func startPolling() {
         timer?.invalidate()
         timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
-            Task { @MainActor in self?.tick() }
+            Task { @MainActor in self?.refresh() }
         }
     }
     func stopPolling() { timer?.invalidate(); timer = nil }
-
-    private func tick() {
-        refresh()
-        cuaTick += 1
-        if cuaTick % 3 == 0 { checkCua() }
-    }
 
     func refresh() {
         mic = Permissions.microphone
         speech = Permissions.speech
         accessibility = Permissions.accessibility
+        screenRecording = Permissions.screenRecording
         var p: [Provider: String] = [:]
         for prov in Provider.allCases { if let path = Connections.path(prov) { p[prov] = path } }
         paths = p
@@ -62,36 +52,17 @@ final class OnboardingModel: ObservableObject {
             if case .ok = s { Onboarding.markVerified(prov) }
         }
         status = connections.status
-        cuaPath = Connections.cuaDriverPath
         chromeConnected = ChromeHub.shared.extensionConnected
         chromeInstalled = ChromeExtensionInstaller.isInstalled
         hasBrew = FileManager.default.isExecutableFile(atPath: "/opt/homebrew/bin/brew")
         language = AppLanguage.current
     }
 
-    /// cua-driver 권한은 cua-driver 에게 물어본다 (창을 띄우지 않는 읽기 전용 명령)
-    func checkCua() {
-        guard let cua = Connections.cuaDriverPath, !cuaChecking else {
-            if Connections.cuaDriverPath == nil { cuaAccessibility = false; cuaScreen = false }
-            return
-        }
-        cuaChecking = true
-        DispatchQueue.global(qos: .utility).async {
-            let r = Onboarding.cuaPermissionStatus(cua)
-            DispatchQueue.main.async { [weak self] in
-                self?.cuaChecking = false
-                self?.cuaAccessibility = r.accessibility
-                self?.cuaScreen = r.screen
-            }
-        }
-    }
-
-    // 단계별 완료
+    // 단계별 완료 (필수 3단계: 목소리 · 손쉬운 사용 · AI)
     var voiceDone: Bool { mic && speech }
     var aiDone: Bool { Provider.allCases.contains { isReady($0) } }
-    var cuaDone: Bool { cuaPath != nil && cuaAccessibility && cuaScreen }
-    var essentialsDone: Bool { voiceDone && accessibility && aiDone && cuaDone }
-    var doneCount: Int { [voiceDone, accessibility, aiDone, cuaDone].filter { $0 }.count }
+    var essentialsDone: Bool { voiceDone && accessibility && aiDone }
+    var doneCount: Int { [voiceDone, accessibility, aiDone].filter { $0 }.count }
 
     func isReady(_ p: Provider) -> Bool {
         guard paths[p] != nil else { return false }
@@ -152,14 +123,9 @@ final class OnboardingModel: ObservableObject {
 
     func use(_ p: Provider) { onUseProvider?(p) }
 
-    func installCua() { Connections.installCuaDriver() }
-
-    func grantCua() {
-        guard let cua = Connections.cuaDriverPath else { return }
-        let p = Process()
-        p.executableURL = URL(fileURLWithPath: cua)
-        p.arguments = ["permissions", "grant"]
-        try? p.run()
+    func allowScreenRecording() {
+        Permissions.requestScreenRecording()
+        Onboarding.openPrivacy("Privacy_ScreenCapture")
     }
 
     func installChrome() { ChromeExtensionInstaller.install() }
@@ -201,12 +167,7 @@ enum Onboarding {
             markVerified(AideSettings.provider)
         }
         let aiOK = Provider.allCases.contains { Connections.path($0) != nil && isVerified($0) }
-        var cuaOK = false
-        if let cua = Connections.cuaDriverPath {
-            let r = cuaPermissionStatus(cua)
-            cuaOK = r.accessibility && r.screen
-        }
-        let all = Permissions.microphone && Permissions.speech && Permissions.accessibility && aiOK && cuaOK
+        let all = Permissions.microphone && Permissions.speech && Permissions.accessibility && aiOK
         if all { isDone = true }
         return !all
     }
@@ -277,20 +238,6 @@ enum Onboarding {
         try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: file.path)
         NSWorkspace.shared.open(file)
     }
-
-    nonisolated static func cuaPermissionStatus(_ cua: String) -> (accessibility: Bool, screen: Bool) {
-        let p = Process()
-        p.executableURL = URL(fileURLWithPath: cua)
-        p.arguments = ["permissions", "status", "--json"]
-        let out = Pipe()
-        p.standardOutput = out
-        p.standardError = Pipe()
-        do { try p.run() } catch { return (false, false) }
-        let data = out.fileHandleForReading.readDataToEndOfFile()
-        p.waitUntilExit()
-        guard let o = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return (false, false) }
-        return (o["accessibility"] as? Bool ?? false, o["screen_recording"] as? Bool ?? false)
-    }
 }
 
 // MARK: - 화면
@@ -319,7 +266,7 @@ struct OnboardingView: View {
                         stepVoice
                         stepAccessibility
                         stepAI
-                        stepCua
+                        stepScreenRecording
                         stepWake
                         stepChrome
                     }
@@ -341,7 +288,7 @@ struct OnboardingView: View {
             Spacer().frame(height: 30)
             HStack {
                 Spacer()
-                FillingDrop(progress: Double(model.doneCount) / 4)
+                FillingDrop(progress: Double(model.doneCount) / 3)
                     .frame(width: 120, height: 150)
                 Spacer()
             }
@@ -349,7 +296,7 @@ struct OnboardingView: View {
             Text(L("반가워요!\n몇 가지만 준비하면 바로 쓸 수 있어요.", "Hi there!\nA few quick steps and you're ready."))
                 .font(.system(size: 13)).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-            Text(L("필수 4단계 중 \(model.doneCount)개 완료", "\(model.doneCount) of 4 required steps done"))
+            Text(L("필수 3단계 중 \(model.doneCount)개 완료", "\(model.doneCount) of 3 required steps done"))
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(model.essentialsDone ? Palette.done : .primary)
             Text(L("물방울이 가득 차면 준비 끝이에요.", "When the drop is full, you're all set."))
@@ -379,8 +326,7 @@ struct OnboardingView: View {
         if !model.voiceDone { return 1 }
         if !model.accessibility { return 2 }
         if !model.aiDone { return 3 }
-        if !model.cuaDone { return 4 }
-        return 5
+        return 4
     }
 
     private var stepVoice: some View {
@@ -482,25 +428,15 @@ struct OnboardingView: View {
         return .secondary
     }
 
-    private var stepCua: some View {
-        StepRow(number: 4, done: model.cuaDone, active: current == 4,
-                title: L("화면 조작 도구 설치하기 (cua-driver)", "Install the screen tool (cua-driver)"),
-                detail: L("AI가 앱 화면을 보고 클릭하게 해 주는 무료 도구예요. 설치한 뒤 이 도구의 권한 두 개도 켜 주세요.",
-                          "A free tool that lets the AI see and click app windows. After installing, turn on its two permissions too.")) {
-            if model.cuaPath == nil {
-                Button(L("설치", "Install")) { model.installCua() }.buttonStyle(.borderedProminent)
-            } else if !model.cuaDone {
-                Button(L("권한 켜기", "Turn on permissions")) { model.grantCua() }.buttonStyle(.borderedProminent)
+    private var stepScreenRecording: some View {
+        StepRow(number: 4, done: model.screenRecording, active: false, optional: true,
+                title: L("화면 기록 허락하기 (선택)", "Allow Screen Recording (optional)"),
+                detail: L("앱 조작은 2단계(손쉬운 사용)만으로 바로 돼요. 화면 기록을 켜면 사진·차트를 보거나 화면 글자 위에 그림을 그릴 때도 정확해요.",
+                          "App control works with Step 2 (Accessibility) alone. Turn on Screen Recording too for screenshots of images/charts and drawing on screen text.")) {
+            if !model.screenRecording {
+                Button(L("설정 열기", "Open Settings")) { model.allowScreenRecording() }
             }
-        } extra: {
-            if !model.cuaDone {
-                HStack(spacing: 14) {
-                    Check(ok: model.cuaPath != nil, label: L("설치", "Installed"))
-                    Check(ok: model.cuaAccessibility, label: L("손쉬운 사용", "Accessibility"))
-                    Check(ok: model.cuaScreen, label: L("화면 기록", "Screen Recording"))
-                }
-            }
-        }
+        } extra: { EmptyView() }
     }
 
     private var stepWake: some View {
@@ -520,7 +456,7 @@ struct OnboardingView: View {
     }
 
     private var stepChrome: some View {
-        StepRow(number: 6, done: model.chromeConnected, active: current == 5 && !model.chromeConnected, optional: true,
+        StepRow(number: 6, done: model.chromeConnected, active: current == 4 && !model.chromeConnected, optional: true,
                 title: L("Chrome 확장 (선택)", "Chrome extension (optional)"),
                 detail: model.chromeInstalled && !model.chromeConnected
                     ? L("설치했어요. Chrome 이 켜져 있으면 곧 연결돼요.", "Installed. It connects once Chrome is open.")

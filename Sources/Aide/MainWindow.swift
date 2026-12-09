@@ -1080,16 +1080,21 @@ struct SettingsPane: View {
                 if !(Permissions.microphone && Permissions.speech) { LineButton(title: L("열기", "Open")) { Onboarding.openPrivacy("Privacy_Microphone") } }
             }
         }
-        row(L("손쉬운 사용", "Accessibility"), L("⌥ 키 감지, 선택한 글 읽기", "Option key, reading selected text")) {
+        row(L("손쉬운 사용", "Accessibility"), L("⌥ 키 감지, 접근성으로 앱 읽고 누르기", "Option key, reading and controlling apps via Accessibility")) {
             HStack(spacing: 10) {
                 state(Permissions.accessibility)
                 if !Permissions.accessibility { LineButton(title: L("열기", "Open")) { Onboarding.openPrivacy("Privacy_Accessibility") } }
             }
         }
-        row("cua-driver", L("AI 가 화면을 보고 누를 때", "Lets the AI see and click the screen")) {
+        row(L("화면 기록 (선택)", "Screen Recording (optional)"), L("사진·차트 캡처, 화면 글자 위에 그림 그리기", "Screenshots for visuals and drawing on screen text")) {
             HStack(spacing: 10) {
-                state(Connections.cuaDriverPath != nil, L("설치됨", "Installed"), L("설치 필요", "Not installed"))
-                if Connections.cuaDriverPath == nil { LineButton(title: L("설치", "Install")) { Connections.installCuaDriver() } }
+                state(Permissions.screenRecording, L("허용됨", "Allowed"), L("꺼짐 (선택)", "Off (optional)"))
+                if !Permissions.screenRecording {
+                    LineButton(title: L("열기", "Open")) {
+                        Permissions.requestScreenRecording()
+                        Onboarding.openPrivacy("Privacy_ScreenCapture")
+                    }
+                }
             }
         }
         row(L("Chrome 확장", "Chrome extension"), L("웹페이지를 마우스 없이 빠르게", "Fast web pages without the mouse")) {

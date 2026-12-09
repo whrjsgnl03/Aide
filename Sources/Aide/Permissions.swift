@@ -1,7 +1,7 @@
 import AVFoundation
 import AideCore
 import ApplicationServices
-import AideCore
+import CoreGraphics
 import Speech
 
 enum Permissions {
@@ -15,8 +15,14 @@ enum Permissions {
     static var microphone: Bool { AVCaptureDevice.authorizationStatus(for: .audio) == .authorized }
     static var speech: Bool { SFSpeechRecognizer.authorizationStatus() == .authorized }
     static var accessibility: Bool { AXIsProcessTrusted() }
+    /// 선택 권한: 사진·차트 캡처(`mac_screenshot`) 및 화면 위 그림 글자 찾기(`find`)에만 필요
+    static var screenRecording: Bool { CGPreflightScreenCaptureAccess() }
 
-    /// 빠진 권한을 한 줄로
+    static func requestScreenRecording() {
+        _ = CGRequestScreenCaptureAccess()
+    }
+
+    /// 빠진 필수 권한을 한 줄로 (화면 기록은 선택이므로 제외)
     static var missingNotice: String? {
         var missing: [String] = []
         if !accessibility { missing.append(L("손쉬운 사용", "Accessibility")) }

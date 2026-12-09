@@ -13,7 +13,7 @@
 </p>
 
 <p>
-  <img src="https://img.shields.io/badge/macOS-13%2B%20%C2%B7%20Apple%20Silicon-27272a?style=flat-square" alt="macOS 13+ Apple Silicon">
+  <img src="https://img.shields.io/badge/macOS-14%2B%20%C2%B7%20Apple%20Silicon-27272a?style=flat-square" alt="macOS 14+ Apple Silicon">
   <img src="https://img.shields.io/badge/Swift-6-27272a?style=flat-square&logo=swift&logoColor=white" alt="Swift 6">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-27272a?style=flat-square" alt="MIT License"></a>
   <a href="README.md"><img src="https://img.shields.io/badge/English-README.md-27272a?style=flat-square" alt="English README"></a>
@@ -102,10 +102,9 @@
 
 ### 필요한 것
 
-- **애플 실리콘 맥** (M1 이상) · macOS 13 이상 대상 (macOS 27에서 테스트)
+- **애플 실리콘 맥** (M1 이상) · macOS 14 이상 대상 (macOS 27에서 테스트)
 - **설치·로그인된 AI CLI 하나 이상**: [Claude Code](https://docs.claude.com/en/docs/claude-code) (`claude`), [OpenAI Codex](https://github.com/openai/codex) (`codex`), Google Antigravity (`agy`)
-- **[cua-driver](https://cua.ai)** — 화면 보기·조작 도구 (설정 도우미에서 버튼 한 번으로 설치)
-- **Google Chrome** *(선택)* — 빠른 브라우저 확장용
+- **Google Chrome** *(선택)* — 빠른 브라우저 확장용 (macOS 접근성 기반 화면 보기·조작은 Aide에 기본 내장되어 별도 도구 설치가 필요 없습니다)
 
 ---
 
@@ -197,5 +196,4 @@ Tests/AideCoreTests/  Swift Testing 단위 테스트
 - **Aide** 자체 코드는 [MIT 라이선스](LICENSE)로 공개합니다.
 - **[Supertonic 3](https://github.com/supertone-inc/supertonic)** (Supertone) — 공식 Swift 추론 예제 기반(MIT), 음성 모델은 **BigScience Open RAIL-M** 라이선스(전문 및 사용 제한은 `Aide.app/Contents/Resources/Licenses/`에 포함).
 - **[ONNX Runtime](https://onnxruntime.ai)** (Microsoft, MIT) — 라이선스 및 고지 문서는 같은 폴더에 포함.
-- **[cua-driver](https://cua.ai)** (Cua) — 별도 설치.
 - 물방울 안에 표시되는 AI 로고는 내 맥에 설치된 각 AI 앱에서 로컬로 추출하며 각 소유권자에게 귀속됩니다.

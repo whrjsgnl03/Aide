@@ -186,7 +186,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         addRoutineMenus(menu)
 
         menu.addItem(.separator())
-        let conn = NSMenuItem(title: L("AI 연결", "AI Connection") + (Connections.cuaDriverPath == nil ? L("  ⚠︎ cua-driver 필요", "  ⚠︎ cua-driver needed") : ""), action: nil, keyEquivalent: "")
+        let conn = NSMenuItem(title: L("AI 연결", "AI Connection"), action: nil, keyEquivalent: "")
         conn.submenu = connectionMenu()
         menu.addItem(conn)
         let chromeOn = ChromeHub.shared.extensionConnected
@@ -205,8 +205,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         permission(menu, L("손쉬운 사용", "Accessibility"), Permissions.accessibility, "Privacy_Accessibility")
         permission(menu, L("마이크", "Microphone"), Permissions.microphone, "Privacy_Microphone")
         permission(menu, L("음성 인식", "Speech Recognition"), Permissions.speech, "Privacy_SpeechRecognition")
-        let cua = add(menu, L("cua-driver 권한 확인…", "Check cua-driver permissions…"), #selector(cuaPermissions))
-        cua.toolTip = "cua-driver permissions grant"
+        permission(menu, L("화면 기록 (선택)", "Screen Recording (optional)"), Permissions.screenRecording, "Privacy_ScreenCapture")
 
         menu.addItem(.separator())
         let up = Updater.shared
@@ -324,14 +323,8 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     private func connectionMenu() -> NSMenu {
         let m = NSMenu()
         m.autoenablesItems = false
-        m.addItem(header(L("cua-driver (필수: 화면 보기·조작)", "cua-driver (required: see & control the screen)")))
-        if let cua = Connections.cuaDriverPath {
-            m.addItem(header(L("✓ 설치됨  ", "✓ installed  ") + cua))
-        } else {
-            add(m, L("✗ 설치 안 됨 — 설치하기…", "✗ not installed — Install…"), #selector(installCua))
-        }
-        for p in Provider.allCases {
-            m.addItem(.separator())
+        for (idx, p) in Provider.allCases.enumerated() {
+            if idx > 0 { m.addItem(.separator()) }
             m.addItem(header(p.title))
             let path = Connections.path(p)
             let custom = AideSettings.customPath(for: p) != nil
@@ -364,7 +357,6 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         ChromeExtensionInstaller.writeFiles()
         NSWorkspace.shared.activateFileViewerSelecting([ChromeExtensionInstaller.installedDir])
     }
-    @objc private func installCua() { Connections.installCuaDriver() }
     @objc private func testConnection(_ s: NSMenuItem) {
         guard let raw = s.representedObject as? String, let p = Provider(rawValue: raw) else { return }
         notify(L("\(p.title) 연결을 확인하는 중…", "Checking the \(p.title) connection…"))
@@ -462,14 +454,6 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         guard let pane = s.representedObject as? String,
               let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?\(pane)") else { return }
         NSWorkspace.shared.open(url)
-    }
-    @objc private func cuaPermissions() {
-        let home = FileManager.default.homeDirectoryForCurrentUser.path
-        guard let cua = ExecutableLocator.find("cua-driver", env: ProcessInfo.processInfo.environment, home: home) else { return }
-        let p = Process()
-        p.executableURL = URL(fileURLWithPath: cua)
-        p.arguments = ["permissions", "grant"]
-        try? p.run()
     }
     @objc private func checkUpdates() { Updater.shared.check(userInitiated: true) }
     @objc private func installUpdate() { Updater.shared.installFromMenu() }
