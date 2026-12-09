@@ -189,13 +189,13 @@
                  "Your question and screen go only to the AI you chose. There's no server, keys stay in your Keychain, and it asks before anything irreversible."); } },
     { k: ["필요", "사양", "요구", "어떤맥", "되나", "돼요", "require", "need", "spec", "compatib"], async run() {
         const col = $("#need .twocol > div:first-child") || $("#need"); await go(col); await point(col, 0.2, 0.12); draw(col, "box");
-        return T("애플 실리콘 맥(M1 이상), macOS 13 이상, 그리고 Claude·ChatGPT·Google 중 AI 구독 하나면 돼요.",
-                 "An Apple Silicon Mac (M1+), macOS 13 or later, and one AI subscription — Claude, ChatGPT or Google."); } },
+        return T("애플 실리콘 맥(M1 이상), macOS 14 이상, 그리고 Claude·ChatGPT·Google 중 AI 구독 하나면 돼요. 별도 화면 도구 설치는 필요 없어요.",
+                 "An Apple Silicon Mac (M1+), macOS 14 or later, and one AI subscription — Claude, ChatGPT or Google. No extra screen driver needed."); } },
     { k: ["도우미", "스크린샷", "wizard", "screenshot", "설정화면"], async run() {
         if (window.aideInstall) { scrollTo({ top: window.aideInstall.top(3), behavior: reduce ? "auto" : "smooth" }); await settle();
-          return T("처음 켜면 이 설정 도우미가 떠요. 단계를 끝낼수록 물방울이 차올라요.", "This setup guide opens the first time. The drop fills up as you finish each step."); }
+          return T("처음 켜면 이 설정 도우미가 떠요. 필수 3단계만 순서대로 누르면 바로 준비가 끝나요.", "This setup guide opens the first time. Finish the 3 required steps and you're ready to go."); }
         const s = $("#shot"); await go(s); await point(s); draw(s, "box");
-        return T("처음 켜면 이 설정 도우미가 떠요. 단계를 끝낼수록 물방울이 차올라요.", "This setup guide opens the first time. The drop fills up as you finish each step."); } },
+        return T("처음 켜면 이 설정 도우미가 떠요. 필수 3단계만 순서대로 누르면 바로 준비가 끝나요.", "This setup guide opens the first time. Finish the 3 required steps and you're ready to go."); } },
     { k: ["예시", "데모", "작동", "보여", "demo", "example", "show"], async run() {
         if (window.aideStory) { scrollTo({ top: window.aideStory.top(3) + innerHeight * 0.5, behavior: reduce ? "auto" : "smooth" }); await settle(); }
         else await go($("#story"), "start");

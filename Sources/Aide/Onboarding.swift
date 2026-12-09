@@ -281,25 +281,40 @@ struct OnboardingView: View {
         .id(model.language)   // 언어를 바꾸면 글자를 전부 다시 그린다
     }
 
-    // MARK: 왼쪽: 채워지는 물방울
+    // MARK: 왼쪽: 친근한 Aide 컴패니언 + 3단계 진행 표시
+
+    @StateObject private var previewOrb = OrbModel()
 
     private var side: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Spacer().frame(height: 30)
+            Spacer().frame(height: 24)
             HStack {
                 Spacer()
-                FillingDrop(progress: Double(model.doneCount) / 3)
-                    .frame(width: 120, height: 150)
+                AideCompanion(state: .idle,
+                              model: previewOrb, size: 112, hover: model.essentialsDone, pokeCount: model.doneCount)
                 Spacer()
             }
             Text("Aide").font(.system(size: 28, weight: .bold, design: .rounded))
             Text(L("반가워요!\n몇 가지만 준비하면 바로 쓸 수 있어요.", "Hi there!\nA few quick steps and you're ready."))
                 .font(.system(size: 13)).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-            Text(L("필수 3단계 중 \(model.doneCount)개 완료", "\(model.doneCount) of 3 required steps done"))
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(model.essentialsDone ? Palette.done : .primary)
-            Text(L("물방울이 가득 차면 준비 끝이에요.", "When the drop is full, you're all set."))
+            VStack(alignment: .leading, spacing: 7) {
+                HStack(spacing: 6) {
+                    ForEach(0..<3, id: \.self) { idx in
+                        Capsule()
+                            .fill(idx < model.doneCount
+                                  ? AnyShapeStyle(LinearGradient(colors: [Palette.teal, Palette.violet, Palette.pink],
+                                                                 startPoint: .leading, endPoint: .trailing))
+                                  : AnyShapeStyle(Color.primary.opacity(0.10)))
+                            .frame(height: 6)
+                    }
+                }
+                .animation(.easeInOut(duration: 0.35), value: model.doneCount)
+                Text(L("필수 3단계 중 \(model.doneCount)개 완료", "\(model.doneCount) of 3 required steps done"))
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(model.essentialsDone ? Palette.done : .primary)
+            }
+            Text(L("필수 3단계만 끝내면 준비 끝이에요.", "Finish the 3 required steps and you're all set."))
                 .font(.system(size: 11)).foregroundStyle(.tertiary)
             Spacer()
             Picker("", selection: Binding(get: { model.language }, set: { model.setLanguage($0) })) {
@@ -350,8 +365,8 @@ struct OnboardingView: View {
     private var stepAccessibility: some View {
         StepRow(number: 2, done: model.accessibility, active: current == 2,
                 title: L("키보드·화면 다루기 허락하기", "Let Aide use the keyboard and screen"),
-                detail: L("⌥ 키를 알아채고 앱을 대신 눌러 주려면 '손쉬운 사용'이 필요해요. 열리는 설정 창에서 Aide 스위치를 켜 주세요.",
-                          "To notice the ⌥ key and click for you, Aide needs Accessibility. In the settings window that opens, turn on Aide.")) {
+                detail: L("⌥ 키를 알아채고 별도 도구 없이 화면을 빠르게 읽고 대신 눌러 주려면 '손쉬운 사용'이 필요해요. 열리는 설정 창에서 Aide 스위치를 켜 주세요.",
+                          "To notice the ⌥ key and read/click apps quickly without extra drivers, Aide needs Accessibility. Turn on Aide in the Settings window that opens.")) {
             if !model.accessibility {
                 Button(L("설정 열기", "Open Settings")) { model.allowAccessibility() }.buttonStyle(.borderedProminent)
             }
@@ -460,8 +475,8 @@ struct OnboardingView: View {
                 title: L("Chrome 확장 (선택)", "Chrome extension (optional)"),
                 detail: model.chromeInstalled && !model.chromeConnected
                     ? L("설치했어요. Chrome 이 켜져 있으면 곧 연결돼요.", "Installed. It connects once Chrome is open.")
-                    : L("웹페이지를 화면 사진 없이 직접 읽고 눌러서 훨씬 빨라요. 안 해도 Aide는 잘 돌아가요.",
-                        "Lets the AI read and click web pages directly — much faster. Aide works fine without it.")) {
+                    : L("Chrome 페이지를 화면 사진 없이 글로 바로 읽고 눌러서 훨씬 빨라요. 안 해도 Aide는 잘 돌아가요.",
+                        "Reads and clicks Chrome pages directly as text — much faster, even inside frames. Aide works fine without it.")) {
             if !model.chromeConnected {
                 Button(model.chromeInstalled ? L("다시 설치", "Reinstall") : L("설치", "Install")) { model.installChrome() }
             }
@@ -566,64 +581,6 @@ private struct Check: View {
     }
 }
 
-/// 진행만큼 차오르는 물방울 (물결이 살랑인다)
-private struct FillingDrop: View {
-    let progress: Double
-    @State private var windowVisible = true
-
-    var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 24, paused: !windowVisible)) { tl in
-            let t = tl.date.timeIntervalSinceReferenceDate
-            Canvas { ctx, size in
-                let drop = Self.dropPath(in: CGRect(origin: .zero, size: size))
-                // 빈 물방울
-                ctx.fill(drop, with: .color(.primary.opacity(0.05)))
-                // 물
-                let level = 0.08 + 0.86 * max(0, min(1, progress))
-                let y0 = size.height * (1 - level)
-                var water = Path()
-                water.move(to: CGPoint(x: 0, y: size.height))
-                let amp = progress >= 1 ? 1.5 : 4.0
-                for x in stride(from: 0.0, through: size.width, by: 2) {
-                    let y = y0 + sin(x / size.width * .pi * 2.2 + t * 2.4) * amp + sin(x / size.width * .pi * 4.6 - t * 1.7) * amp * 0.4
-                    water.addLine(to: CGPoint(x: x, y: y))
-                }
-                water.addLine(to: CGPoint(x: size.width, y: size.height))
-                water.closeSubpath()
-                ctx.drawLayer { l in
-                    l.clip(to: drop)
-                    l.fill(water, with: .linearGradient(Gradient(colors: [Palette.teal, Palette.violet, Palette.pink]),
-                                                         startPoint: CGPoint(x: 0, y: y0), endPoint: CGPoint(x: size.width, y: size.height)))
-                    // 반짝이는 하이라이트
-                    let hl = Path(ellipseIn: CGRect(x: size.width * 0.24, y: size.height * 0.36, width: size.width * 0.14, height: size.height * 0.22))
-                    l.fill(hl, with: .color(.white.opacity(0.45)))
-                }
-                ctx.stroke(drop, with: .color(.primary.opacity(0.18)), lineWidth: 1.5)
-            }
-        }
-        .onWindowVisibilityChange { windowVisible = $0 }
-        .animation(.easeInOut(duration: 0.6), value: progress)
-    }
-
-    static func dropPath(in r: CGRect) -> Path {
-        var p = Path()
-        let w = r.width, h = r.height
-        let cx = r.midX
-        let cy = r.minY + h * 0.62
-        let rad = w * 0.46
-        p.move(to: CGPoint(x: cx, y: r.minY + 2))
-        p.addCurve(to: CGPoint(x: cx + rad, y: cy),
-                   control1: CGPoint(x: cx + w * 0.12, y: r.minY + h * 0.22),
-                   control2: CGPoint(x: cx + rad, y: cy - rad * 0.75))
-        p.addArc(center: CGPoint(x: cx, y: cy), radius: rad, startAngle: .degrees(0), endAngle: .degrees(180), clockwise: false)
-        p.addCurve(to: CGPoint(x: cx, y: r.minY + 2),
-                   control1: CGPoint(x: cx - rad, y: cy - rad * 0.75),
-                   control2: CGPoint(x: cx - w * 0.12, y: r.minY + h * 0.22))
-        p.closeSubpath()
-        return p
-    }
-}
-
 // MARK: - 개발 확인용: 화면에 띄우지 않고 그림 파일로 (Aide --render-setup out.png [ko|en])
 @MainActor
 enum OnboardingSnapshot {
@@ -642,7 +599,7 @@ enum OnboardingSnapshot {
         w.contentView = view
         w.setFrameOrigin(NSPoint(x: -5000, y: -5000))
         w.orderFrontRegardless()
-        RunLoop.main.run(until: Date().addingTimeInterval(1.5))   // cua 상태 확인·첫 그리기 기다림
+        RunLoop.main.run(until: Date().addingTimeInterval(0.8))   // 첫 그리기 기다림
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
         p.arguments = ["-x", "-o", "-l", String(w.windowNumber), args[i + 1]]

@@ -39,13 +39,13 @@
     </td>
     <td width="50%" valign="top">
       <strong>화면 보고 대신 조작</strong><br>
-      보고 있는 창을 자동으로 함께 보내고, 내 마우스와 키보드 초점을 뺏지 않은 채 뒤에서 조용히 클릭·입력합니다.
+      macOS 접근성(AX) 트리를 직접 읽어 내 마우스·초점을 뺏지 않고 뒤에서 초고속으로 클릭·입력하며, 물방울 색 에이전트 커서와 파동으로 위치를 알려 줍니다.
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <strong>빠른 Chrome 직접 조작</strong><br>
-      Aide Chrome 확장을 켜면 로그인된 내 Chrome 페이지를 글로 바로 읽고 눌러서 스크린샷 방식보다 훨씬 빠릅니다.
+      <strong>초고속 Chrome 직접 조작</strong><br>
+      Aide Chrome 확장을 켜면 질문 시점에 활성 탭을 미리 읽어 두고, 연속 배치·Shadow DOM·iframe까지 스크린샷 없이 바로 조작합니다.
     </td>
     <td width="50%" valign="top">
       <strong>화면 위·그림판에 그리기</strong><br>
@@ -97,7 +97,7 @@
 <div align="center">
   <img src="site/assets/setup-ko.png" width="660" alt="Aide 설정 도우미 화면">
   <br>
-  <sub>처음 실행하면 설정 도우미가 권한·AI 로그인·화면 도구·Chrome 확장까지 하나씩 안내합니다.</sub>
+  <sub>처음 실행하면 설정 도우미가 권한·AI 로그인·선택 Chrome 확장까지 하나씩 안내합니다.</sub>
 </div>
 
 ### 필요한 것
@@ -116,7 +116,7 @@
 | **"하이 에이드"** *(또는 "Hey Aide")* 부르기 | 손 안 대고 묻기 *(기본 꺼짐 — 설정 도우미나 메뉴에서 켜기)* |
 | <kbd>⌥</kbd> + <kbd>⌘</kbd> | 떠 있는 텍스트 대화 창 열기 / 닫기 *(⌘C·⌘V·⌘A·⌘Z 지원)* |
 | <kbd>⌘</kbd> + <kbd>O</kbd> / <kbd>⌘</kbd> + <kbd>,</kbd> | 메인 창 열기 / 설정 열기 |
-| **물방울** 클릭 | 대화 창 열기 *(끌어서 이동 가능)* |
+| **화면의 Aide** 클릭 | 대화 창 열기 *(끌어서 이동 가능)* |
 | <kbd>Esc</kbd> | 하던 작업 멈추기 · 화면 위 그림 지우기 |
 | **"새 대화"** 말하기 / 입력 | 새 대화방 시작 |
 
@@ -128,7 +128,7 @@
 ## 개인정보와 자동 업데이트
 
 - **중간 서버 없음** — 음성 인식은 맥 안(Apple 온디바이스 `SFSpeechRecognizer`)에서 처리되며, 내장 Supertonic 3 목소리도 100% 오프라인으로 동작합니다.
-- **선택한 AI에만 전송** — 질문과 대상 창 스크린샷은 내가 고른 AI CLI(`claude` · `codex` · `agy`)로만 전달됩니다.
+- **선택한 AI에만 전송** — 질문과 화면 정보(접근성 스냅샷, 필요 시 스크린샷)는 내가 고른 AI CLI(`claude` · `codex` · `agy`)로만 전달됩니다.
 - **로컬 전용 Chrome 통로** — 확장은 내 맥 안(`127.0.0.1`)에서만 무작위 비밀 토큰(`0600`)으로 연결됩니다.
 - **맥 키체인 보관** — 선택 입력하는 Gemini·OpenAI 음성 키는 파일이 아니라 macOS 키체인에만 저장됩니다.
 - **서명 검증 자동 업데이트** — 하루 한 번 GitHub Releases를 확인해 안 쓰는 동안 자동 설치하며, **기존 앱과 같은 인증서로 서명된 앱만** 허용합니다.
@@ -177,7 +177,7 @@ scripts/make-dmg.sh         # 설치 DMG 생성 → dist/Aide.dmg
 
 ```text
 Sources/AideCore/     UI 없는 핵심 로직 — AI 연결, 프롬프트, 호출어, 목소리, 업데이트 (테스트 대상)
-Sources/Aide/         macOS 앱 — 메뉴바, 물방울, 오디오, 음성 인식, Chrome 통로, Supertonic 엔진
+Sources/Aide/         macOS 앱 — 메뉴바, GPU Aide 컴패니언, 내장 접근성 자동화(aide-mac), 에이전트 커서, Chrome 통로, Supertonic 엔진
 Sources/COnnxRuntime/ ONNX Runtime C 헤더 (실행 시 번들 내 libonnxruntime.dylib 동적 로드)
 site/                 배포 웹사이트 (Vercel: cd site && vercel deploy --prod)
 Resources/            앱 아이콘, 메뉴바 아이콘, Chrome 확장
@@ -196,4 +196,4 @@ Tests/AideCoreTests/  Swift Testing 단위 테스트
 - **Aide** 자체 코드는 [MIT 라이선스](LICENSE)로 공개합니다.
 - **[Supertonic 3](https://github.com/supertone-inc/supertonic)** (Supertone) — 공식 Swift 추론 예제 기반(MIT), 음성 모델은 **BigScience Open RAIL-M** 라이선스(전문 및 사용 제한은 `Aide.app/Contents/Resources/Licenses/`에 포함).
 - **[ONNX Runtime](https://onnxruntime.ai)** (Microsoft, MIT) — 라이선스 및 고지 문서는 같은 폴더에 포함.
-- 물방울 안에 표시되는 AI 로고는 내 맥에 설치된 각 AI 앱에서 로컬로 추출하며 각 소유권자에게 귀속됩니다.
+- 대화방 목록에 표시되는 AI 로고는 내 맥에 설치된 각 AI 앱에서 로컬로 추출하며 각 소유권자에게 귀속됩니다.

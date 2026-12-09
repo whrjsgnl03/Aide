@@ -39,13 +39,13 @@ It runs directly on your existing **Claude Code**, **OpenAI Codex**, or **Google
     </td>
     <td width="50%" valign="top">
       <strong>Sees &amp; controls your screen</strong><br>
-      Sends your active window automatically, then clicks and types in the background without stealing your mouse or keyboard focus.
+      Reads macOS Accessibility trees directly for instant background clicks and typing without stealing your mouse or focus, with a subtle droplet agent cursor and ripple.
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <strong>Fast Chrome control</strong><br>
-      With the built-in Chrome extension, Aide reads pages as text and clicks elements directly in your logged-in Chrome — much faster than screenshots.
+      <strong>Ultra-fast Chrome control</strong><br>
+      With the built-in Chrome extension, Aide pre-snapshots your active tab on ask and supports batched actions, Shadow DOM, and iframes — no slow screenshots.
     </td>
     <td width="50%" valign="top">
       <strong>Draws right on screen</strong><br>
@@ -116,7 +116,7 @@ It runs directly on your existing **Claude Code**, **OpenAI Codex**, or **Google
 | Say **"Hey Aide"** *(or "하이 에이드")* | Hands-free voice call *(off by default — enable in Setup Guide or menu)* |
 | <kbd>⌥</kbd> + <kbd>⌘</kbd> | Toggle floating text chat window *(supports ⌘C/⌘V/⌘A/⌘Z)* |
 | <kbd>⌘</kbd> + <kbd>O</kbd> / <kbd>⌘</kbd> + <kbd>,</kbd> | Open main window / Settings |
-| Click the **water drop** | Open chat window *(drag to reposition)* |
+| Click the **floating Aide** | Open chat window *(drag to reposition)* |
 | <kbd>Esc</kbd> | Stop current action or clear screen drawings |
 | Say or type **"new conversation"** | Start a fresh conversation room |
 
@@ -128,7 +128,7 @@ It runs directly on your existing **Claude Code**, **OpenAI Codex**, or **Google
 ## Privacy & Updates
 
 - **No backend server** — Speech recognition runs on-device via Apple `SFSpeechRecognizer`, and the built-in Supertonic 3 voice runs 100% offline.
-- **Direct to your AI only** — Your prompt and window screenshot go solely to the AI CLI you chose (`claude` / `codex` / `agy`).
+- **Direct to your AI only** — Your prompt and screen context (Accessibility snapshot, or screenshot when needed) go solely to the AI CLI you chose (`claude` / `codex` / `agy`).
 - **Local-only Chrome bridge** — The extension connects exclusively on `127.0.0.1` with a random per-install secret token (`0600`).
 - **Keychain storage** — Optional Gemini / OpenAI voice keys live in the macOS Keychain, never in plaintext files.
 - **Verified auto-updates** — Aide checks GitHub Releases daily and updates in the background when idle, only after verifying the new app is signed with the **exact same code-signing certificate**.
@@ -177,7 +177,7 @@ scripts/make-dmg.sh         # package installer → dist/Aide.dmg
 
 ```text
 Sources/AideCore/     Headless logic — AI backends, prompts, wake word, voice, updates (tested)
-Sources/Aide/         macOS app — menu bar, liquid orb, audio, speech, Chrome bridge, Supertonic engine
+Sources/Aide/         macOS app — menu bar, GPU Aide companion, built-in Accessibility engine (aide-mac), agent cursor, Chrome bridge, Supertonic TTS
 Sources/COnnxRuntime/ ONNX Runtime C headers (libonnxruntime.dylib loaded at runtime from bundle)
 site/                 Landing page (Vercel: cd site && vercel deploy --prod)
 Resources/            App icon, menu bar icon, Chrome extension
@@ -196,4 +196,4 @@ Tests/AideCoreTests/  Swift Testing suite
 - **Aide** is released under the [MIT License](LICENSE).
 - **[Supertonic 3](https://github.com/supertone-inc/supertonic)** by Supertone — Swift inference adapted from their official example (MIT); voice model under **BigScience Open RAIL-M** (full license & use restrictions bundled in `Aide.app/Contents/Resources/Licenses/`).
 - **[ONNX Runtime](https://onnxruntime.ai)** by Microsoft (MIT) — notices bundled in the same folder.
-- AI provider logos displayed inside the water drop are extracted locally from the AI apps installed on your Mac and belong to their respective owners.
+- AI provider logos displayed in the conversation list are extracted locally from the AI apps installed on your Mac and belong to their respective owners.
