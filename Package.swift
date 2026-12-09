@@ -3,7 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "Aide",
-    platforms: [.macOS(.v13)],
+    platforms: [.macOS(.v14)],
     targets: [
         .target(name: "AideCore"),
         // 내장 로컬 음성(Supertonic)용 ONNX Runtime C API 헤더 (라이브러리는 앱 Frameworks 에서 실행 중 불러온다)
