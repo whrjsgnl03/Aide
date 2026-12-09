@@ -70,7 +70,6 @@ final class AideCompanionNSView: NSView {
     private let bodyFill = CAGradientLayer()
     private let innerGlow = CAGradientLayer()
     private let specularLayer = CAGradientLayer()
-    private let crestLayer = CAShapeLayer()     // 이마의 미니 Aide 'A' 마크
     private let rimContainer = CALayer()        // 회전하는 무지개빛 유리 테두리
     private let rimGradient = CAGradientLayer()
     private let rimMask = CALayer()
@@ -295,13 +294,6 @@ final class AideCompanionNSView: NSView {
         specularLayer.endPoint = CGPoint(x: 0.5, y: 0.0)
         bodyLayer.addSublayer(specularLayer)
 
-        // 이마의 미니 Aide 'A' 엠블럼
-        crestLayer.fillColor = nil
-        crestLayer.strokeColor = NSColor.white.withAlphaComponent(0.32).cgColor
-        crestLayer.lineCap = .round
-        crestLayer.lineJoin = .round
-        bodyLayer.addSublayer(crestLayer)
-
         podLayer.addSublayer(bodyLayer)
 
         // 4b) 회전하는 무지개빛 유리 테두리 (conic gradient + continuous corner border mask)
@@ -403,17 +395,6 @@ final class AideCompanionNSView: NSView {
         innerGlow.frame = bodyLayer.bounds
         specularLayer.frame = CGRect(x: 0, y: podH - 28 * s, width: podW, height: 28 * s)
 
-        // 이마 미니 'A' 마크 (AppIcon의 A 프레임을 미니멀하게 오마주)
-        let aW = 7.2 * s, aH = 5.6 * s
-        let aPath = CGMutablePath()
-        aPath.move(to: CGPoint(x: -aW / 2, y: -aH / 2))
-        aPath.addLine(to: CGPoint(x: -aW * 0.08, y: aH / 2))
-        aPath.addLine(to: CGPoint(x: aW * 0.08, y: aH / 2))
-        aPath.addLine(to: CGPoint(x: aW / 2, y: -aH / 2))
-        crestLayer.path = aPath
-        crestLayer.lineWidth = max(1.0, 1.25 * s)
-        crestLayer.position = CGPoint(x: podW / 2, y: podH - 7.8 * s)
-
         // 무지개빛 유리 테두리 (bodyLayer와 동일한 continuous superellipse)
         rimContainer.frame = podLayer.bounds
         let diag = ceil(hypot(podW, podH)) + 6 * s
@@ -429,7 +410,7 @@ final class AideCompanionNSView: NSView {
 
         // 두 눈
         let eyeW = 8.4 * s, eyeH = 12.2 * s
-        let eyeY = podH * 0.56
+        let eyeY = podH * 0.58
         let eyeDX = 12.6 * s
         let eyeRect = CGRect(x: -eyeW / 2, y: -eyeH / 2, width: eyeW, height: eyeH)
         let eyePath = CGPath(roundedRect: eyeRect, cornerWidth: eyeW / 2, cornerHeight: eyeW / 2, transform: nil)
@@ -464,7 +445,7 @@ final class AideCompanionNSView: NSView {
         let barW = max(2.0, 2.7 * s)
         let barMaxH = 10.8 * s
         let barSpacing = 5.4 * s
-        let barY = podH * 0.24
+        let barY = podH * 0.26
         let smileCurveY: [CGFloat] = [1.1 * s, 0.35 * s, 0, 0.35 * s, 1.1 * s]
         for (i, bar) in waveBars.enumerated() {
             let offset = CGFloat(i - 2) * barSpacing
@@ -480,7 +461,7 @@ final class AideCompanionNSView: NSView {
 
     private func applyContentsScale(_ scale: CGFloat) {
         let all: [CALayer] = [stageLayer, shadowLayer, auraLayer, podLayer, bodyLayer,
-                              crestLayer, rimMask, leftEye, rightEye, leftSmile, rightSmile, leftBlush, rightBlush] + waveBars
+                              rimMask, leftEye, rightEye, leftSmile, rightSmile, leftBlush, rightBlush] + waveBars
         for l in all { l.contentsScale = scale }
     }
 
