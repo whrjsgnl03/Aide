@@ -19,17 +19,28 @@ final class ScreenGrab {
         startPreSnapshot(pid: pid, windowId: windowId)
     }
 
+    /// Aide Chrome 확장이 동작하는 Chromium 계열 브라우저(Chrome · Aside · Arc · Brave · Edge)
+    private static let extensionBrowserBundleIds: Set<String> = [
+        "com.google.Chrome",
+        "com.google.Chrome.canary",
+        "at.studio.AsideBrowser",
+        "company.thebrowser.Browser",
+        "com.brave.Browser",
+        "com.microsoft.edgemac",
+    ]
+
     private func startPreSnapshot(pid: Int32?, windowId: Int?) {
         snapshotToken += 1
         snapshot = nil
         guard let pid else { snapshotDone = true; return }
         snapshotDone = false
         let token = snapshotToken
-        let isChrome = NSRunningApplication(processIdentifier: pid)?.bundleIdentifier == "com.google.Chrome"
+        let bundleId = NSRunningApplication(processIdentifier: pid)?.bundleIdentifier ?? ""
+        let isExtBrowser = Self.extensionBrowserBundleIds.contains(bundleId)
         DispatchQueue.global(qos: .userInitiated).async {
-            // Chrome 이고 Aide 확장이 붙어 있으면 DOM 프리-스냅샷을 최우선으로 읽어 첫 턴 chrome_read 를 생략한다
+            // Chrome/Aside 등 확장 연결 브라우저가 맨 앞이면 DOM 프리-스냅샷을 최우선으로 읽어 첫 턴 chrome_read 를 생략한다
             let snap: String?
-            if isChrome, ChromeHub.shared.extensionConnected,
+            if isExtBrowser, ChromeHub.shared.extensionConnected,
                let chromeSnap = ChromeHub.shared.captureActiveTabSnapshot(budget: 0.35) {
                 snap = chromeSnap
             } else {

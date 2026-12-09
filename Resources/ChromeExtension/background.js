@@ -175,7 +175,7 @@ async function run(tool, a) {
 
       // 메인 프레임 요소
       for (const it of top.items || []) {
-        allItems.push({ line: `[${it.localRef}] ${it.desc}`, inView: it.inView });
+        allItems.push({ line: `[${it.localRef}] ${it.desc}`, inView: it.inView, isInput: !!it.isInput });
       }
 
       // 서브프레임(iframe) 요소 + 본문 통합
@@ -191,7 +191,7 @@ async function run(tool, a) {
         for (const it of fItems) {
           const gRef = nextGlobal++;
           refMap[String(gRef)] = { frameId: r.frameId, localRef: it.localRef };
-          allItems.push({ line: `[${gRef}] ${it.desc} (${fLabel})`, inView: true });
+          allItems.push({ line: `[${gRef}] ${it.desc} (${fLabel})`, inView: true, isInput: !!it.isInput });
         }
         if (fr.text && fr.text.length >= 25) {
           extraTexts.push(`[${fLabel}]\n${fr.text.slice(0, compact ? 400 : 1200)}`);
@@ -201,9 +201,14 @@ async function run(tool, a) {
       // 서브프레임 매핑 저장 (비어 있으면 기존 매핑 정리)
       await saveRefMap(tab.id, refMap);
 
-      // compact 모드(프리-스냅샷)에서는 화면 안 요소를 최우선 배치
+      // compact 모드(프리-스냅샷)에서는 화면 안 입력칸(Discord·Slack 채팅창 등)을 최우선으로 배치해 절대 안 잘리게 한다
       const ordered = compact
-        ? [...allItems.filter((x) => x.inView), ...allItems.filter((x) => !x.inView)]
+        ? [
+            ...allItems.filter((x) => x.inView && x.isInput),
+            ...allItems.filter((x) => x.inView && !x.isInput),
+            ...allItems.filter((x) => !x.inView && x.isInput),
+            ...allItems.filter((x) => !x.inView && !x.isInput),
+          ]
         : allItems;
       const list = ordered.slice(0, maxElements).map((x) => x.line).join('\n')
         + (ordered.length > maxElements ? `\n…(요소 ${ordered.length}개 중 ${maxElements}개만. find 로 좁히세요)` : '');
@@ -217,7 +222,7 @@ async function run(tool, a) {
       }
 
       if (compact) {
-        return `[Chrome 활성 탭 DOM (tab=${tab.id}) — 아래 [번호]로 chrome_click/chrome_type/chrome_batch 바로 실행 가능]\n`
+        return `[브라우저 활성 탭 DOM (tab=${tab.id}) — 아래 [번호]로 chrome_click/chrome_type/chrome_batch 바로 실행 가능]\n`
           + `제목: ${top.title}\n주소: ${top.href}\n스크롤: ${top.scrollY}/${top.maxScroll}\n\n`
           + `[본문]\n${bodyText || '(글 없음)'}\n\n[요소]\n${list || '(없음)'}`;
       }
@@ -428,10 +433,12 @@ function pageReadFrame(find, maxChars, compact) {
     if (el.disabled || el.getAttribute('aria-disabled') === 'true') extra += ' (비활성)';
     const r = el.getBoundingClientRect();
     const inView = r.bottom >= 0 && r.top <= innerHeight && r.right >= 0 && r.left <= innerWidth;
+    const isInput = tag === 'input' || tag === 'textarea' || tag === 'select' || el.isContentEditable
+      || role === 'textbox' || role === 'searchbox' || role === 'combobox';
     const off = (!inView && !compact) ? ' (화면 밖)' : '';
     const desc = `${kind} "${nameOf(el)}"${extra}${off}`;
     if (fLower && !desc.toLowerCase().includes(fLower)) continue;
-    items.push({ localRef: ref, desc, inView });
+    items.push({ localRef: ref, desc, inView, isInput });
   }
   window.__aideNext = next;
 
@@ -637,12 +644,25 @@ async function pageType(localRef, text, submit, append) {
     return { ok: true, msg: `[${localRef}] "${opt.text.trim()}" 골랐어요` };
   }
   if (el.isContentEditable) {
+    // Discord(Slate.js)·Slack·Notion 등 리치 에디터: 커서 선택을 확실히 내부에 둔 뒤 입력
+    try {
+      const sel = window.getSelection();
+      if (sel && (!sel.anchorNode || !el.contains(sel.anchorNode))) {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        if (append) range.collapse(false);
+        sel.removeAllRanges();
+        sel.addRange(range);
+      }
+    } catch {}
     if (!append) document.execCommand('selectAll', false);
     const inserted = document.execCommand('insertText', false, text);
     if (!inserted) {
       el.textContent = append ? (el.textContent || '') + text : text;
-      el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: text }));
+      el.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true, inputType: 'insertText', data: text }));
     }
+    // Slate.js / React 비동기 모델 반영 대기 (0ms 직후 Enter 보내면 빈 상태로 간주돼 무시됨)
+    if (submit) await new Promise((res) => setTimeout(res, 70));
   } else if (tag === 'input' || tag === 'textarea') {
     const proto = tag === 'input' ? HTMLInputElement.prototype : HTMLTextAreaElement.prototype;
     Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, append ? el.value + text : text);
@@ -652,13 +672,43 @@ async function pageType(localRef, text, submit, append) {
     return { ok: false, msg: `[${localRef}] 은 입력칸이 아니에요.` };
   }
   let delta = '';
+  let submitConfirmed = true;
   if (submit) {
-    const k = { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true };
+    const readVal = () => (el.isContentEditable ? (el.innerText || el.textContent || '') : (el.value || '')).trim();
+    const beforeSubmit = readVal();
+    const k = {
+      key: 'Enter', code: 'Enter', keyCode: 13, which: 13, charCode: 13,
+      bubbles: true, cancelable: true, composed: true, view: window,
+    };
     const notHandled = el.dispatchEvent(new KeyboardEvent('keydown', k));
     el.dispatchEvent(new KeyboardEvent('keypress', k));
     el.dispatchEvent(new KeyboardEvent('keyup', k));
-    if (notHandled && el.form) { if (el.form.requestSubmit) el.form.requestSubmit(); else el.form.submit(); }
-    await new Promise((res) => setTimeout(res, 45));
+    if (!el.isContentEditable && notHandled && el.form) {
+      if (el.form.requestSubmit) el.form.requestSubmit(); else el.form.submit();
+    }
+    await new Promise((res) => setTimeout(res, 90));
+
+    // contenteditable(Discord 등)에서 Enter 로 안 비워졌으면 beforeinput / 전송 버튼 폴백 시도 후 실제 전송 여부 확인
+    if (el.isContentEditable && beforeSubmit.length > 0 && readVal() === beforeSubmit) {
+      el.dispatchEvent(new InputEvent('beforeinput', { inputType: 'insertParagraph', bubbles: true, cancelable: true, composed: true }));
+      await new Promise((res) => setTimeout(res, 75));
+      if (readVal() === beforeSubmit) {
+        const scope = el.closest('form, [role=region], main') || el.parentElement;
+        const sendBtn = scope && [...scope.querySelectorAll('button,[role=button]')].find((b) => {
+          const r = b.getBoundingClientRect();
+          if (r.width < 1 || r.height < 1 || b.disabled) return false;
+          if (b.type === 'submit') return true;
+          const lbl = (b.getAttribute('aria-label') || b.innerText || '').trim();
+          return /^(전송|보내기|send|submit)\b/i.test(lbl);
+        });
+        if (sendBtn) {
+          sendBtn.click();
+          await new Promise((res) => setTimeout(res, 80));
+        }
+      }
+      if (readVal() === beforeSubmit) submitConfirmed = false;
+    }
+
     try {
       const alert = document.querySelector('[role=alert],[role=alertdialog]');
       if (alert) {
@@ -668,6 +718,13 @@ async function pageType(localRef, text, submit, append) {
         }
       }
     } catch {}
+  }
+  if (submit && !submitConfirmed) {
+    return {
+      ok: true,
+      msg: `[${localRef}] 에 입력했지만 페이지가 합성 Enter 를 무시해 아직 전송되지 않았어요. 전송 버튼을 chrome_click 하거나 필요 시 mac_hotkey(return) 으로 보내세요.`,
+      delta,
+    };
   }
   return { ok: true, msg: `[${localRef}] 에 입력했어요${submit ? ' (Enter)' : ''}`, delta };
 }

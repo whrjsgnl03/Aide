@@ -760,4 +760,7 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
 5. **v1.3.0 정식 반영 — 설정 도우미·README·웹사이트 갱신, `main` 병합, 로컬 설치 및 Release 발행**
    - 수정: `Sources/Aide/Onboarding.swift`(물방울 `FillingDrop` 제거 → 친근한 GPU `AideCompanion` + 3단계 그라데이션 진행 막대 + 내장 접근성·Chrome 안내 문구 갱신), `README.md`/`README.ko.md`(내장 `aide-mac`·에이전트 커서·`AideCompanion`·`aide-chrome` v2·macOS 14+ 반영), `site/index.html`/`site/aide-web.js`(`cua-driver` 제거·macOS 14+·새 설정 도우미/메인 창 스크린샷 8장 교체·Vercel 배포 `https://aide-mauve.vercel.app`), `VERSION` `1.2.1 → 1.3.0`.
    - 검증: `swift test` **315개(70개 스위트)** 통과, 새 `setup-{ko,en}.png`·`main-*-{ko,en}.png` 육안 검수, `node --check site/aide-web.js` 통과, Vercel 프로덕션 배포 성공, `main` 병합·정식 `~/Applications/Aide.app` 설치·재시작 및 `scripts/release.sh`로 `v1.3.0` 발행.
+6. **v1.3.1 핫픽스 — Discord(`contenteditable`/Slate.js) 확장 전송 보강, 프리-스냅샷 입력칸 최우선 배치, Aside 브라우저 지원**
+   - 원인: ① `ScreenGrab`·`PromptBuilder`가 `Google Chrome`만 지목해 Aside(`at.studio.AsideBrowser`)에서 프리-스냅샷이 AX로 빠지고 AI가 마우스 폴백을 택함 ② Discord 같은 대량 요소 페이지에서 `compact` 75개 상한이 맨 아래 채팅 입력칸을 잘라냄 ③ `pageType`이 Slate.js `contenteditable` 입력 직후 0ms 동기 `Enter`를 보내 전송이 무시되고 거짓 성공 반환.
+   - 수정: `Resources/ChromeExtension/background.js`(`compact`에서 화면 안 입력칸 최우선 정렬, `contenteditable` 커서 보정 + 70ms Slate 반영 대기 + 완전한 `Enter`/`beforeinput`/전송 버튼 폴백 + 실제 전송 확인), `Sources/Aide/ScreenGrab.swift`(Chrome·Aside·Arc·Brave·Edge 번들 ID 지원), `Sources/AideCore/PromptBuilder.swift`(Chrome·Aside 등 브라우저 확장 우선 명시), `Tests/AideCoreTests/ChromeBridgeTests.swift`, `VERSION` `1.3.1`.
 

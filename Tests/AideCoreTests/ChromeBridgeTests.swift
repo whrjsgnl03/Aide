@@ -37,7 +37,7 @@ import Testing
 
     @Test func promptGuidesChromeBatchAndPreSnapshot() {
         #expect(PromptBuilder.koreanPrompt.contains("chrome_batch"))
-        #expect(PromptBuilder.koreanPrompt.contains("Chrome 활성 탭 DOM"))
+        #expect(PromptBuilder.koreanPrompt.contains("브라우저 활성 탭 DOM"))
         #expect(PromptBuilder.englishPrompt.contains("chrome_batch"))
     }
 
