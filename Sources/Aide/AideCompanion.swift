@@ -408,51 +408,51 @@ final class AideCompanionNSView: NSView {
         faceLayer.bounds = podLayer.bounds
         faceLayer.position = CGPoint(x: podW / 2, y: podH / 2)
 
-        // 두 눈
-        let eyeW = 8.4 * s, eyeH = 12.2 * s
-        let eyeY = podH * 0.58
-        let eyeDX = 12.6 * s
+        // 두 눈 (평소엔 중앙에 배치해 깔끔·친근하게, 듣기·말하기 때 살짝 위로 올라가 파형 공간 확보)
+        let eyeW = 9.2 * s, eyeH = 13.6 * s
+        let eyeY = podH * 0.51
+        let eyeDX = 12.8 * s
         let eyeRect = CGRect(x: -eyeW / 2, y: -eyeH / 2, width: eyeW, height: eyeH)
         let eyePath = CGPath(roundedRect: eyeRect, cornerWidth: eyeW / 2, cornerHeight: eyeW / 2, transform: nil)
         leftEye.path = eyePath
         rightEye.path = eyePath
         leftEye.position = CGPoint(x: podW / 2 - eyeDX, y: eyeY)
         rightEye.position = CGPoint(x: podW / 2 + eyeDX, y: eyeY)
-        leftEye.shadowRadius = 4.2 * s
-        rightEye.shadowRadius = 4.2 * s
+        leftEye.shadowRadius = 4.6 * s
+        rightEye.shadowRadius = 4.6 * s
 
         // 웃는 눈 (^ ^)
-        let smW = 10.6 * s, smH = 5.4 * s
+        let smW = 11.4 * s, smH = 5.8 * s
         let smilePath = CGMutablePath()
         smilePath.move(to: CGPoint(x: -smW / 2, y: -smH * 0.3))
         smilePath.addQuadCurve(to: CGPoint(x: smW / 2, y: -smH * 0.3), control: CGPoint(x: 0, y: smH * 1.15))
         for (layer, dx) in [(leftSmile, -eyeDX), (rightSmile, eyeDX)] {
             layer.path = smilePath
-            layer.lineWidth = max(1.8, 2.7 * s)
+            layer.lineWidth = max(1.9, 2.9 * s)
             layer.position = CGPoint(x: podW / 2 + dx, y: eyeY + 0.5 * s)
-            layer.shadowRadius = 3.8 * s
+            layer.shadowRadius = 4.0 * s
         }
 
         // 발그레한 볼 (호버/웃을 때)
-        let bW = 10.5 * s, bH = 5.5 * s
+        let bW = 10.8 * s, bH = 5.6 * s
         let blushPath = CGPath(ellipseIn: CGRect(x: -bW / 2, y: -bH / 2, width: bW, height: bH), transform: nil)
         leftBlush.path = blushPath
         rightBlush.path = blushPath
-        leftBlush.position = CGPoint(x: podW / 2 - eyeDX - 4.2 * s, y: eyeY - 9.2 * s)
-        rightBlush.position = CGPoint(x: podW / 2 + eyeDX + 4.2 * s, y: eyeY - 9.2 * s)
+        leftBlush.position = CGPoint(x: podW / 2 - eyeDX - 4.2 * s, y: eyeY - 9.8 * s)
+        rightBlush.position = CGPoint(x: podW / 2 + eyeDX + 4.2 * s, y: eyeY - 9.8 * s)
 
-        // Aide 상징 5막대 음성 파형 (미세한 미소 곡선 배치)
-        let barW = max(2.0, 2.7 * s)
-        let barMaxH = 10.8 * s
-        let barSpacing = 5.4 * s
-        let barY = podH * 0.26
-        let smileCurveY: [CGFloat] = [1.1 * s, 0.35 * s, 0, 0.35 * s, 1.1 * s]
+        // Aide 상징 5막대 음성 파형 (듣기·말하기 때만 스르륵 등장)
+        let barW = max(2.1, 2.8 * s)
+        let barMaxH = 12.2 * s
+        let barSpacing = 5.5 * s
+        let barY = podH * 0.24
         for (i, bar) in waveBars.enumerated() {
             let offset = CGFloat(i - 2) * barSpacing
             bar.bounds = CGRect(x: 0, y: 0, width: barW, height: barMaxH)
-            bar.position = CGPoint(x: podW / 2 + offset, y: barY + smileCurveY[i])
+            bar.position = CGPoint(x: podW / 2 + offset, y: barY)
             bar.cornerRadius = barW / 2
-            bar.shadowRadius = 2.6 * s
+            bar.shadowRadius = 2.8 * s
+            bar.opacity = 0
         }
 
         applyContentsScale(window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2)
@@ -527,14 +527,26 @@ final class AideCompanionNSView: NSView {
     // MARK: - State Visuals & Expressions
 
     private func applyVisualState(animated: Bool) {
+        let s = stageSize / 96.0
+        let podW = 68 * s, podH = 60 * s
         let st = effectiveState
         let smileMode = isHovered && (st == .idle || st == .speaking)
+        let voiceActive = (st == .listening || st == .speaking)
+        let eyeY = voiceActive ? podH * 0.61 : podH * 0.51
+        let eyeDX = 12.8 * s
 
         CATransaction.begin()
         CATransaction.setAnimationDuration(animated ? 0.24 : 0)
         CATransaction.setAnimationTimingFunction(CAMediaTimingFunction(name: .easeOut))
 
-        // 1) 눈 & 웃는 표정 전환
+        // 1) 눈 위치·표정 전환 (듣기/말하기 때 눈이 살짝 올라가고 아래에 파형이 피어오른다)
+        leftEye.position = CGPoint(x: podW / 2 - eyeDX, y: eyeY)
+        rightEye.position = CGPoint(x: podW / 2 + eyeDX, y: eyeY)
+        leftSmile.position = CGPoint(x: podW / 2 - eyeDX, y: eyeY + 0.5 * s)
+        rightSmile.position = CGPoint(x: podW / 2 + eyeDX, y: eyeY + 0.5 * s)
+        leftBlush.position = CGPoint(x: podW / 2 - eyeDX - 4.2 * s, y: eyeY - 9.8 * s)
+        rightBlush.position = CGPoint(x: podW / 2 + eyeDX + 4.2 * s, y: eyeY - 9.8 * s)
+
         let showSmile = smileMode
         leftEye.opacity = showSmile ? 0 : 1
         rightEye.opacity = showSmile ? 0 : 1
@@ -546,10 +558,10 @@ final class AideCompanionNSView: NSView {
         // 눈 크기·모양 (상태별 감정 표현)
         let eyeTransform: CATransform3D = {
             switch st {
-            case .listening: return CATransform3DMakeScale(1.08, 1.12, 1)
+            case .listening: return CATransform3DMakeScale(1.04, 1.04, 1)
             case .thinking, .working: return CATransform3DMakeScale(1.02, 0.72, 1)
-            case .speaking: return CATransform3DMakeScale(1.04, 0.94, 1)
-            case .error: return CATransform3DMakeScale(1.12, 0.78, 1)
+            case .speaking: return CATransform3DMakeScale(1.0, 0.90, 1)
+            case .error: return CATransform3DMakeScale(1.10, 0.76, 1)
             case .idle: return CATransform3DIdentity
             }
         }()
@@ -594,47 +606,22 @@ final class AideCompanionNSView: NSView {
             installRimSpin(duration: 10.0)
         }
 
-        // 3) 5막대 파형 상태
+        // 3) 5막대 파형 상태 — 듣기·말하기 때만 스르륵 등장, 평소·생각·오류에는 숨김
         for bar in waveBars { bar.removeAnimation(forKey: "wave") }
         switch st {
-        case .idle:
-            // 대기: 작고 선명한 Aide 미니 파형 미소
-            let restScales: [CGFloat] = isHovered ? [0.34, 0.50, 0.64, 0.50, 0.34] : [0.28, 0.42, 0.56, 0.42, 0.28]
-            for (i, bar) in waveBars.enumerated() {
-                bar.opacity = isHovered ? 0.88 : 0.62
-                bar.transform = CATransform3DMakeScale(1, restScales[i], 1)
-                bar.backgroundColor = NSColor.white.withAlphaComponent(0.94).cgColor
-            }
-        case .thinking, .working:
-            // 생각·조작 중: GPU 순차 웨이브 (CPU 0%)
-            let period = (st == .working) ? 0.52 : 0.72
-            for (i, bar) in waveBars.enumerated() {
-                bar.opacity = 0.92
-                bar.backgroundColor = NSColor(red: 0.86, green: 0.84, blue: 1.0, alpha: 1).cgColor
-                let wave = CABasicAnimation(keyPath: "transform.scale.y")
-                wave.fromValue = 0.22
-                wave.toValue = (i == 2) ? 0.92 : (i == 1 || i == 3 ? 0.76 : 0.52)
-                wave.duration = period
-                wave.beginTime = CACurrentMediaTime() + Double(i) * (period * 0.22)
-                wave.autoreverses = true
-                wave.repeatCount = .infinity
-                wave.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-                bar.add(wave, forKey: "wave")
-            }
         case .listening, .speaking:
             let tint = (st == .listening)
                 ? NSColor(red: 0.85, green: 0.99, blue: 1.0, alpha: 1).cgColor
                 : NSColor(red: 0.98, green: 0.92, blue: 1.0, alpha: 1).cgColor
             for bar in waveBars {
-                bar.opacity = 1.0
+                bar.opacity = 0.96
                 bar.backgroundColor = tint
             }
             updateAudioBars()
-        case .error:
-            for (i, bar) in waveBars.enumerated() {
-                bar.opacity = 0.65
-                bar.backgroundColor = Self.coral
-                bar.transform = CATransform3DMakeScale(1, i == 2 ? 0.35 : 0.20, 1)
+        case .idle, .thinking, .working, .error:
+            for bar in waveBars {
+                bar.opacity = 0
+                bar.transform = CATransform3DMakeScale(1, 0.2, 1)
             }
         }
 
