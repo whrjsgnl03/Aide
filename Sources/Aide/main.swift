@@ -9,6 +9,9 @@ if CommandLine.arguments.contains("--tts-test") { SupertonicSelfTest.run(Command
 if CommandLine.arguments.contains("--chrome-mcp") {
     ChromeMCPRunner.run(dev: ChromeBridgeConfig.isDev)
 }
+if CommandLine.arguments.contains("--mac-mcp") {
+    MacMCPRunner.run(dev: ChromeBridgeConfig.isDev)
+}
 let app = NSApplication.shared
 let delegate = MainActor.assumeIsolated { AppDelegate() }
 app.delegate = delegate

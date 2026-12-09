@@ -1,40 +1,37 @@
 import AppKit
 import AideCore
 
-/// 질문하는 동안 기본 작업 대상 창을 미리 찍어 둔다 (AI 가 화면 보기 도구를 왕복하지 않게).
-/// cua-driver 의 화면 기록 권한으로 찍는다 (약 0.25초, 1280px JPEG).
+/// 질문하는 동안 기본 작업 대상 창의 접근성 프리-스냅샷(요소 번호 e1, e2…)과 선택된 글·파일을 미리 읽어 둔다.
+/// 스크린샷 없이 초고속(≤0.35초)으로 읽어 AI 가 첫 턴에 바로 행동할 수 있게 한다.
 @MainActor
 final class ScreenGrab {
-    private var proc: Process?
-    private var url: URL?
-    private var done = false
+    private var snapshot: String?
+    private var snapshotDone = true
+    private var snapshotToken = 0
     // 사용자가 선택해 둔 글·파일 (같이 읽어 둔다)
     private var selection: SelectionContext?
     private var selectionDone = true
     private var selectionToken = 0
 
-    static var dir: URL {
-        let d = AideSettings.workspace.appendingPathComponent("screens")
-        try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)
-        return d
-    }
-
     func start(pid: Int32?, windowId: Int?) {
         cancel()
         startSelection(pid: pid)
-        guard let pid, let windowId, let cua = Connections.cuaDriverPath else { return }
-        cleanup()
-        let out = Self.dir.appendingPathComponent("shot-\(Int(Date().timeIntervalSince1970 * 1000)).jpg")
-        let args = #"{"pid":\#(pid),"window_id":\#(windowId),"include_accessibility_tree":false,"screenshot_out_file":"\#(out.path)","screenshot_format":"jpeg","max_image_dimension":1280}"#
-        let p = Process()
-        p.executableURL = URL(fileURLWithPath: cua)
-        p.arguments = ["call", "get_window_state", args]
-        p.standardOutput = Pipe(); p.standardError = Pipe()
-        p.terminationHandler = { [weak self] _ in
-            DispatchQueue.main.async { self?.done = true }
+        startPreSnapshot(pid: pid, windowId: windowId)
+    }
+
+    private func startPreSnapshot(pid: Int32?, windowId: Int?) {
+        snapshotToken += 1
+        snapshot = nil
+        guard let pid else { snapshotDone = true; return }
+        snapshotDone = false
+        let token = snapshotToken
+        DispatchQueue.global(qos: .userInitiated).async {
+            let snap = MacAutomationEngine.shared.capturePreSnapshot(pid: pid, windowId: windowId, budget: 0.35)
+            DispatchQueue.main.async { [weak self] in
+                guard let self, token == self.snapshotToken else { return }
+                self.snapshot = snap; self.snapshotDone = true
+            }
         }
-        url = out; done = false; proc = p
-        do { try p.run() } catch { url = nil }
     }
 
     private func startSelection(pid: Int32?) {
@@ -53,30 +50,24 @@ final class ScreenGrab {
         }
     }
 
-    /// 다 찍혔으면 그 파일, 아니면 최대 wait 초 기다렸다가 없으면 nil. 선택해 둔 글·파일도 같이 (못 읽었으면 nil)
-    func take(wait: TimeInterval = 0.3, _ completion: @escaping (URL?, SelectionContext?) -> Void) {
-        let deadline = Date().addingTimeInterval(max(wait, 0.3))
+    /// 프리-스냅샷과 선택 컨텍스트가 준비되면 전달 (최대 wait 초 대기)
+    func take(wait: TimeInterval = 0.35, _ completion: @escaping (String?, SelectionContext?) -> Void) {
+        let deadline = Date().addingTimeInterval(max(wait, 0.35))
         func check() {
-            let shotReady = url == nil || (done && FileManager.default.fileExists(atPath: url!.path))
-            if (shotReady && selectionDone) || Date() >= deadline {
-                let u = shotReady ? url : nil
+            if (snapshotDone && selectionDone) || Date() >= deadline {
+                let snap = snapshot.flatMap { $0.isEmpty ? nil : $0 }
                 let sel = selection.flatMap { $0.isEmpty ? nil : $0 }
-                completion(u, sel); reset(); return
+                completion(snap, sel); reset(); return
             }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05, execute: check)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.03, execute: check)
         }
         check()
     }
 
-    func cancel() { proc?.terminate(); reset() }
-    private func reset() { proc = nil; url = nil; done = false; selectionToken += 1; selection = nil; selectionDone = true }
-
-    /// 오래된 사진은 지운다 (최근 5장만)
-    private func cleanup() {
-        let fm = FileManager.default
-        let files = (try? fm.contentsOfDirectory(at: Self.dir, includingPropertiesForKeys: [.creationDateKey])) ?? []
-        let old = files.sorted { $0.lastPathComponent > $1.lastPathComponent }.dropFirst(5)
-        old.forEach { try? fm.removeItem(at: $0) }
+    func cancel() { reset() }
+    private func reset() {
+        snapshotToken += 1; snapshot = nil; snapshotDone = true
+        selectionToken += 1; selection = nil; selectionDone = true
     }
 }
 

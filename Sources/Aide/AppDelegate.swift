@@ -84,7 +84,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         var a = MainActions()
         a.submit = { [weak self] t in
             guard let self else { return }
-            // 메인 창에서 물은 것은 화면 사진 없이 (맨 앞이 Aide 자신이라). 화면이 필요하면 AI 가 cua 로 본다.
+            // 메인 창에서 물은 것은 창 스냅샷 없이 (맨 앞이 Aide 자신이라). 화면이 필요하면 AI 가 aide-mac 으로 본다.
             self.session.submitTyped(t, frontApp: nil, windowTitle: nil)
         }
         a.stop = { [weak self] in self?.session.escapePressed() }
@@ -144,12 +144,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         bubble.show()
     }
 
-    /// 처음 켤 때: cua-driver 확인, 지금 AI 를 자동 연결 테스트 (한 번만)
+    /// 처음 켤 때: 지금 AI 를 자동 연결 테스트 (한 번만)
     private func firstRunChecks() {
-        if Connections.cuaDriverPath == nil {
-            notify(L("cua-driver가 필요해요. 메뉴 › AI 연결 › 설치하기를 눌러 주세요.", "cua-driver is needed. Choose menu › AI Connection › Install."))
-            return
-        }
         let p = AideSettings.provider
         if Connections.path(p) == nil {
             // 지금 AI 가 없으면 설치된 다른 AI 로 바꾼다
@@ -200,7 +196,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ChromeHub.shared.start()
         ChromeHub.shared.onChange = { [weak self] in self?.menu?.refresh() }
         if ChromeExtensionInstaller.isInstalled { ChromeExtensionInstaller.writeFiles() }
-        AgyChromeConfig.ensure()
+        AgyMCPConfig.ensure()
 
         prepareRoom()
         session = SessionController(makeBackend: { BackendFactory.make(AideSettings.provider) },
@@ -213,8 +209,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         session.onActions = { req, acts, ans in ActionLog.append(ActionRecord(request: req, actions: acts, answer: ans)) }
         session.onUserTurn = { [weak self] t in self?.conversations.update { $0.append(role: .user, text: t) } }
         session.onAnswer = { [weak self] t in self?.conversations.update { $0.append(role: .assistant, text: t) } }
-        // 답이 끝나면 AI 의 cua 세션을 닫아 화면에 cua 커서가 남지 않게
-        session.onTurnEnded = { CuaSession.end() }
         session.onVoiceAnswer = { [weak self] a in self?.listenForReplyIfAsked(a) }
         session.onNewConversation = { [weak self] in
             self?.conversations.update { $0.newRoom(provider: AideSettings.provider) }
@@ -445,11 +439,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let tg = Self.frontTarget()
             let (app, title) = (tg.app, tg.title)
             NSLog("AIDE target pid=\(tg.pid ?? -1) window=\(tg.windowId ?? -1)")
-            let useShot = env["AIDE_NOSHOT"] == nil
-            if useShot { self.grab.start(pid: tg.pid, windowId: tg.windowId) }
-            self.grab.take(wait: useShot ? 1.0 : 0) { shot, sel in
-                NSLog("AIDE sent shot=\(shot != nil) selection=\(sel?.lines.joined(separator: " | ") ?? "-")")
-                self.session.finalTranscript(q, frontApp: app, windowTitle: title, pid: tg.pid, windowId: tg.windowId, screenshot: shot,
+            let useSnap = env["AIDE_NOSHOT"] == nil
+            if useSnap { self.grab.start(pid: tg.pid, windowId: tg.windowId) }
+            self.grab.take(wait: useSnap ? 0.5 : 0) { snap, sel in
+                NSLog("AIDE sent snap=\(snap != nil) selection=\(sel?.lines.joined(separator: " | ") ?? "-")")
+                self.session.finalTranscript(q, frontApp: app, windowTitle: title, pid: tg.pid, windowId: tg.windowId, windowSnapshot: snap,
                                              selection: sel)
                 if self.session.isBusy, AideSettings.speakAnswers { self.speaker.acknowledge(Ack.phrase(0)) }
             }
@@ -574,10 +568,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func submitTyped(_ text: String) {
         // 텍스트 모드 창은 열어 둔 채로 이어서 입력할 수 있게 포커스를 유지한다
         let t = typingContext.target
-        grab.take { [weak self] shot, sel in
-            self?.session.submitTyped(text, frontApp: t.app, windowTitle: t.title, pid: t.pid, windowId: t.windowId, screenshot: shot,
+        grab.take { [weak self] snap, sel in
+            self?.session.submitTyped(text, frontApp: t.app, windowTitle: t.title, pid: t.pid, windowId: t.windowId, windowSnapshot: snap,
                                       selection: sel)
-            // 이어서 묻는 질문은 그때 화면을 다시 찍어 둔다
+            // 이어서 묻는 질문은 그때 창 스냅샷을 다시 읽어 둔다
             self?.grab.start(pid: t.pid, windowId: t.windowId)
         }
     }
@@ -640,10 +634,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let target = holdTarget
         wake.setMuted(true)
         AideLog.write("wake: 질문 전송 \"\(text)\"")
-        grab.take { [weak self] shot, sel in
+        grab.take { [weak self] snap, sel in
             guard let self else { return }
             self.session.finalTranscript(text, frontApp: target.app, windowTitle: target.title,
-                                         pid: target.pid, windowId: target.windowId, screenshot: shot, selection: sel)
+                                         pid: target.pid, windowId: target.windowId, windowSnapshot: snap, selection: sel)
             if self.session.isBusy, AideSettings.speakAnswers {
                 self.speaker.acknowledge(Ack.phrase(self.ackCount)); self.ackCount += 1
             }
@@ -737,9 +731,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     self.session.cancelListening()
                     return
                 }
-                self.grab.take { shot, sel in
+                self.grab.take { snap, sel in
                     self.session.finalTranscript(text, frontApp: target.app, windowTitle: target.title,
-                                                 pid: target.pid, windowId: target.windowId, screenshot: shot, selection: sel)
+                                                 pid: target.pid, windowId: target.windowId, windowSnapshot: snap, selection: sel)
                     // 보냈으면 바로 짧게 대답 (미리 만들어 둔 음성)
                     if self.session.isBusy, AideSettings.speakAnswers {
                         self.speaker.acknowledge(Ack.phrase(self.ackCount)); self.ackCount += 1
