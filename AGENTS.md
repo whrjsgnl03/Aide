@@ -751,7 +751,7 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
    - 수정: `Sources/Aide/MacAutomationEngine.swift`(`mac_press`, `mac_set_value`, `mac_scroll`, `mac_click`/드래그, `mac_type`에 비차단 `DispatchQueue.main.async` 연동), `Sources/Aide/AppDelegate.swift`(`session.onTurnEnded`·`escape()`에서 즉시 숨김), `Sources/AideCore/SessionController.swift`(주석 갱신).
    - 검증: `swift test` **313개(70개 스위트)** 통과, `scripts/build-app.sh --dev` 빌드·서명 성공, `Aide Dev` 재실행(PID 확인) 후 `Aide --mac-mcp` `mac_scroll(amount: 0)` 실측 47.1ms 정상 응답 확인. 실제 화면의 움직임·색감·자동 숨김 체감은 사용자가 `Aide Dev`에서 직접 확인.
 3. **물방울 → 친근한 GPU Aide 컴패니언 (`AideCompanion`) 교체** (사용자 요청: 물방울 12fps 끊김 해소 + 초저 CPU + 모델 로고 대신 친근한 Aide 고유 캐릭터)
-   - 추가: `Sources/Aide/AideCompanion.swift` — SwiftUI `TimelineView`·CPU 경로 그리기를 완전히 제거하고 순수 CoreAnimation(`CALayer` · `CAGradientLayer` · `CAShapeLayer` · `CAAnimation`)으로 WindowServer GPU에서 60~120fps 부유·호흡·바닥 그림자 동기화·continuous superellipse 무지개 테두리 회전·자연스러운 눈 깜박임·마우스 시선 추적·호버/클릭 미소(`^ ^`+볼터치+파동)·Aide AppIcon 오마주 미니 `A` 마크 & 5막대 실시간 음성 파형 구현. 창이 숨겨지거나 가려지면 `layer.speed = 0` + 타이머 정지로 CPU·GPU 0%.
+   - 추가: `Sources/Aide/AideCompanion.swift` — SwiftUI `TimelineView`·CPU 경로 그리기를 완전히 제거하고 순수 CoreAnimation(`CALayer` · `CAGradientLayer` · `CAShapeLayer` · `CAAnimation`)으로 WindowServer GPU에서 60~120fps 부유·호흡·바닥 그림자 동기화·continuous superellipse 무지개 테두리 회전·자연스러운 눈 깜박임·마우스 시선 추적·호버/클릭 미소(`^ ^`+볼터치+파동)·평소 눈만 깔끔하게 표시하고 듣기·말하기 때만 5막대 실시간 음성 파형이 나타나는 구조로 완성(초기 이마 `A` 마크·대기 중 입 파형은 사용자 피드백으로 제거, `ca8ef20`·`9f1f404`). 창이 숨겨지거나 가려지면 `layer.speed = 0` + 타이머 정지로 CPU·GPU 0%.
    - 수정: `Sources/Aide/Orb.swift` — 큰 `OrbView`(음성 도우미 96pt · 메인 창 64pt)는 모델 로고 대신 `AideCompanion`을 표시하고, 대화방 목록·헤더의 작은 아이콘(`size < 40`)만 AI 모델 로고 유지.
    - 검증: `swift test` **313개(70개 스위트)** 통과, `--render-main` 오프스크린 캡처 2회 확대 검수(테두리 continuous 곡률·광택 경계·5막대 파형 다듬기 반영), `AIDE_SHOW_ORB=1`로 `Aide Dev`(PID 58893, 호출어 켜짐·컴패니언 표시) 실측 `top -l 4` **CPU 2.3~2.9%** 달성(기존 물방울 47% → 12fps 6.3~7.7% → 60~120fps GPU 2.3~2.9%). 실제 화면의 60~120fps 부드러움·호버 미소·시선 추적·말할 때 파형은 `Aide Dev`에서 직접 확인.
 4. **`aide-chrome` v2 초고속·호환성 업그레이드** (사용자 요청: `aide-mac` 알고리즘을 Chrome 확장에도 적용)
@@ -763,6 +763,7 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
 6. **v1.3.1 핫픽스 — Discord(`contenteditable`/Slate.js) 확장 전송 보강, 프리-스냅샷 입력칸 최우선 배치, Aside 브라우저 지원**
    - 원인: ① `ScreenGrab`·`PromptBuilder`가 `Google Chrome`만 지목해 Aside(`at.studio.AsideBrowser`)에서 프리-스냅샷이 AX로 빠지고 AI가 마우스 폴백을 택함 ② Discord 같은 대량 요소 페이지에서 `compact` 75개 상한이 맨 아래 채팅 입력칸을 잘라냄 ③ `pageType`이 Slate.js `contenteditable` 입력 직후 0ms 동기 `Enter`를 보내 전송이 무시되고 거짓 성공 반환.
    - 수정: `Resources/ChromeExtension/background.js`(`compact`에서 화면 안 입력칸 최우선 정렬, `contenteditable` 커서 보정 + 70ms Slate 반영 대기 + 완전한 `Enter`/`beforeinput`/전송 버튼 폴백 + 실제 전송 확인), `Sources/Aide/ScreenGrab.swift`(Chrome·Aside·Arc·Brave·Edge 번들 ID 지원), `Sources/AideCore/PromptBuilder.swift`(Chrome·Aside 등 브라우저 확장 우선 명시), `Tests/AideCoreTests/ChromeBridgeTests.swift`, `VERSION` `1.3.1`.
+   - 검증: `swift test` **315개(70개 스위트)** 통과, `node --check background.js` 통과, 정식 `~/Applications/Aide.app` `1.3.1` 설치·재실행 후 확장 자동 리로드 및 Discord 탭 프리-스냅샷에서 `[127] textbox "@조현우에 메시지 보내기"` 2번째 줄 최우선 배치 실측 확인, GitHub Release `v1.3.1` 발행.
 
 ### 2026-12-10
 1. **GitHub 기본 README를 한국어로 전환** (사용자 요청)
