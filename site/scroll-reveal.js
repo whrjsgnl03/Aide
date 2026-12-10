@@ -106,8 +106,8 @@
     addReveal(instPanel.querySelector(".shotframe"), { dy: 28, scale: 0.97, stagger: 40 });
   }
 
-  // #workspace (v1.1 메인 창 & 자동화) — 같은 방식의 글래스 패널 등장
-  const wsPanel = document.querySelector("#workspace .panel");
+  // #workspace (메인 창 & v1.3 기능) — HTML-in-Canvas 애니메이션이 꺼진 폴백일 때만 글래스 패널 등장
+  const wsPanel = !document.documentElement.classList.contains("hic-ws-on") && document.querySelector("#workspace .panel");
   if (wsPanel) {
     addReveal(wsPanel, { dy: 72, scale: 0.92, span: 0.36, startAt: 0.90 });
     addReveal(wsPanel.querySelector(".ws-frame"), { dy: 20, stagger: 28, span: 0.28, startAt: 0.88 });

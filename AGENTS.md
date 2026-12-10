@@ -771,4 +771,8 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
 2. **웹사이트(`site/`) v1.3.1 실제 기능 동기화 및 재배포** (사용자 요청)
    - 수정: `site/index.html`(`#workspace` v1.3 6카드 그리드에 내장 접근성·에이전트 커서·Chrome/Aside 확장 v2·GPU 컴패니언 추가, `#story`·`#cases`·`#need`·`#faq` 한/영 문구에 Aside 브라우저 지원 반영, 체험판 커서 `.acursor`를 실제 물방울 그라데이션 스타일로 통일), `site/aide-web.js`(속도·에이전트 커서·접근성·Chrome/Aside 브라우저 질문 응답 추가), `site/assets/main-*-{ko,en}.png`(설치된 `Aide 1.3.1`로 6장 재렌더해 좌하단 버전 표시 `1.3.1` 동기화).
    - 검증: `node --check site/aide-web.js` 통과, `vercel deploy --prod --yes`로 `https://aide-mauve.vercel.app` 배포 및 `origin/main` 푸시.
+3. **`#workspace` ("한눈에 보고, 이름 하나로 반복해요") HTML-in-Canvas 스크롤 애니메이션 추가** (사용자 요청)
+   - 추가: `site/workspace-canvas.js` (4장면 · `BAND=2.9` · `dt×2` — ① 루틴·예약 `실행` 클릭+이중 파동 ② 한 일 `되돌리기` 클릭+파동 ③ 내장 접근성·Chrome/Aside 직독 `[e1]`/`[127]` 에이전트 커서 ④ 설정·AI 전환 & 좌상단 `AideCompanion` GPU 강조, 미지원·움직임 줄이기 시 기존 `.ws` 유리판 폴백 유지).
+   - 수정: `site/index.html`(`.hic-ws-on` 스타일·`relang()`·스크립트 로드), `site/auto-scroll.js`(`#workspace` `0.685H`/s 속도 연동 — 전 애니메이션 장면당 4.23초 통일), `site/scroll-reveal.js`(`hic-ws-on` 폴백 분기), `site/aide-web.js`(`window.aideWorkspace.top(0..3)` 연동).
+   - 검증: `node --check` 4개 스크립트 통과, Headless Chrome CDP(`--enable-blink-features=CanvasDrawElement`) 1440×900 4장면 전부 캡처·육안 검수(예외 0건, 버튼 좌표 정렬 및 샘플 텍스트 익명화 반영), Vercel 프로덕션 배포 및 `origin/main` 푸시.
 

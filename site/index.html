@@ -363,6 +363,25 @@
   /* 설치 안내 애니메이션 (install-canvas.js). 안 되면 아래 설치 패널 그대로 */
   .hic-install-on #install > .install { display: none; }
   .hic-install-on #install { padding: 0; }
+  /* 메인 창 · v1.3 핵심 기능 애니메이션 (workspace-canvas.js). 안 되면 아래 .ws 유리판 그대로 */
+  .hic-ws-on #workspace > .ws { display: none; }
+  .hic-ws-on #workspace { padding: 0; }
+  .hic-ws .ws-scene img { display: block; width: 100%; height: auto; }
+  .hic-ws .ws-axbody { padding: 18px 20px 20px; display: grid; gap: 10px; }
+  .hic-ws .ws-axrow { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px;
+                      background: rgba(255,255,255,.045); border: 1px solid rgba(255,255,255,.09); transition: background .25s, border-color .25s; }
+  .hic-ws .ws-axrow.on { background: rgba(84,204,219,.13); border-color: rgba(84,204,219,.55); }
+  .hic-ws .ws-ref { font: 700 12.5px/1 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 5px 8px; border-radius: 7px;
+                    color: #7ee2f0; background: rgba(84,204,219,.16); border: 1px solid rgba(84,204,219,.35); }
+  .hic-ws .ws-axrow b { flex: 1; font-size: 14.5px; color: var(--ink); font-weight: 600; }
+  .hic-ws .ws-axrow em { font-style: normal; font: 600 12px/1 ui-monospace, SFMono-Regular, Menlo, monospace; color: #c4b5fd; }
+  .hic-ws .ws-axfoot { display: flex; gap: 8px; margin-top: 6px; }
+  .hic-ws .ws-tag { padding: 5px 11px; border-radius: 999px; font-size: 12.5px; font-weight: 600;
+                    color: #7ee2a8; background: rgba(74,222,128,.12); border: 1px solid rgba(74,222,128,.35); }
+  .hic-ws .ws-tag.t2 { color: #c4b5fd; background: rgba(143,120,245,.14); border-color: rgba(143,120,245,.38); }
+  .hic-ws .ws-pill { width: 340px; padding: 10px 16px; border-radius: 14px; font-size: 13.5px; color: var(--ink);
+                     background: rgba(26,28,46,.95); border: 1px solid rgba(143,120,245,.45); }
+  .hic-ws .ws-pill b { color: #7ee2f0; margin-right: 4px; }
   .hic-cv > * { color: var(--ink); font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif; word-break: keep-all; }
   .hic-cv .ic-head { width: 440px; }
   .hic-cv .ic-head h2 { font-size: 40px; line-height: 1.15; letter-spacing: -.02em; margin: 0 0 12px; }
@@ -774,6 +793,7 @@ function applyLang() {
   window.aideWeb?.relang();
   window.aideStory?.relang();
   window.aideCases?.relang();
+  window.aideWorkspace?.relang();
   window.aideInstall?.relang();
   window.aideAutoScroll?.relang();
 }
@@ -845,6 +865,7 @@ applyLang();
 <script src="aide-web.js"></script>
 <script src="story-canvas.js"></script>
 <script src="cases-canvas.js"></script>
+<script src="workspace-canvas.js"></script>
 <script src="install-canvas.js"></script>
 <script src="scroll-reveal.js"></script>
 <script src="auto-scroll.js"></script>

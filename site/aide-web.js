@@ -166,26 +166,23 @@
         return T("Siri는 정해진 일만, 챗봇은 대화창 안에서만 해요. Aide는 지금 보고 있는 화면에서 직접 누르고 입력해요 — 지금처럼요.",
                  "Siri does set tasks; chatbots stay in their window. Aide clicks and types right in the screen you're looking at — like it's doing now."); } },
     { k: ["루틴", "예약", "알람", "알림", "자동화", "routine", "schedul", "remind"], async run() {
-        const b = $('#wsTabs button[data-tab="auto"]'); const sec = $("#workspace .panel");
-        if (sec) await go(sec); if (b) await press(b);
-        const f = $("#wsShot"); if (f) draw(f, "box");
+        if (window.aideWorkspace) { scrollTo({ top: window.aideWorkspace.top(0), behavior: reduce ? "auto" : "smooth" }); await settle(); }
+        else { const b = $('#wsTabs button[data-tab="auto"]'); const sec = $("#workspace .panel"); if (sec) await go(sec); if (b) await press(b); const f = $("#wsShot"); if (f) draw(f, "box"); }
         return T("자주 시키는 일은 루틴으로 저장해 이름 하나로 실행하고, 알림·작업 예약도 말로 걸 수 있어요.",
                  "Save recurring tasks as named routines, and schedule reminders or daily jobs just by asking."); } },
     { k: ["되돌리", "한일", "기록", "타임라인", "undo", "activit", "history"], async run() {
-        const b = $('#wsTabs button[data-tab="activity"]'); const sec = $("#workspace .panel");
-        if (sec) await go(sec); if (b) await press(b);
-        const f = $("#wsShot"); if (f) draw(f, "box");
+        if (window.aideWorkspace) { scrollTo({ top: window.aideWorkspace.top(1), behavior: reduce ? "auto" : "smooth" }); await settle(); }
+        else { const b = $('#wsTabs button[data-tab="activity"]'); const sec = $("#workspace .panel"); if (sec) await go(sec); if (b) await press(b); const f = $("#wsShot"); if (f) draw(f, "box"); }
         return T("Aide가 대신 누르고 바꾼 내역이 시간순으로 남아요. 여기서 버튼 한 번으로 되돌리기를 부탁할 수 있어요.",
                  "Every action Aide took is logged in order. Click Undo here to have Aide reverse it."); } },
     { k: ["속도", "빠르", "빨라", "마우스", "커서", "접근성", "크롬", "aside", "어사이드", "브라우저", "캐릭터", "cpu", "fast", "speed", "cursor", "mouse", "chrome", "browser"], async run() {
-        const sec = $("#workspace .panel"); if (sec) await go(sec);
-        const grid = $("#workspace .ws-grid"); if (grid) { await point(grid, 0.5, 0.8); draw(grid, "box"); }
+        if (window.aideWorkspace) { scrollTo({ top: window.aideWorkspace.top(2), behavior: reduce ? "auto" : "smooth" }); await settle(); }
+        else { const sec = $("#workspace .panel"); if (sec) await go(sec); const grid = $("#workspace .ws-grid"); if (grid) { await point(grid, 0.5, 0.8); draw(grid, "box"); } }
         return T("별도 드라이버 없이 macOS 접근성과 Chrome·Aside 확장이 화면을 바로 읽어 마우스를 안 뺏고 초고속으로 처리해요. 작업 위치는 물방울 색 커서로 살짝 보여 줘요.",
                  "Built-in macOS Accessibility and the Chrome/Aside extension read screens directly for fast background actions without stealing your mouse, showing a subtle droplet cursor where Aide acted."); } },
     { k: ["메인창", "메인화면", "메뉴바숨", "독", "dock", "mainwindow", "menubar"], async run() {
-        const b = $('#wsTabs button[data-tab="settings"]'); const sec = $("#workspace .panel");
-        if (sec) await go(sec); if (b) await press(b);
-        const f = $("#wsShot"); if (f) draw(f, "box");
+        if (window.aideWorkspace) { scrollTo({ top: window.aideWorkspace.top(3), behavior: reduce ? "auto" : "smooth" }); await settle(); }
+        else { const b = $('#wsTabs button[data-tab="settings"]'); const sec = $("#workspace .panel"); if (sec) await go(sec); if (b) await press(b); const f = $("#wsShot"); if (f) draw(f, "box"); }
         return T("⌘O로 메인 창을 열 수 있어요. 설정에서 메뉴바 아이콘을 숨기고 Dock으로만 쓰는 것도 가능해요.",
                  "Press ⌘O to open the main window. You can also hide the menu bar icon in Settings and keep Aide in the Dock."); } },
     { k: ["권한", "안전", "보안", "개인정보", "privacy", "safe", "secur", "permission", "데이터", "data"], async run() {

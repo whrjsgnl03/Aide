@@ -12,6 +12,7 @@
   const storyEl = document.getElementById("story");
   const casesEl = document.getElementById("cases");
   const compareEl = document.getElementById("compare");
+  const workspaceEl = document.getElementById("workspace");
   const installEl = document.getElementById("install");
 
   let active = false;
@@ -42,10 +43,11 @@
   }
 
   function targetSpeed() {
-    // 1번(#story)·2번(#cases)·설치(#install) 모두 장면당 동일하게 약 4.2초로 통일
+    // 1번(#story)·2번(#cases)·메인창(#workspace)·설치(#install) 모두 장면당 동일하게 약 4.2초로 통일
     if (inPinnedRange(storyEl, "hic-on")) return innerHeight * 0.78;
     if (inPinnedRange(casesEl, "hic-cases-on")) return innerHeight * 0.78;
     if (inPinnedRange(compareEl, "cmp-pinned")) return innerHeight * 0.40;
+    if (inPinnedRange(workspaceEl, "hic-ws-on")) return innerHeight * 0.685;
     if (inPinnedRange(installEl, "hic-install-on")) return innerHeight * 0.685;
     // 일반 읽기 구간
     return 235;
