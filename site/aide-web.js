@@ -177,6 +177,11 @@
         const f = $("#wsShot"); if (f) draw(f, "box");
         return T("Aide가 대신 누르고 바꾼 내역이 시간순으로 남아요. 여기서 버튼 한 번으로 되돌리기를 부탁할 수 있어요.",
                  "Every action Aide took is logged in order. Click Undo here to have Aide reverse it."); } },
+    { k: ["속도", "빠르", "빨라", "마우스", "커서", "접근성", "크롬", "aside", "어사이드", "브라우저", "캐릭터", "cpu", "fast", "speed", "cursor", "mouse", "chrome", "browser"], async run() {
+        const sec = $("#workspace .panel"); if (sec) await go(sec);
+        const grid = $("#workspace .ws-grid"); if (grid) { await point(grid, 0.5, 0.8); draw(grid, "box"); }
+        return T("별도 드라이버 없이 macOS 접근성과 Chrome·Aside 확장이 화면을 바로 읽어 마우스를 안 뺏고 초고속으로 처리해요. 작업 위치는 물방울 색 커서로 살짝 보여 줘요.",
+                 "Built-in macOS Accessibility and the Chrome/Aside extension read screens directly for fast background actions without stealing your mouse, showing a subtle droplet cursor where Aide acted."); } },
     { k: ["메인창", "메인화면", "메뉴바숨", "독", "dock", "mainwindow", "menubar"], async run() {
         const b = $('#wsTabs button[data-tab="settings"]'); const sec = $("#workspace .panel");
         if (sec) await go(sec); if (b) await press(b);

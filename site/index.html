@@ -498,7 +498,7 @@
 <a class="skip" href="#main" data-t="skip">본문으로 바로 가기</a>
 <div class="aurora" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
 <div class="amarks" id="aideMarks" aria-hidden="true"></div>
-<div class="acursor" id="aideCursor" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 3v16l4.5-4.2 3 6.2 2.6-1.2-3-6.1H18z" fill="#fff" stroke="#111" stroke-width="1.2" stroke-linejoin="round"/></svg><span>Aide</span></div>
+<div class="acursor" id="aideCursor" aria-hidden="true"><svg viewBox="0 0 24 24"><defs><linearGradient id="acg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#54ccdb"/><stop offset="52%" stop-color="#8f78f5"/><stop offset="100%" stop-color="#f585c2"/></linearGradient></defs><path d="M5 3v16l4.5-4.2 3 6.2 2.6-1.2-3-6.1H18z" fill="rgba(18,20,32,.92)" stroke="url(#acg)" stroke-width="1.6" stroke-linejoin="round"/></svg><span>Aide</span></div>
 <div class="adock" id="aideDock"><div class="abubble glass" id="aideBubble" aria-live="polite"></div><button class="aicon" id="aideIcon" type="button" aria-label="길게 눌러 말하기"><img src="assets/icon-512.png" alt=""><i class="wave"><b></b><b></b><b></b><b></b><b></b></i></button></div>
 <button class="autoscroll glass" id="autoScrollBtn" type="button" aria-hidden="true" tabindex="-1"><svg viewBox="0 0 14 14" fill="currentColor" aria-hidden="true"><path d="M3.2 2.2a.8.8 0 0 1 1.22-.68l7.3 4.8a.8.8 0 0 1 0 1.36l-7.3 4.8a.8.8 0 0 1-1.22-.68V2.2Z"/></svg><span>자동 스크롤</span></button>
 <div class="grain" aria-hidden="true"></div>
@@ -563,7 +563,7 @@
     <div class="chaps">
       <div class="chap"><span class="num">01</span><h2 data-t="s.0t">부를 때만 나타나요</h2><p data-t="s.0p">평소엔 메뉴바에 조용히 있어요. 어떤 앱을 보고 있든 그 자리에서 불러요.</p><p class="ex" data-t="s.0e">어디서든 — 문서 쓰다가, 영상 보다가, 터미널에서도 ⌥ 하나</p></div>
       <div class="chap"><span class="num">02</span><h2 data-t="s.1t">⌥ 길게 누르고 말하기</h2><p data-t="s.1p">떼면 질문이 가요. ⌥⌘ 는 글로 묻기, “하이 에이드”로 불러도 돼요.</p><p class="ex" data-t="s.1e">예: ⌥ 누른 채 “이 메일 답장 써 줘” → 떼면 끝</p></div>
-      <div class="chap"><span class="num">03</span><h2 data-t="s.2t">보고 있는 화면을 같이 봐요</h2><p data-t="s.2p">“이거 뭐야?”가 그냥 통해요. 앱은 접근성으로, Chrome은 글로 바로 읽어서 스크린샷보다 훨씬 빨라요.</p><p class="ex" data-t="s.2e">예: “이 그래프 무슨 뜻이야?” · “이 오류 왜 나?”</p></div>
+      <div class="chap"><span class="num">03</span><h2 data-t="s.2t">보고 있는 화면을 같이 봐요</h2><p data-t="s.2p">“이거 뭐야?”가 그냥 통해요. 앱은 접근성으로, Chrome·Aside 브라우저는 글로 바로 읽어서 스크린샷보다 훨씬 빨라요.</p><p class="ex" data-t="s.2e">예: “이 그래프 무슨 뜻이야?” · “이 오류 왜 나?”</p></div>
       <div class="chap"><span class="num">04</span><h2 data-t="s.3t">대신 클릭하고 입력해요</h2><p data-t="s.3p">내 마우스와 키보드는 그대로. 뒤에서 조용히 클릭하고 물방울 색 에이전트 커서로 위치만 살짝 보여 줘요.</p><p class="ex" data-t="s.3e">예: “이 양식 채워 줘” · “다운로드 폴더 정리해 줘”</p></div>
       <div class="chap"><span class="num">05</span><h2 data-t="s.4t">화면에 그려서 알려 줘요</h2><p data-t="s.4p">동그라미, 화살표, 번호로 “여기예요”.</p><p class="ex" data-t="s.4e">예: “설정 버튼 어디야?” → 화면에 빨간 동그라미</p></div>
       <div class="chap"><span class="num">06</span><h2 data-t="s.5t">쓰던 AI 구독 그대로</h2><p data-t="s.5p">Claude · Codex · Antigravity — API 키 없이, 기본 목소리까지 추가 요금 없어요. 설치는 2분 ↓</p><p class="ex" data-t="s.5e">오늘은 Claude, 내일은 Codex — 메뉴에서 바로 바꿔요</p></div>
@@ -574,7 +574,7 @@
 <section id="cases">
   <div class="cases-pin">
     <div class="chaps">
-      <div class="chap"><span class="num">CASE 01</span><h2 data-t="k.0t">긴 웹페이지·논문도 바로 요약</h2><p data-t="k.0p">Chrome 확장이 화면 사진 대신 본문을 직접 읽어서, 긴 글도 몇 초 만에 핵심만 짚어 읽어 줘요.</p><p class="ex" data-t="k.0e">예: “이 논문 핵심만 세 줄로 요약해 줘”</p></div>
+      <div class="chap"><span class="num">CASE 01</span><h2 data-t="k.0t">긴 웹페이지·논문도 바로 요약</h2><p data-t="k.0p">Chrome·Aside 확장이 화면 사진 대신 본문을 직접 읽어서, 긴 글도 몇 초 만에 핵심만 짚어 읽어 줘요.</p><p class="ex" data-t="k.0e">예: “이 논문 핵심만 세 줄로 요약해 줘”</p></div>
       <div class="chap"><span class="num">CASE 02</span><h2 data-t="k.1t">복잡한 개념은 그림판에 직접 그려요</h2><p data-t="k.1p">말로만 헷갈리는 구조는 Aide 그림판에 화살표와 단계로 그려 주면서 설명해요. 끌어서 옮길 수도 있어요.</p><p class="ex" data-t="k.1e">예: “TCP 3-way 핸드셰이크 그림으로 설명해 줘”</p></div>
       <div class="chap"><span class="num">CASE 03</span><h2 data-t="k.2t">귀찮은 파일 정리도 말 한마디로</h2><p data-t="k.2p">뒤죽박죽 쌓인 다운로드 폴더나 사진들을 날짜·종류별로 한 번에 분류하고 이름까지 바꿔요.</p><p class="ex" data-t="k.2e">예: “다운로드 폴더 날짜별로 정리해 줘”</p></div>
       <div class="chap"><span class="num">CASE 04</span><h2 data-t="k.3t">코드 오류는 화면 보자마자 짚어 줘요</h2><p data-t="k.3p">에러가 난 줄에 바로 표시하고, 왜 생겼는지와 고칠 코드까지 그 자리에서 알려 줘요.</p><p class="ex" data-t="k.3e">예: “이 에러 왜 나는 거야?”</p></div>
@@ -606,6 +606,8 @@
     <div><b data-t="w.2t">선택한 글·파일 바로 이해</b><p data-t="w.2p">드래그해 둔 글이나 Finder에서 고른 파일이 질문에 자동으로 붙어요. 복사·붙여넣기 없이 “이거 요약해 줘”가 바로 통해요.</p></div>
     <div><b data-t="w.3t">한 일 타임라인 &amp; 되돌리기</b><p data-t="w.3p">Aide가 대신 클릭하고 수정한 내역이 시간순으로 남아요. 마음에 안 들면 버튼 한 번으로 되돌리기를 부탁할 수 있어요.</p></div>
     <div><b data-t="w.4t">메뉴바 아이콘 켜고 끄기</b><p data-t="w.4p">상단 메뉴바가 복잡하면 아이콘을 숨기고 Dock에서만 열 수 있어요. ⌥ · ⌥⌘ · 호출어는 아이콘과 상관없이 그대로 동작해요.</p></div>
+    <div><b data-t="w.5t">내장 초고속 접근성 제어 &amp; 에이전트 커서</b><p data-t="w.5p">별도 드라이버 없이 앱 화면을 접근성으로 즉시 읽고 백그라운드에서 클릭·입력해요. 작업 위치는 물방울 색 에이전트 커서와 파동으로 살짝 보여 줘요.</p></div>
+    <div><b data-t="w.6t">Chrome·Aside 확장 v2 &amp; GPU 컴패니언</b><p data-t="w.6p">Chrome·Aside 활성 탭 프리-스냅샷, 연속 배치, Shadow DOM·iframe까지 지원해요. 화면의 친근한 Aide는 GPU 애니메이션으로 부드럽고 CPU를 거의 쓰지 않아요.</p></div>
   </div>
 </div></section>
 
@@ -634,7 +636,7 @@
       <li data-t="n.1"><b>애플 실리콘 맥</b> (M1 이상). 인텔 맥은 아직 안 돼요.</li>
       <li data-t="n.2"><b>macOS 14 이상</b>에서 돌아가게 만들었어요. 다만 직접 시험한 건 macOS 27뿐이에요 — 14~26에서 문제가 생기면 GitHub에 알려 주세요.</li>
       <li data-t="n.3"><b>AI 구독 하나</b> — Claude, ChatGPT(Codex), Google Antigravity 중 하나. 설치와 로그인은 도우미가 도와줘요.</li>
-      <li data-t="n.4"><b>별도 화면 도구 설치 없음</b> — macOS 접근성 기반 초고속 화면 제어가 앱 안에 기본 내장돼 있어요. (Chrome 확장만 선택)</li>
+      <li data-t="n.4"><b>별도 화면 도구 설치 없음</b> — macOS 접근성 기반 초고속 화면 제어가 앱 안에 기본 내장돼 있어요. (Chrome·Aside 확장만 선택)</li>
     </ul>
   </div>
   <div>
@@ -654,7 +656,7 @@
   <h2 data-t="q.title">자주 묻는 질문</h2>
   <details><summary data-t="q.1q">정말 무료예요?</summary><p data-t="q.1a">Aide는 무료이고 코드도 공개돼 있어요(MIT). AI는 이미 내고 있는 Claude·ChatGPT·Google 구독을 그대로 써요. Gemini·OpenAI 목소리를 고르면 그 API 요금만 따로 들어요.</p></details>
   <details><summary data-t="q.2q">왜 처음에 “그래도 열기”를 눌러야 해요?</summary><p data-t="q.2a">개인이 만든 앱이라 아직 Apple 공증을 받지 않았어요. 앱 서명은 되어 있고, 코드는 GitHub에서 누구나 볼 수 있어요.</p></details>
-  <details><summary data-t="q.3q">Siri나 ChatGPT 앱이랑 뭐가 달라요?</summary><p data-t="q.3a">어떤 앱에서든 키 하나로 바로 부르고, 화면 조작·내 Chrome·파일 작업을 한 비서가 다 해요. 또 한 AI에 묶이지 않고 쓰던 구독을 골라 써요. 대신 실시간 음성 모델만큼 대화가 매끄럽진 않아요.</p></details>
+  <details><summary data-t="q.3q">Siri나 ChatGPT 앱이랑 뭐가 달라요?</summary><p data-t="q.3a">어떤 앱에서든 키 하나로 바로 부르고, 초고속 화면 조작·내 Chrome/Aside 브라우저·파일 작업을 한 비서가 다 해요. 또 한 AI에 묶이지 않고 쓰던 구독을 골라 써요. 대신 실시간 음성 모델만큼 대화가 매끄럽진 않아요.</p></details>
   <details><summary data-t="q.4q">인텔 맥에서도 돼요?</summary><p data-t="q.4a">아직은 애플 실리콘(M1 이상)에서만 돼요.</p></details>
   <details><summary data-t="q.5q">업데이트는 어떻게 해요?</summary><p data-t="q.5a">알아서 돼요. 새 버전이 나오면 알려 주고, Aide를 안 쓰고 있을 때 설치하고 다시 켜져요. 메뉴에서 끌 수도 있어요.</p></details>
 </div></section>
@@ -683,11 +685,11 @@
 const EN = {
   "s.0t": "Only there when you call", "s.0p": "Quiet in the menu bar until you need it — call it from any app.",
   "s.1t": "Hold ⌥ and talk", "s.1p": "Let go and it's sent. ⌥⌘ to type, or just say “Hey Aide”.",
-  "s.2t": "It sees what you see", "s.2p": "“What is this?” just works. Native apps are read via Accessibility and Chrome as text — much faster than screenshots.",
+  "s.2t": "It sees what you see", "s.2p": "“What is this?” just works. Native apps are read via Accessibility and Chrome/Aside as text — much faster than screenshots.",
   "s.3t": "It clicks and types for you", "s.3p": "Your mouse and keyboard stay yours. It clicks quietly in the background and shows a subtle droplet cursor where it acted.",
   "s.4t": "Draws on your screen to explain", "s.4p": "Circles, arrows and numbers that say “right here”.",
   "s.5t": "Runs on the AI you already pay for", "s.5p": "Claude · Codex · Antigravity — no API keys, and no extra cost with the built-in voice. Setup: 2 minutes ↓",
-  "k.0t": "Summarize long pages in seconds", "k.0p": "The Chrome extension reads the page text directly — no slow screenshots — and reads the key points aloud.", "k.0e": "e.g. “Summarize this paper in three lines”",
+  "k.0t": "Summarize long pages in seconds", "k.0p": "The Chrome/Aside extension reads page text directly — no slow screenshots — and reads the key points aloud.", "k.0e": "e.g. “Summarize this paper in three lines”",
   "k.1t": "Draws diagrams on a sketch board", "k.1p": "When words aren't enough, Aide draws step-by-step arrows and labels on a draggable board while explaining.", "k.1e": "e.g. “Draw how a TCP handshake works”",
   "k.2t": "Tidy up messy folders by voice", "k.2p": "Sorts cluttered Downloads or photos into neat dated folders in one command.", "k.2e": "e.g. “Sort my Downloads folder by date”",
   "k.3t": "Spot code errors right on screen", "k.3p": "Highlights the exact failing line on screen, explains why it crashed, and shows the fix.", "k.3e": "e.g. “Why is this throwing an error?”",
@@ -700,6 +702,8 @@ const EN = {
   "w.2t": "Selected text & Finder files", "w.2p": "Highlighted text or selected Finder items attach automatically — just ask “summarize this” without copy-pasting.",
   "w.3t": "Activity timeline & undo", "w.3p": "Every click, edit and command Aide ran is logged in order. Ask Aide to undo any action with a single click.",
   "w.4t": "Menu bar icon toggle", "w.4p": "Prefer a clean menu bar? Hide the icon and open Aide from the Dock instead. ⌥, ⌥⌘ and wake word keep working.",
+  "w.5t": "Built-in Accessibility control & agent cursor", "w.5p": "Reads apps directly via Accessibility and clicks or types in the background with no extra drivers — showing a subtle droplet cursor and ripple where it acted.",
+  "w.6t": "Chrome & Aside extension v2 · GPU companion", "w.6p": "Pre-snapshots active browser tabs with batched actions, Shadow DOM, iframes and rich editors. The friendly floating Aide runs smoothly on GPU with minimal CPU.",
   "i.pre": "We're still preparing the first release. Once it's out, here's how to install it.",
   "dl.notify": "Get notified on GitHub", "dl.notifymeta": "· Watch › Releases",
   "s.0e": "Anywhere — writing a doc, watching a video, in Terminal: just ⌥", "s.1e": "e.g. hold ⌥, “Draft a reply to this email” → let go, done", "s.2e": "e.g. “What does this chart mean?” · “Why this error?”", "s.3e": "e.g. “Fill in this form” · “Tidy up my Downloads folder”", "s.4e": "e.g. “Where's the settings button?” → a red circle on screen", "s.5e": "Claude today, Codex tomorrow — switch from the menu",
@@ -737,7 +741,7 @@ const EN = {
   "n.1": "<b>An Apple Silicon Mac</b> (M1 or later). Intel Macs aren't supported yet.",
   "n.2": "Built to run on <b>macOS 14 or later</b>, but only tested on macOS 27 so far — if something breaks on 14–26, please report it on GitHub.",
   "n.3": "<b>One AI subscription</b> — Claude, ChatGPT (Codex) or Google Antigravity. The guide helps you install and log in.",
-  "n.4": "<b>No extra screen driver</b> — fast Accessibility-based screen control is built right into Aide (Chrome extension optional).",
+  "n.4": "<b>No extra screen driver</b> — fast Accessibility-based screen control is built right into Aide (Chrome/Aside extension optional).",
   "p.title": "Permissions and safety",
   "p.1": "<b>Microphone & speech recognition</b> — only while you hold ⌥. Your voice becomes text on your Mac.",
   "p.2": "<b>Accessibility</b> — reads and clicks apps in the background without extra drivers or stealing your mouse.",
@@ -748,7 +752,7 @@ const EN = {
   "q.title": "Questions",
   "q.1q": "Is it really free?", "q.1a": "Aide is free and open source (MIT). It uses the Claude, ChatGPT or Google subscription you already pay for. Gemini or OpenAI voices cost only their API fees.",
   "q.2q": "Why do I have to click “Open Anyway”?", "q.2a": "It's made by one person and isn't notarized by Apple yet. The app is signed, and anyone can read the code on GitHub.",
-  "q.3q": "How is it different from Siri or the ChatGPT app?", "q.3a": "One key calls it from any app, and one assistant handles screen control, your Chrome and files. You're not locked to one AI. On the other hand, it isn't as smooth as a real-time voice model.",
+  "q.3q": "How is it different from Siri or the ChatGPT app?", "q.3a": "One key calls it from any app, and one assistant handles fast screen control, your Chrome/Aside browser and files. You're not locked to one AI. On the other hand, it isn't as smooth as a real-time voice model.",
   "q.4q": "Does it work on Intel Macs?", "q.4a": "Not yet — Apple Silicon (M1 or later) only.",
   "q.5q": "How do updates work?", "q.5a": "Automatically. It tells you about a new version and installs it while you're not using Aide, then restarts. You can turn this off in the menu.",
   "end.title": "Give it a call.", "end.sub": "All it takes is ⌥.",

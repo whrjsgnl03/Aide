@@ -768,4 +768,7 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
 ### 2026-12-10
 1. **GitHub 기본 README를 한국어로 전환** (사용자 요청)
    - 변경: `README.md`(영어) → `README.en.md`, `README.ko.md`(한국어) → `README.md`로 교체하고 두 문서의 언어 전환 배지 링크 갱신 후 `origin/main` 푸시.
+2. **웹사이트(`site/`) v1.3.1 실제 기능 동기화 및 재배포** (사용자 요청)
+   - 수정: `site/index.html`(`#workspace` v1.3 6카드 그리드에 내장 접근성·에이전트 커서·Chrome/Aside 확장 v2·GPU 컴패니언 추가, `#story`·`#cases`·`#need`·`#faq` 한/영 문구에 Aside 브라우저 지원 반영, 체험판 커서 `.acursor`를 실제 물방울 그라데이션 스타일로 통일), `site/aide-web.js`(속도·에이전트 커서·접근성·Chrome/Aside 브라우저 질문 응답 추가), `site/assets/main-*-{ko,en}.png`(설치된 `Aide 1.3.1`로 6장 재렌더해 좌하단 버전 표시 `1.3.1` 동기화).
+   - 검증: `node --check site/aide-web.js` 통과, `vercel deploy --prod --yes`로 `https://aide-mauve.vercel.app` 배포 및 `origin/main` 푸시.
 
