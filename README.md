@@ -4,196 +4,196 @@
 
 # Aide
 
-**Talk. Your Mac does it.**<br>
-A voice assistant in your macOS menu bar — powered by the AI subscription you already have.
+**말하면, 맥이 해요.**<br>
+이미 쓰고 있는 AI 구독으로 돌아가는 macOS 메뉴바 음성 비서
 
 <p>
-  <a href="https://github.com/whrjsgnl03/Aide/releases/latest/download/Aide.dmg"><img src="https://img.shields.io/github/v/release/whrjsgnl03/Aide?label=Download%20Aide.dmg&style=for-the-badge&color=7d63e8&logo=apple&logoColor=white" alt="Download Aide.dmg"></a>
-  <a href="https://aide-mauve.vercel.app"><img src="https://img.shields.io/badge/Website-Live-18181b?style=for-the-badge&logo=vercel&logoColor=white" alt="Website"></a>
+  <a href="https://github.com/whrjsgnl03/Aide/releases/latest/download/Aide.dmg"><img src="https://img.shields.io/github/v/release/whrjsgnl03/Aide?label=Aide.dmg%20%EB%8B%A4%EC%9A%B4%EB%A1%9C%EB%93%9C&style=for-the-badge&color=7d63e8&logo=apple&logoColor=white" alt="Aide.dmg 다운로드"></a>
+  <a href="https://aide-mauve.vercel.app"><img src="https://img.shields.io/badge/%EC%9B%B9%EC%82%AC%EC%9D%B4%ED%8A%B8-%EB%B0%94%EB%A1%9C%EA%B0%80%EA%B8%B0-18181b?style=for-the-badge&logo=vercel&logoColor=white" alt="웹사이트"></a>
 </p>
 
 <p>
   <img src="https://img.shields.io/badge/macOS-14%2B%20%C2%B7%20Apple%20Silicon-27272a?style=flat-square" alt="macOS 14+ Apple Silicon">
   <img src="https://img.shields.io/badge/Swift-6-27272a?style=flat-square&logo=swift&logoColor=white" alt="Swift 6">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-27272a?style=flat-square" alt="MIT License"></a>
-  <a href="README.ko.md"><img src="https://img.shields.io/badge/%ED%95%9C%EA%B5%AD%EC%96%B4-README.ko.md-27272a?style=flat-square" alt="한국어 README"></a>
+  <a href="README.en.md"><img src="https://img.shields.io/badge/English-README.en.md-27272a?style=flat-square" alt="English README"></a>
 </p>
 
 </div>
 
 ---
 
-Hold <kbd>⌥</kbd> anywhere on your Mac and speak. Aide looks at the window in front of you, answers aloud, and clicks, types, or draws right on your screen to get it done.
+맥의 어떤 앱에서든 <kbd>⌥</kbd>를 누르고 말하세요. Aide가 지금 보고 있는 화면을 함께 보고 소리로 답하며, 필요하면 직접 클릭하고 입력하고 화면에 그려서 해결해 줍니다.
 
-It runs directly on your existing **Claude Code**, **OpenAI Codex**, or **Google Antigravity** subscription — no API keys, no per-request billing, and no third-party server.
+이미 쓰고 있는 **Claude Code**, **OpenAI Codex**, **Google Antigravity** 구독을 그대로 쓰므로 API 키나 별도 사용량 과금, 중간 서버가 전혀 없습니다.
 
 ---
 
-## Highlights
+## 주요 특징
 
 <table>
   <tr>
     <td width="50%" valign="top">
-      <strong>Call from any app</strong><br>
-      Hold <kbd>⌥</kbd> to talk, press <kbd>⌥</kbd>+<kbd>⌘</kbd> to type, or enable hands-free <em>"Hey Aide"</em>. When Aide asks a follow-up question, it automatically listens for your reply.
+      <strong>어디서든 바로 부르기</strong><br>
+      <kbd>⌥</kbd>를 길게 눌러 말하거나, <kbd>⌥</kbd>+<kbd>⌘</kbd>로 글로 묻고, <em>"하이 에이드"</em> 자동 호출도 켤 수 있어요. AI가 되물으면 ⌥ 없이 바로 대답을 듣습니다.
     </td>
     <td width="50%" valign="top">
-      <strong>Sees &amp; controls your screen</strong><br>
-      Reads macOS Accessibility trees directly for instant background clicks and typing without stealing your mouse or focus, with a subtle droplet agent cursor and ripple.
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <strong>Ultra-fast Chrome control</strong><br>
-      With the built-in Chrome extension, Aide pre-snapshots your active tab on ask and supports batched actions, Shadow DOM, and iframes — no slow screenshots.
-    </td>
-    <td width="50%" valign="top">
-      <strong>Draws right on screen</strong><br>
-      Circles, arrows, highlights, and numbered callouts directly over any app, or a draggable sketch board for diagrams. Stays visible until you close it.
+      <strong>화면 보고 대신 조작</strong><br>
+      macOS 접근성(AX) 트리를 직접 읽어 내 마우스·초점을 뺏지 않고 뒤에서 초고속으로 클릭·입력하며, 물방울 색 에이전트 커서와 파동으로 위치를 알려 줍니다.
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <strong>Built-in offline voice</strong><br>
-      Ships with <strong>Supertonic 3</strong> on-device TTS (free, offline, instant), plus macOS voices and optional Gemini / OpenAI voices using your own Keychain-stored key.
+      <strong>초고속 Chrome 직접 조작</strong><br>
+      Aide Chrome 확장을 켜면 질문 시점에 활성 탭을 미리 읽어 두고, 연속 배치·Shadow DOM·iframe까지 스크린샷 없이 바로 조작합니다.
     </td>
     <td width="50%" valign="top">
-      <strong>Your AI, your language</strong><br>
-      Switch freely between Claude, Codex, and Antigravity without losing conversation history. Full Korean &amp; English support across UI, speech, and voices.
+      <strong>화면 위·그림판에 그리기</strong><br>
+      동그라미·화살표·번호를 화면 위에 바로 그리거나, 끌어서 옮길 수 있는 그림판에 도식을 그립니다. 직접 닫을 때까지 화면에 유지됩니다.
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <strong>Routines &amp; scheduled jobs</strong><br>
-      Save recurring workflows under a short name (<em>"Morning cleanup"</em>), or schedule one-off reminders and daily jobs by voice. Highlighted text and Finder-selected files attach automatically.
+      <strong>오프라인 내장 목소리</strong><br>
+      <strong>Supertonic 3</strong> 로컬 음성이 앱 안에 내장(무료·오프라인·즉시)되어 있고, 맥 목소리와 Gemini·OpenAI 목소리도 선택할 수 있어요.
     </td>
     <td width="50%" valign="top">
-      <strong>Main window, activity log &amp; undo</strong><br>
-      Open the liquid-glass main window (<kbd>⌘</kbd>+<kbd>O</kbd>) to manage chats, routines, schedules, settings, and every recent action with one-click Undo. Hide the menu bar icon anytime to use Dock-only mode.
+      <strong>AI·언어 자유 전환</strong><br>
+      대화 기록을 유지한 채 Claude·Codex·Antigravity를 오갈 수 있고, 메뉴·음성 인식·목소리까지 한국어/English 전환을 지원합니다.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <strong>루틴 · 예약 &amp; 선택 내용 자동 첨부</strong><br>
+      자주 시키는 일은 이름 하나로 저장(<em>"아침 정리 해 줘"</em>)하고, 알림·반복 작업도 말로 예약해요. 드래그한 글과 Finder 선택 파일이 자동으로 붙습니다.
+    </td>
+    <td width="50%" valign="top">
+      <strong>메인 창 · 한 일 기록 &amp; 되돌리기</strong><br>
+      <kbd>⌘</kbd>+<kbd>O</kbd>로 메인 창을 열어 대화·루틴·예약·설정을 관리하고, Aide가 수정한 내역을 한 번에 되돌릴 수 있어요. 메뉴바 아이콘을 숨기고 Dock으로만 쓰는 것도 가능합니다.
     </td>
   </tr>
 </table>
 
 <div align="center">
-  <img src="site/assets/main-auto-en.png" width="760" alt="Aide Main Window — Routines and Schedule">
+  <img src="site/assets/main-auto-ko.png" width="760" alt="Aide 메인 창 — 루틴과 예약">
   <br>
-  <sub>Main window (<kbd>⌘</kbd>+<kbd>O</kbd>) — conversations, routines &amp; schedules, recent actions with Undo, and settings.</sub>
+  <sub>메인 창(<kbd>⌘</kbd>+<kbd>O</kbd>) — 대화방, 루틴·예약, 한 일 타임라인과 되돌리기, 설정을 한곳에서 관리합니다.</sub>
 </div>
 
 > [!IMPORTANT]
-> **Safe by default.** Aide handles reversible tasks immediately, and **always asks first** before paying, sending messages or email, permanently deleting files, or submitting forms. Press <kbd>Esc</kbd> at any time to stop immediately.
+> **되돌릴 수 없는 일은 꼭 먼저 물어봐요.** 결제, 메일·메시지 전송, 파일 영구 삭제, 양식 제출 전에는 반드시 확인하며, 언제든 <kbd>Esc</kbd>를 누르면 즉시 멈춥니다.
 
 ---
 
-## Install
+## 설치
 
-1. **[Download `Aide.dmg`](https://github.com/whrjsgnl03/Aide/releases/latest/download/Aide.dmg)** (or visit the [website](https://aide-mauve.vercel.app) / [Releases](https://github.com/whrjsgnl03/Aide/releases)) and open it.
-2. Drag **Aide** into your **Applications** folder and launch it.
-3. Follow the built-in **Setup Guide** — one button per step with live status checks.
+1. **[`Aide.dmg` 바로 다운로드](https://github.com/whrjsgnl03/Aide/releases/latest/download/Aide.dmg)** (또는 [웹사이트](https://aide-mauve.vercel.app) · [Releases](https://github.com/whrjsgnl03/Aide/releases)) 후 파일을 엽니다.
+2. **Aide**를 **Applications** 폴더로 끌어다 놓고 실행합니다.
+3. 처음 뜨는 **설정 도우미**에서 단계별 버튼만 순서대로 누르면 끝납니다.
 
 > [!NOTE]
-> Because Aide is self-signed and not yet notarized by Apple, macOS blocks the very first launch. Open **System Settings › Privacy & Security**, scroll down, and click **Open Anyway**.
+> 개인 개발자가 자체 서명한 앱이라 아직 Apple 공증 전입니다. 처음 실행할 때 macOS가 막으면 **시스템 설정 › 개인정보 보호 및 보안**에서 **그래도 열기**를 한 번 눌러 주세요.
 
 <div align="center">
-  <img src="site/assets/setup-en.png" width="660" alt="Aide Setup Guide">
+  <img src="site/assets/setup-ko.png" width="660" alt="Aide 설정 도우미 화면">
   <br>
-  <sub>The built-in Setup Guide walks you through permissions, AI login, and the optional Chrome extension.</sub>
+  <sub>처음 실행하면 설정 도우미가 권한·AI 로그인·선택 Chrome 확장까지 하나씩 안내합니다.</sub>
 </div>
 
-### Requirements
+### 필요한 것
 
-- **Apple Silicon Mac** (M1 or later) · built for macOS 14+ (tested on macOS 27)
-- **At least one AI CLI** installed and logged in: [Claude Code](https://docs.claude.com/en/docs/claude-code) (`claude`), [OpenAI Codex](https://github.com/openai/codex) (`codex`), or Google Antigravity (`agy`)
-- **Google Chrome** *(optional)* for the fast browser extension (native macOS Accessibility screen control is built directly into Aide — no extra drivers needed)
+- **애플 실리콘 맥** (M1 이상) · macOS 14 이상 대상 (macOS 27에서 테스트)
+- **설치·로그인된 AI CLI 하나 이상**: [Claude Code](https://docs.claude.com/en/docs/claude-code) (`claude`), [OpenAI Codex](https://github.com/openai/codex) (`codex`), Google Antigravity (`agy`)
+- **Google Chrome** *(선택)* — 빠른 브라우저 확장용 (macOS 접근성 기반 화면 보기·조작은 Aide에 기본 내장되어 별도 도구 설치가 필요 없습니다)
 
 ---
 
-## Controls
+## 쓰는 법
 
-| Action | Result |
+| 조작 | 동작 |
 |---|---|
-| Hold <kbd>⌥</kbd> · speak · release | Ask by voice |
-| Say **"Hey Aide"** *(or "하이 에이드")* | Hands-free voice call *(off by default — enable in Setup Guide or menu)* |
-| <kbd>⌥</kbd> + <kbd>⌘</kbd> | Toggle floating text chat window *(supports ⌘C/⌘V/⌘A/⌘Z)* |
-| <kbd>⌘</kbd> + <kbd>O</kbd> / <kbd>⌘</kbd> + <kbd>,</kbd> | Open main window / Settings |
-| Click the **floating Aide** | Open chat window *(drag to reposition)* |
-| <kbd>Esc</kbd> | Stop current action or clear screen drawings |
-| Say or type **"new conversation"** | Start a fresh conversation room |
+| <kbd>⌥</kbd> 길게 누르고 말한 뒤 떼기 | 말로 묻기 |
+| **"하이 에이드"** *(또는 "Hey Aide")* 부르기 | 손 안 대고 묻기 *(기본 꺼짐 — 설정 도우미나 메뉴에서 켜기)* |
+| <kbd>⌥</kbd> + <kbd>⌘</kbd> | 떠 있는 텍스트 대화 창 열기 / 닫기 *(⌘C·⌘V·⌘A·⌘Z 지원)* |
+| <kbd>⌘</kbd> + <kbd>O</kbd> / <kbd>⌘</kbd> + <kbd>,</kbd> | 메인 창 열기 / 설정 열기 |
+| **화면의 Aide** 클릭 | 대화 창 열기 *(끌어서 이동 가능)* |
+| <kbd>Esc</kbd> | 하던 작업 멈추기 · 화면 위 그림 지우기 |
+| **"새 대화"** 말하기 / 입력 | 새 대화방 시작 |
 
-**Things to try:**
-> *"What's on my screen?"* · *"Summarize this Chrome tab in 3 lines."* · *"Circle the settings button."* · *"Rename these files by date."* · *"Draw how a TCP handshake works."*
+**이렇게 시켜 보세요:**
+> *"지금 화면에 뭐 있어?"* · *"크롬에서 보고 있는 페이지 세 줄로 요약해 줘."* · *"설정 버튼에 동그라미 쳐 줘."* · *"이 파일들 날짜순으로 이름 바꿔 줘."* · *"TCP 핸드셰이크 그림으로 설명해 줘."*
 
 ---
 
-## Privacy & Updates
+## 개인정보와 자동 업데이트
 
-- **No backend server** — Speech recognition runs on-device via Apple `SFSpeechRecognizer`, and the built-in Supertonic 3 voice runs 100% offline.
-- **Direct to your AI only** — Your prompt and screen context (Accessibility snapshot, or screenshot when needed) go solely to the AI CLI you chose (`claude` / `codex` / `agy`).
-- **Local-only Chrome bridge** — The extension connects exclusively on `127.0.0.1` with a random per-install secret token (`0600`).
-- **Keychain storage** — Optional Gemini / OpenAI voice keys live in the macOS Keychain, never in plaintext files.
-- **Verified auto-updates** — Aide checks GitHub Releases daily and updates in the background when idle, only after verifying the new app is signed with the **exact same code-signing certificate**.
+- **중간 서버 없음** — 음성 인식은 맥 안(Apple 온디바이스 `SFSpeechRecognizer`)에서 처리되며, 내장 Supertonic 3 목소리도 100% 오프라인으로 동작합니다.
+- **선택한 AI에만 전송** — 질문과 화면 정보(접근성 스냅샷, 필요 시 스크린샷)는 내가 고른 AI CLI(`claude` · `codex` · `agy`)로만 전달됩니다.
+- **로컬 전용 Chrome 통로** — 확장은 내 맥 안(`127.0.0.1`)에서만 무작위 비밀 토큰(`0600`)으로 연결됩니다.
+- **맥 키체인 보관** — 선택 입력하는 Gemini·OpenAI 음성 키는 파일이 아니라 macOS 키체인에만 저장됩니다.
+- **서명 검증 자동 업데이트** — 하루 한 번 GitHub Releases를 확인해 안 쓰는 동안 자동 설치하며, **기존 앱과 같은 인증서로 서명된 앱만** 허용합니다.
 
 ---
 
 <details>
-<summary><strong>Menu Bar Reference</strong></summary>
+<summary><strong>메뉴바 항목 한눈에 보기</strong></summary>
 
 <br>
 
-- **Open Aide… (<kbd>⌘O</kbd>) / Settings… (<kbd>⌘,</kbd>) / Hide from Menu Bar** — Full main window for conversations, routines, schedules, activity timeline, and Dock-only mode.
-- **Routines / Scheduled / Recent Actions** — Run saved routines, cancel upcoming schedules, or ask Aide to undo a recent action.
-- **AI / Model / Thinking level** — Switch between Claude, Codex, and AGY, pick a model, and choose reasoning effort (`low` default for speed).
-- **Tools** — *Everything* (skills, Chrome, web search, shell, screen) or *Fast* (screen control only).
-- **"Hey Aide" wake word** — Toggle hands-free wake word listening.
-- **Read answers aloud / Voice** — Mac voices, built-in offline Supertonic 3, or Gemini / OpenAI voices.
-- **Language** — Same as Mac, 한국어, or English.
-- **AI Connection / Chrome Extension / Permissions / Setup Guide…** — Diagnostics, one-click installs, and System Settings shortcuts.
-- **Updates** — Automatic updates toggle and manual check.
+- **Aide 열기… (<kbd>⌘O</kbd>) / 설정… (<kbd>⌘,</kbd>) / 메뉴바에서 숨기기** — 대화·루틴·예약·한 일·설정을 다루는 메인 창 및 Dock 전용 모드 전환.
+- **루틴 / 예약 / 최근 한 일** — 저장한 루틴 실행, 예약 취소, Aide가 바꾼 작업 되돌리기.
+- **AI / 모델 / 생각 수준** — Claude·Codex·AGY 전환, 모델 및 effort 선택(기본 `low`).
+- **도구** — *전부 쓰기*(스킬·Chrome·웹 검색·셸·화면) 또는 *빠르게*(화면 조작만).
+- **"하이 에이드" 자동 호출** — 호출어 상시 대기 켜기/끄기.
+- **답 읽어 주기 / 목소리** — 맥 목소리, 내장 오프라인 Supertonic 3, Gemini·OpenAI 목소리.
+- **언어 · Language** — 맥 설정 따르기 / 한국어 / English.
+- **AI 연결 / Chrome 확장 / 권한 / 설정 도우미…** — 연결 테스트, 원클릭 설치, 시스템 설정 바로가기.
+- **업데이트** — 자동 업데이트 켜기/끄기 및 수동 확인.
 
 </details>
 
 <details>
-<summary><strong>Build from Source &amp; Project Layout</strong></summary>
+<summary><strong>직접 빌드하기 &amp; 폴더 구조</strong></summary>
 
 <br>
 
-**Requirements:** Xcode (Swift 5.9+), Apple Silicon Mac.
+**필요 환경:** Xcode (Swift 5.9 이상), 애플 실리콘 맥.
 
 ```bash
 git clone https://github.com/whrjsgnl03/Aide.git
 cd Aide
 
-swift build                 # compile
-swift test                  # run all unit tests
+swift build                 # 컴파일
+swift test                  # 전체 단위 테스트 실행
 
-scripts/build-app.sh --dev  # dev build → build.noindex/Aide Dev.app (isolated settings)
-scripts/build-app.sh        # build & install → ~/Applications/Aide.app
-scripts/make-dmg.sh         # package installer → dist/Aide.dmg
+scripts/build-app.sh --dev  # 개발용 → build.noindex/Aide Dev.app (설정·대화 분리)
+scripts/build-app.sh        # 빌드 후 설치 → ~/Applications/Aide.app
+scripts/make-dmg.sh         # 설치 DMG 생성 → dist/Aide.dmg
 ```
 
-- First app build runs `scripts/fetch-supertonic.sh` to download ONNX Runtime + Supertonic 3 models (~450 MB once into `build.noindex/vendor/`, git-ignored).
-- If a code-signing certificate named **`Aide Self Sign`** exists in your Keychain, builds sign with it so macOS permissions survive rebuilds.
-- Publishing a release: bump `VERSION`, commit, and run `scripts/release.sh "release notes"`.
+- 첫 앱 빌드 시 `scripts/fetch-supertonic.sh`가 ONNX Runtime과 Supertonic 3 모델(약 450MB)을 `build.noindex/vendor/`에 한 번 받습니다(git 미포함).
+- 키체인에 **`Aide Self Sign`** 인증서가 있으면 그걸로 서명해 다시 빌드해도 macOS 권한이 유지됩니다.
+- 새 버전 발행: `VERSION` 올리고 커밋 후 `scripts/release.sh "바뀐 점"`.
 
 ```text
-Sources/AideCore/     Headless logic — AI backends, prompts, wake word, voice, updates (tested)
-Sources/Aide/         macOS app — menu bar, GPU Aide companion, built-in Accessibility engine (aide-mac), agent cursor, Chrome bridge, Supertonic TTS
-Sources/COnnxRuntime/ ONNX Runtime C headers (libonnxruntime.dylib loaded at runtime from bundle)
-site/                 Landing page (Vercel: cd site && vercel deploy --prod)
-Resources/            App icon, menu bar icon, Chrome extension
-scripts/              Build, DMG, vendor fetch, and release scripts
-Tests/AideCoreTests/  Swift Testing suite
+Sources/AideCore/     UI 없는 핵심 로직 — AI 연결, 프롬프트, 호출어, 목소리, 업데이트 (테스트 대상)
+Sources/Aide/         macOS 앱 — 메뉴바, GPU Aide 컴패니언, 내장 접근성 자동화(aide-mac), 에이전트 커서, Chrome 통로, Supertonic 엔진
+Sources/COnnxRuntime/ ONNX Runtime C 헤더 (실행 시 번들 내 libonnxruntime.dylib 동적 로드)
+site/                 배포 웹사이트 (Vercel: cd site && vercel deploy --prod)
+Resources/            앱 아이콘, 메뉴바 아이콘, Chrome 확장
+scripts/              빌드·DMG·재료 다운로드·릴리스 스크립트
+Tests/AideCoreTests/  Swift Testing 단위 테스트
 ```
 
-> Working on Aide with an AI coding agent? Read [`AGENTS.md`](AGENTS.md) first for architecture, strict rules, and full change history.
+> AI 코딩 에이전트로 Aide를 수정할 때는 반드시 [`AGENTS.md`](AGENTS.md)를 먼저 읽어 주세요. 전체 구조, 금지 규칙, 교훈, 작업 이력이 정리돼 있습니다.
 
 </details>
 
 ---
 
-## License & Credits
+## 라이선스 및 출처
 
-- **Aide** is released under the [MIT License](LICENSE).
-- **[Supertonic 3](https://github.com/supertone-inc/supertonic)** by Supertone — Swift inference adapted from their official example (MIT); voice model under **BigScience Open RAIL-M** (full license & use restrictions bundled in `Aide.app/Contents/Resources/Licenses/`).
-- **[ONNX Runtime](https://onnxruntime.ai)** by Microsoft (MIT) — notices bundled in the same folder.
-- AI provider logos displayed in the conversation list are extracted locally from the AI apps installed on your Mac and belong to their respective owners.
+- **Aide** 자체 코드는 [MIT 라이선스](LICENSE)로 공개합니다.
+- **[Supertonic 3](https://github.com/supertone-inc/supertonic)** (Supertone) — 공식 Swift 추론 예제 기반(MIT), 음성 모델은 **BigScience Open RAIL-M** 라이선스(전문 및 사용 제한은 `Aide.app/Contents/Resources/Licenses/`에 포함).
+- **[ONNX Runtime](https://onnxruntime.ai)** (Microsoft, MIT) — 라이선스 및 고지 문서는 같은 폴더에 포함.
+- 대화방 목록에 표시되는 AI 로고는 내 맥에 설치된 각 AI 앱에서 로컬로 추출하며 각 소유권자에게 귀속됩니다.

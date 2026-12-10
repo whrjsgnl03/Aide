@@ -764,3 +764,7 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
    - 원인: ① `ScreenGrab`·`PromptBuilder`가 `Google Chrome`만 지목해 Aside(`at.studio.AsideBrowser`)에서 프리-스냅샷이 AX로 빠지고 AI가 마우스 폴백을 택함 ② Discord 같은 대량 요소 페이지에서 `compact` 75개 상한이 맨 아래 채팅 입력칸을 잘라냄 ③ `pageType`이 Slate.js `contenteditable` 입력 직후 0ms 동기 `Enter`를 보내 전송이 무시되고 거짓 성공 반환.
    - 수정: `Resources/ChromeExtension/background.js`(`compact`에서 화면 안 입력칸 최우선 정렬, `contenteditable` 커서 보정 + 70ms Slate 반영 대기 + 완전한 `Enter`/`beforeinput`/전송 버튼 폴백 + 실제 전송 확인), `Sources/Aide/ScreenGrab.swift`(Chrome·Aside·Arc·Brave·Edge 번들 ID 지원), `Sources/AideCore/PromptBuilder.swift`(Chrome·Aside 등 브라우저 확장 우선 명시), `Tests/AideCoreTests/ChromeBridgeTests.swift`, `VERSION` `1.3.1`.
 
+### 2026-12-10
+1. **GitHub 기본 README를 한국어로 전환** (사용자 요청)
+   - 변경: `README.md`(영어) → `README.en.md`, `README.ko.md`(한국어) → `README.md`로 교체하고 두 문서의 언어 전환 배지 링크 갱신 후 `origin/main` 푸시.
+
