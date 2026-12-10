@@ -775,4 +775,7 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
    - 추가: `site/workspace-canvas.js` (4장면 · `BAND=2.9` · `dt×2` — ① 루틴·예약 `실행` 클릭+이중 파동 ② 한 일 `되돌리기` 클릭+파동 ③ 내장 접근성·Chrome/Aside 직독 `[e1]`/`[127]` 에이전트 커서 ④ 설정·AI 전환 & 좌상단 `AideCompanion` GPU 강조, 미지원·움직임 줄이기 시 기존 `.ws` 유리판 폴백 유지).
    - 수정: `site/index.html`(`.hic-ws-on` 스타일·`relang()`·스크립트 로드), `site/auto-scroll.js`(`#workspace` `0.685H`/s 속도 연동 — 전 애니메이션 장면당 4.23초 통일), `site/scroll-reveal.js`(`hic-ws-on` 폴백 분기), `site/aide-web.js`(`window.aideWorkspace.top(0..3)` 연동).
    - 검증: `node --check` 4개 스크립트 통과, Headless Chrome CDP(`--enable-blink-features=CanvasDrawElement`) 1440×900 4장면 전부 캡처·육안 검수(예외 0건, 버튼 좌표 정렬 및 샘플 텍스트 익명화 반영), Vercel 프로덕션 배포 및 `origin/main` 푸시.
+4. **v1.3.2 핫픽스 — Chrome + Aside 다중 브라우저 동시 확장 연결 지원 (빨간 `!` 깜빡임 수정)**
+   - 원인: Google Chrome과 Aside 두 브라우저에 모두 Aide 확장이 켜져 있는데, `ChromeHub`가 단일 `ext` 연결만 유지하고 새 연결이 올 때마다 기존 연결을 끊어(`old.cancel()`) 초당 3회 서로 밀어내는 무한 재연결 루프 발생.
+   - 수정: `Resources/ChromeExtension/background.js`(프로필별 영구 `aideClientId` 전송 + `focused` 초기 상태 및 `chrome.windows.onFocusChanged` 포커스 동기화), `Sources/Aide/ChromeHub.swift`(`exts: [String: NWConnection]` 다중 동시 연결, `activeExtId` 포커스 추적, `tabOwners` 탭별 자동 라우팅, 다중 브라우저 시 `chrome_tabs` 병렬 합산), `VERSION` `1.3.2`.
 

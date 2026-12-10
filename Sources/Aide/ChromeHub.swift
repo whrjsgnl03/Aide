@@ -10,13 +10,18 @@ final class ChromeHub {
     static let shared = ChromeHub()
 
     private var listener: NWListener?
-    private var ext: NWConnection?
-    private var pending: [String: (NWConnection, Any)] = [:]   // 확장에 보낸 id → (보낸 도구 연결, 원래 id)
-    private var internalPending: [String: (Bool, String) -> Void] = [:]   // 본체 내부 호출(프리-스냅샷 등)
+    /// 동시에 연결된 브라우저 확장들(Chrome · Aside 등). clientId 로 구분해 서로 끊지 않는다.
+    private var exts: [String: NWConnection] = [:]
+    private var extOrder: [String] = []
+    private var activeExtId: String?
+    /// 탭 ID → 해당 탭을 가진 브라우저 clientId (다중 브라우저 동시 사용 시 자동 라우팅)
+    private var tabOwners: [Int: String] = [:]
+    private var pending: [String: (tool: NWConnection, orig: Any, extId: String)] = [:]
+    private var internalPending: [String: (extId: String, cb: (Bool, String) -> Void)] = [:]
     private let queue = DispatchQueue(label: "aide.chromehub")
     private(set) var token = ""
-    /// 확장이 연결돼 있는지 (메뉴 표시용)
-    var extensionConnected: Bool { queue.sync { ext != nil } }
+    /// 확장이 하나 이상 연결돼 있는지 (메뉴 표시용)
+    var extensionConnected: Bool { queue.sync { !exts.isEmpty } }
     var onChange: (() -> Void)?
 
     func start() {
@@ -46,7 +51,8 @@ final class ChromeHub {
 
     private func accept(_ c: NWConnection) {
         c.start(queue: queue)
-        var authed: String?   // "ext" | "tool"
+        var authed: String?   // "ext" | "tool" | "mac-tool"
+        var extClientId: String?
         func loop() {
             c.receiveMessage { [weak self] data, _, _, error in
                 guard let self else { return }
@@ -59,9 +65,16 @@ final class ChromeHub {
                     }
                     authed = role
                     if role == "ext" {
-                        if let old = self.ext, old !== c { old.cancel() }
-                        self.ext = c
-                        AideLog.write("chrome: 확장 연결됨")
+                        let cid = (msg["clientId"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? ("legacy-" + UUID().uuidString)
+                        extClientId = cid
+                        if let old = self.exts[cid], old !== c { old.cancel() }
+                        self.exts[cid] = c
+                        self.extOrder.removeAll { $0 == cid }
+                        self.extOrder.append(cid)
+                        if (msg["focused"] as? Bool == true) || self.activeExtId == nil {
+                            self.activeExtId = cid
+                        }
+                        AideLog.write("chrome: 확장 연결됨 (총 \(self.exts.count)개)")
                         DispatchQueue.main.async { self.onChange?() }
                     }
                     var ok: [String: Any] = ["type": "hello_ok"]
@@ -69,9 +82,13 @@ final class ChromeHub {
                     self.send(c, ok)
                     loop(); return
                 }
-                if authed == "ext" { self.fromExtension(msg) }
-                else if authed == "mac-tool" { self.fromMacTool(c, msg) }
-                else { self.fromTool(c, msg) }
+                if authed == "ext" {
+                    if let cid = extClientId { self.fromExtension(cid, msg) }
+                } else if authed == "mac-tool" {
+                    self.fromMacTool(c, msg)
+                } else {
+                    self.fromTool(c, msg)
+                }
                 loop()
             }
         }
@@ -80,31 +97,102 @@ final class ChromeHub {
 
     private func drop(_ c: NWConnection) {
         c.cancel()
-        if ext === c {
-            ext = nil
-            AideLog.write("chrome: 확장 연결 끊김")
-            // 기다리던 도구들에 알려 준다
-            for (id, (tool, orig)) in pending { _ = id; send(tool, ["type": "result", "id": orig, "ok": false, "text": "Chrome 확장 연결이 끊겼어요."]) }
-            pending.removeAll()
-            let callbacks = Array(internalPending.values)
-            internalPending.removeAll()
-            for cb in callbacks { cb(false, "") }
+        if let cid = exts.first(where: { $0.value === c })?.key {
+            exts.removeValue(forKey: cid)
+            extOrder.removeAll { $0 == cid }
+            if activeExtId == cid { activeExtId = extOrder.last }
+            tabOwners = tabOwners.filter { $0.value != cid }
+            AideLog.write("chrome: 확장 연결 끊김 (남은 \(exts.count)개)")
+            // 끊긴 확장에 대기 중이던 요청만 실패 처리 (다른 브라우저 연결은 유지)
+            for (id, entry) in pending where entry.extId == cid {
+                pending.removeValue(forKey: id)
+                send(entry.tool, ["type": "result", "id": entry.orig, "ok": false, "text": "Chrome 확장 연결이 끊겼어요."])
+            }
+            for (id, entry) in internalPending where entry.extId == cid {
+                internalPending.removeValue(forKey: id)
+                entry.cb(false, "")
+            }
             DispatchQueue.main.async { self.onChange?() }
         }
-        pending = pending.filter { $0.value.0 !== c }
+        pending = pending.filter { $0.value.tool !== c }
+    }
+
+    private func pickExtension(for args: [String: Any]) -> (String, NWConnection)? {
+        if let tabNum = (args["tab"] as? Int) ?? (args["tab"] as? Double).map(Int.init) ?? (args["tab"] as? String).flatMap(Int.init),
+           let owner = tabOwners[tabNum], let conn = exts[owner] {
+            return (owner, conn)
+        }
+        if let active = activeExtId, let conn = exts[active] {
+            return (active, conn)
+        }
+        if let last = extOrder.last, let conn = exts[last] {
+            return (last, conn)
+        }
+        return nil
     }
 
     private func fromTool(_ c: NWConnection, _ msg: [String: Any]) {
         guard msg["type"] as? String == "call", let orig = msg["id"] else { return }
-        guard let ext else {
+        guard !exts.isEmpty else {
             send(c, ["type": "result", "id": orig, "ok": false,
                      "text": "Aide Chrome 확장이 연결돼 있지 않아요. Chrome 이 켜져 있는지, Aide 메뉴 › Chrome 확장 설치를 했는지 확인하세요. 그동안은 aide-mac 도구로 하세요."])
             return
         }
+        let toolName = msg["tool"] as? String ?? ""
+        let args = msg["args"] as? [String: Any] ?? [:]
+
+        // 브라우저 확장이 2개 이상(예: Chrome + Aside) 연결돼 있으면 chrome_tabs 는 모두 합쳐서 돌려준다
+        if toolName == "chrome_tabs", exts.count > 1 {
+            fanOutTabs(toolConn: c, origId: orig)
+            return
+        }
+
+        guard let (extId, extConn) = pickExtension(for: args) else { return }
         let id = UUID().uuidString
-        pending[id] = (c, orig)
+        pending[id] = (c, orig, extId)
         var fwd = msg; fwd["id"] = id
-        send(ext, fwd)
+        send(extConn, fwd)
+    }
+
+    private func fanOutTabs(toolConn: NWConnection, origId: Any) {
+        let targets = extOrder.compactMap { cid in exts[cid].map { (cid, $0) } }
+        guard !targets.isEmpty else { return }
+        var remaining = targets.count
+        var collected: [String: [String]] = [:]
+        var replied = false
+
+        func finish() {
+            guard !replied else { return }
+            replied = true
+            var lines: [String] = []
+            for (cid, _) in targets {
+                if let ls = collected[cid] { lines.append(contentsOf: ls) }
+            }
+            let text = (lines.isEmpty ? "열린 탭이 없어요." : lines.joined(separator: "\n")) + "\n(▶ = 지금 보고 있는 탭)"
+            send(toolConn, ["type": "result", "id": origId, "ok": true, "text": text])
+        }
+
+        var reqIds: [String] = []
+        for (cid, conn) in targets {
+            let id = "tabs-" + UUID().uuidString
+            reqIds.append(id)
+            internalPending[id] = (cid, { [weak self] ok, text in
+                guard let self else { return }
+                if ok {
+                    self.recordTabs(from: text, owner: cid)
+                    let tabLines = text.components(separatedBy: "\n").filter { $0.contains("[탭 ") }
+                    collected[cid] = tabLines
+                }
+                remaining -= 1
+                if remaining <= 0 { finish() }
+            })
+            send(conn, ["type": "call", "id": id, "tool": "chrome_tabs", "args": [:]])
+        }
+        queue.asyncAfter(deadline: .now() + 3.0) { [weak self] in
+            guard let self, !replied else { return }
+            for id in reqIds { self.internalPending.removeValue(forKey: id) }
+            finish()
+        }
     }
 
     private func fromMacTool(_ c: NWConnection, _ msg: [String: Any]) {
@@ -120,21 +208,41 @@ final class ChromeHub {
         }
     }
 
-    private func fromExtension(_ msg: [String: Any]) {
-        guard msg["type"] as? String == "result", let id = msg["id"] as? String else { return }
-        if let (tool, orig) = pending.removeValue(forKey: id) {
-            var back = msg; back["id"] = orig
-            send(tool, back)
+    private func fromExtension(_ cid: String, _ msg: [String: Any]) {
+        let type = msg["type"] as? String
+        if type == "focus" {
+            activeExtId = cid
+            extOrder.removeAll { $0 == cid }
+            extOrder.append(cid)
             return
         }
-        if let cb = internalPending.removeValue(forKey: id) {
-            let ok = msg["ok"] as? Bool ?? false
-            let text = msg["text"] as? String ?? ""
-            cb(ok, text)
+        guard type == "result", let id = msg["id"] as? String else { return }
+        let text = msg["text"] as? String ?? ""
+        if msg["ok"] as? Bool == true { recordTabs(from: text, owner: cid) }
+        if let entry = pending.removeValue(forKey: id) {
+            var back = msg; back["id"] = entry.orig
+            send(entry.tool, back)
+            return
+        }
+        if let entry = internalPending.removeValue(forKey: id) {
+            entry.cb(msg["ok"] as? Bool ?? false, text)
         }
     }
 
-    /// 질문 시점 Chrome 활성 탭의 초압축 DOM 프리-스냅샷 (≤0.35초, 미연결·오류·시간초과 시 nil).
+    /// 응답 텍스트에서 탭 ID(`[탭 123]`, `탭 123`, `tab=123`, `tab: 123`)를 추출해 소유 브라우저를 기억한다
+    private func recordTabs(from text: String, owner: String) {
+        guard !text.isEmpty else { return }
+        let pattern = #"(?:탭\s+|tab[=:]\s*)(\d+)"#
+        guard let re = try? NSRegularExpression(pattern: pattern) else { return }
+        let ns = text as NSString
+        for m in re.matches(in: text, range: NSRange(location: 0, length: ns.length)) {
+            if let num = Int(ns.substring(with: m.range(at: 1))) {
+                tabOwners[num] = owner
+            }
+        }
+    }
+
+    /// 질문 시점 활성 브라우저 탭의 초압축 DOM 프리-스냅샷 (≤0.35초, 미연결·오류·시간초과 시 nil).
     /// 메인 스레드에서 부르지 말 것(백그라운드 스레드에서 세마포어 대기).
     func captureActiveTabSnapshot(budget: TimeInterval = 0.35) -> String? {
         final class Box: @unchecked Sendable { var text: String? }
@@ -143,12 +251,12 @@ final class ChromeHub {
         let id = "snap-" + UUID().uuidString
         var sent = false
         queue.sync {
-            guard let ext else { return }
-            internalPending[id] = { ok, text in
+            guard let (extId, extConn) = pickExtension(for: [:]) else { return }
+            internalPending[id] = (extId, { ok, text in
                 if ok, !text.isEmpty { box.text = text }
                 sem.signal()
-            }
-            send(ext, [
+            })
+            send(extConn, [
                 "type": "call",
                 "id": id,
                 "tool": "chrome_read",

@@ -6,7 +6,24 @@ importScripts('config.js');   // Aide 가 만든 연결 정보: self.AIDE_CONFIG
 const CFG = self.AIDE_CONFIG || {};
 
 // ───────── 연결 ─────────
-let ws = null, backoff = 1000;
+let ws = null, backoff = 1000, clientIdPromise = null;
+
+function getClientId() {
+  if (!clientIdPromise) {
+    clientIdPromise = (async () => {
+      try {
+        const { aideClientId } = await chrome.storage.local.get('aideClientId');
+        if (aideClientId) return aideClientId;
+        const id = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now());
+        await chrome.storage.local.set({ aideClientId: id });
+        return id;
+      } catch {
+        return 'ext-' + String(Math.random()).slice(2);
+      }
+    })();
+  }
+  return clientIdPromise;
+}
 
 function badge(on) {
   chrome.action.setBadgeText({ text: on ? '' : '!' });
@@ -19,7 +36,24 @@ function connect() {
   if (ws && (ws.readyState === WebSocket.CONNECTING || ws.readyState === WebSocket.OPEN)) return;
   try { ws = new WebSocket(`ws://127.0.0.1:${CFG.port}`); } catch (e) { return; }
   const me = ws;
-  me.onopen = () => me.send(JSON.stringify({ type: 'hello', role: 'ext', token: CFG.token, version: chrome.runtime.getManifest().version }));
+  me.onopen = async () => {
+    const clientId = await getClientId();
+    let focused = false;
+    try {
+      const wins = await chrome.windows.getAll({ windowTypes: ['normal'] });
+      focused = wins.some((w) => w.focused);
+    } catch {}
+    if (me.readyState === WebSocket.OPEN) {
+      me.send(JSON.stringify({
+        type: 'hello',
+        role: 'ext',
+        token: CFG.token,
+        version: chrome.runtime.getManifest().version,
+        clientId,
+        focused,
+      }));
+    }
+  };
   me.onmessage = async (ev) => {
     let m; try { m = JSON.parse(ev.data); } catch { return; }
     if (m.type === 'hello_ok') {
@@ -51,6 +85,11 @@ chrome.alarms.create('aide-keepalive', { periodInMinutes: 0.5 });
 chrome.alarms.onAlarm.addListener(connect);
 chrome.runtime.onStartup.addListener(connect);
 chrome.runtime.onInstalled.addListener(connect);
+chrome.windows.onFocusChanged.addListener((winId) => {
+  if (winId !== chrome.windows.WINDOW_ID_NONE && ws && ws.readyState === WebSocket.OPEN) {
+    ws.send('{"type":"focus"}');
+  }
+});
 badge(false);
 connect();
 
