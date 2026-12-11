@@ -13,6 +13,13 @@ public enum PromptBuilder {
     ].joined(separator: " ")
 
     /// 앱 언어에 맞는 시스템 지시문
+    /// 폰에서 온 질문 앞에 붙는 한 줄
+    public static var remoteLine: String {
+        AppLanguage.current == .ko
+            ? "[사용자는 밖에서 폰으로 묻고 있다. 맥 화면은 사용자에게 안 보인다. 파일이나 화면을 보여 줘야 하면 aide_send_to_phone 을 써라. 답은 짧게.]"
+            : "[The user is away and asking from their phone. They cannot see the Mac screen. Use aide_send_to_phone to deliver files or a screenshot. Keep answers short.]"
+    }
+
     public static var systemPrompt: String { AppLanguage.current == .ko ? koreanPrompt : englishPrompt }
 
     static let englishPrompt = [

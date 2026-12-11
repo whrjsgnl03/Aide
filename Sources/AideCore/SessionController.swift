@@ -49,6 +49,12 @@ public final class SessionController: ObservableObject {
 
     public var isBusy: Bool { turnInFlight }
 
+    /// 폰에서 온 턴의 id (이 동안 맥은 소리·말풍선 없이 조용히 일한다)
+    public private(set) var remoteTurnId: String?
+    /// 폰으로 보낼 진행 상황 (상태·답 조각·끝·오류)
+    public var onRemoteEvent: ((RemoteMessage) -> Void)?
+    private var lastRemoteDelta = ""
+
     public init(makeBackend: @escaping () -> AgentBackend, speaker: Speaker,
                 speakAnswers: @escaping () -> Bool, now: @escaping () -> Date = Date.init,
                 saveSession: @escaping (String?) -> Void = { _ in }) {
@@ -119,6 +125,14 @@ public final class SessionController: ObservableObject {
              display: shownAs)
     }
 
+    /// 폰에서 온 질문. 맥이 다른 일을 하고 있으면 끊지 않고 false (폰에 busy).
+    @discardableResult
+    public func submitRemote(id: String, text: String, spoken: Bool) -> Bool {
+        guard !turnInFlight else { return false }
+        send(text, typed: true, frontApp: nil, windowTitle: nil, pid: nil, windowId: nil, screenshot: nil, remote: id)
+        return true
+    }
+
     public func partialTranscript(_ text: String) {
         guard phase == .listening else { return }
         userText = text
@@ -131,8 +145,11 @@ public final class SessionController: ObservableObject {
     }
 
     private func send(_ text: String, typed: Bool, frontApp: String?, windowTitle: String?, pid: Int32?, windowId: Int?,
-                      screenshot: URL?, windowSnapshot: String? = nil, selection: SelectionContext? = nil, display: String? = nil) {
+                      screenshot: URL?, windowSnapshot: String? = nil, selection: SelectionContext? = nil, display: String? = nil,
+                      remote: String? = nil) {
         interruptIfBusy()   // 답하는 중에 새로 물으면 앞 답은 멈춘다
+        remoteTurnId = remote
+        lastRemoteDelta = ""
         currentTurnTyped = typed
         var t = text.trimmingCharacters(in: .whitespacesAndNewlines)
         var shown = display ?? t
@@ -143,6 +160,7 @@ public final class SessionController: ObservableObject {
         userText = shown
         guard !t.isEmpty else {
             // 말로 했는데 아무것도 못 받아 적었으면 조용히 사라지지 말고 알려 준다
+            if let r = remote { endRemote(.error(id: r, message: L("빈 질문이에요.", "The question was empty."))) }
             if typed { phase = textMode ? .typing : .hidden } else { fail(L("못 알아들었어요. Option 을 누른 채 다시 말해 주세요.", "I didn't catch that. Hold Option and try again.")) }
             return
         }
@@ -153,12 +171,16 @@ public final class SessionController: ObservableObject {
             isNotice = true
             phase = .answered
             if speakAnswers(), !typed { speaker.speak(answerText) }
+            if let r = remote { endRemote(.done(id: r, text: answerText)) }
             return
         }
 
         lastActivity = now()
 
-        guard let b = ensureBackend() else { return }
+        guard let b = ensureBackend() else {
+            if let r = remote { endRemote(.error(id: r, message: L("AI 에 연결하지 못했어요.", "Couldn't reach the AI."))) }
+            return
+        }
         onUserTurn?(shown)
         turnRequest = shown
         turnActions = []
@@ -169,10 +191,12 @@ public final class SessionController: ObservableObject {
         replaceOnNextDelta = false
         spokenCount = 0
         do {
-            try b.send(PromptBuilder.userTurn(transcript: t, frontApp: frontApp, windowTitle: windowTitle, pid: pid, windowId: windowId,
+            let turn = remote == nil ? t : PromptBuilder.remoteLine + "\n" + t
+            try b.send(PromptBuilder.userTurn(transcript: turn, frontApp: frontApp, windowTitle: windowTitle, pid: pid, windowId: windowId,
                                               hasScreenshot: screenshot != nil, windowSnapshot: windowSnapshot, selection: selection, now: now()), image: screenshot)
             turnInFlight = true
             phase = .thinking
+            if let r = remote { onRemoteEvent?(.status(id: r, phase: "thinking")) }
         } catch {
             fail(error.localizedDescription)
         }
@@ -232,6 +256,7 @@ public final class SessionController: ObservableObject {
         if !answerText.isEmpty { onAnswer?(answerText + L(" (중단됨)", " (stopped)")) }
         recordActions(answer: answerText + L(" (중단됨)", " (stopped)"))
         onTurnEnded?()
+        if let r = remoteTurnId { endRemote(.error(id: r, message: L("맥에서 멈췄어요.", "Stopped on the Mac."))) }
         turnInFlight = false
         ignoreUntilFinish += 1
         b.interrupt()
@@ -269,12 +294,21 @@ public final class SessionController: ObservableObject {
     }
 
     private func fail(_ message: String) {
+        if let r = remoteTurnId { endRemote(.error(id: r, message: message)) }
         turnInFlight = false
         phase = .error(message)
     }
 
     /// 완성된 문장이 생기는 대로 이어서 읽는다 (답 전체)
+    /// 폰 턴을 끝낸다 (끝 알림은 한 번만)
+    private func endRemote(_ last: RemoteMessage) {
+        guard remoteTurnId != nil else { return }
+        remoteTurnId = nil
+        onRemoteEvent?(last)
+    }
+
     private func speakNew(_ sentences: [String]) {
+        guard remoteTurnId == nil else { return }   // 폰 턴은 맥에서 소리 내지 않는다
         guard speakAnswers() else { return }   // 글로 물은 것도 읽는다 (끄려면 창의 음소거 버튼·메뉴 "답 읽어 주기")
         while spokenCount < sentences.count {
             speaker.speak(sentences[spokenCount])
@@ -314,8 +348,14 @@ public final class SessionController: ObservableObject {
             answerText = visible
             commands.forEach { onDraw?($0) }
             speakNew(SpokenText.completeSentences(answerText))
+            if let r = remoteTurnId, answerText != lastRemoteDelta {
+                lastRemoteDelta = answerText
+                onRemoteEvent?(.delta(id: r, text: answerText))
+            }
         case .toolUse(let name, let detail):
-            phase = ToolKind.classify(name) == .look ? .looking : .working
+            let next: BubblePhase = ToolKind.classify(name) == .look ? .looking : .working
+            if let r = remoteTurnId, next != phase { onRemoteEvent?(.status(id: r, phase: next == .looking ? "looking" : "working")) }
+            phase = next
             if ActionLog.isAction(name) { turnActions.append(ActionLog.describe(name, detail: detail)) }
         case .turnFinished:
             turnInFlight = false
@@ -324,6 +364,7 @@ public final class SessionController: ObservableObject {
             recordActions(answer: answerText)
             onTurnEnded?()
             speakNew(SpokenText.allSentences(answerText))
+            if let r = remoteTurnId { endRemote(.done(id: r, text: answerText)); return }
             if !currentTurnTyped, !textMode, !answerText.isEmpty { onVoiceAnswer?(answerText) }
         case .error(let m):
             backendDead = true
