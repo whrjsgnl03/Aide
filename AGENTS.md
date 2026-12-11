@@ -2,7 +2,7 @@
 
 > 이 문서는 Claude·Codex·Gemini(AGY) 등 **어떤 AI가 이어받아도** 바로 작업할 수 있도록 쓴 것이다.
 > 작업을 시작하기 전에 **끝까지 읽어라.** 특히 「절대 하지 말 것」과 「사용자와 일하는 법」은 반드시 지켜라.
-> 이 문서는 2026-12-06 기준이다. 코드와 다르면 **코드가 맞다** — 확인하고, 이 문서도 고쳐 둬라.
+> 이 문서는 2026-12-06에 처음 썼고 계속 고친다(마지막 대조: 2026-12-11, v1.3.2). 코드와 다르면 **코드가 맞다** — 확인하고, 이 문서도 고쳐 둬라.
 
 ---
 
@@ -51,8 +51,8 @@ Aide는 사용자가 직접 만든 **macOS 메뉴바 음성 비서**다. "자비
 6. **비밀 정보를 커밋하거나 외부로 보내지 마라.** API 키, 토큰, `~/.claude.json` 백업, `chrome-token` 파일.
 7. 사용자가 로그인된 Chrome 프로필을 **cua의 `--grant existing-profile`로 붙이는 방식은 쓰지 않기로 했다** (§9 참고). 되돌려 놓은 상태다.
 8. 설치 후에는 **실행 중인 Aide를 직접 재시작**하라. 안 하면 사용자는 옛 빌드를 쓰게 된다 (§7).
-10. **앱을 바꾸는 작업을 마칠 때마다 DMG 를 새로 만들고(`scripts/make-dmg.sh` → `dist/Aide.dmg`) GitHub 에 커밋·푸시하라** (사용자 요청 2026-12-07: "DMG도 업데이트를 하고, git허브에도 커밋을 해라"). DMG 는 380MB 라 git 에 넣지 않는다(`dist/` 무시). **GitHub Release(`scripts/release.sh`)는 사용자가 따로 시킬 때만** 올린다.
 9. **작업을 마칠 때마다 반드시 `AGENTS.md`를 업데이트하라.** 무엇을 왜 바꿨는지, 수정한 파일·동작 변화·검증 결과·새 교훈을 빠짐없이 기록한다(`CLAUDE.md`·`GEMINI.md`가 이 문서를 가리키므로 여기만 최신으로 유지하면 Claude·Codex·Gemini 모두 공유한다).
+10. **앱을 바꾸는 작업을 마칠 때마다 DMG 를 새로 만들고(`scripts/make-dmg.sh` → `dist/Aide.dmg`) GitHub 에 커밋·푸시하라** (사용자 요청 2026-12-07: "DMG도 업데이트를 하고, git허브에도 커밋을 해라"). DMG 는 380MB 라 git 에 넣지 않는다(`dist/` 무시). **GitHub Release(`scripts/release.sh`)는 사용자가 따로 시킬 때만** 올린다.
 
 ---
 
@@ -98,7 +98,8 @@ Aide는 사용자가 직접 만든 **macOS 메뉴바 음성 비서**다. "자비
 | `ConversationStore.swift` | 대화방 목록 JSON 저장 |
 | `ChromeBridge.swift` | Chrome 확장 연결 정보(포트·토큰·빌드 지문) + **MCP 표준입출력 규칙 처리**(`ChromeMCP.handle`)와 도구 정의 |
 | `DropletPhysics.swift` | 물방울 테두리 진동 물리 (§8.5) |
-| `Draw.swift` | AI 답 안의 `<draw>{JSON}</draw>` 추출 → 화면 위/칠판에 그리기 |
+| `Draw.swift` | AI 답 안의 `<draw>{JSON}</draw>` 추출(스트리밍) → 화면 위/칠판에 그리기, `flow`/`seq` 자동 배치, `find` 도형(`AnchoredShape`) |
+| `TextMatch.swift` | `find` 글자 매칭(기호 무시, 4자 이상은 다섯 자에 하나 틀려도 OK) (§8.4) |
 | `Ack.swift` | "네, 볼게요" 같은 즉시 짧은 대답 문구·타이밍 |
 | `GeminiTTS.swift`, `LocalTTS.swift`, `RemoteVoice.swift`, `VoicePicker.swift`, `VoiceKeys.swift` | 목소리 관련 |
 | `OptionHoldDetector.swift`, `ComboTapDetector.swift`, `WakeWord.swift` | ⌥ 길게 누르기 / ⌥⌘ 감지 / "하이 에이드" 호출어·VAD·질문 수집 상태 머신 (순수 로직, 테스트 있음) |
@@ -106,6 +107,9 @@ Aide는 사용자가 직접 만든 **macOS 메뉴바 음성 비서**다. "자비
 | `Routines.swift`, `Schedules.swift`, `ActionLog.swift`, `AideTools.swift` | 루틴·예약·최근 한 일 (§8.12). `AideFiles` = 작은 JSON 저장. `AideTools` = AI 가 쓰는 `aide_routine`/`aide_schedule` MCP 도구 |
 | `ToolKind.swift` | 도구 이름 → "보는 중(look)" / "조작 중(act)" 분류 (상태 표시용) |
 | `LineProcess.swift`, `TurnTracker.swift`, `SpokenText.swift`, `NewConversationCommand.swift` | 보조 |
+
+### ObjCCatch (Objective-C)
+- `AideTryObjC { … }` — Swift 로 못 잡는 ObjC 예외(`installTap` 등)를 잡아 문자열로 돌려줌 (§11).
 
 ### Aide (앱)
 | 파일 | 역할 |
@@ -126,6 +130,8 @@ Aide는 사용자가 직접 만든 **macOS 메뉴바 음성 비서**다. "자비
 | `Keychain.swift` | 키 저장/읽기 — **`/usr/bin/security` CLI로만** (§9) |
 | `Connections.swift` | CLI 연결 테스트 |
 | `MainWindow.swift` | **메인 창** (§8.13): 대화 / 루틴·예약 / 한 일 / 설정, `--render-main` 스냅숏 |
+| `TextAnchor.swift` | 그림 `find`: `NativeScreenCapture` 로 주 화면을 찍어 Vision 글자 인식 → 글자 상자 (§8.4) |
+| `BuiltInMicCapture.swift` | 호출어용 **내장 마이크 직접 열기**(AVCaptureSession, 장치 지정) — 블루투스 이어폰이 통화 모드로 안 바뀌게 (§11) |
 | `ScreenGrab.swift`, `Drawing.swift`, `HotkeyMonitor.swift`, `Permissions.swift`, `AideLog.swift` | 질문 프리-스냅샷·선택 글 읽기, 화면 그림, 단축키, 권한, 로그 |
 
 ---
@@ -271,8 +277,8 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
 ### 8.4 그리기 기능
 - AI가 답 안에 `<draw>{"target":"screen"|"board","shapes":[…]}</draw>`를 쓰면 Aide가 화면 위(화면 좌표, 배경 없는 투명 오버레이) 또는 720×440 칠판에 그린다. 이 부분은 글로 보이거나 소리로 읽히지 않는다. 도형: arrow, circle, box, highlight, text, number, line.
 - **빨리 그리기 (2026-12-07~)**: ① `DrawExtractor` 가 블록이 닫히길 기다리지 않고 **도형 객체 하나가 써질 때마다** 내보낸다(`partial` — `"target"` 이 `"shapes"` 보다 먼저 나왔을 때만, 문자열 안 괄호 무시, 닫히면 나머지만). ② 지시문: `<draw>` 는 답 맨 앞, target 먼저, 중요한 도형부터. ③ **자동 배치 도형** `DrawLayout`(AideCore): `{"type":"flow","steps":[…]}`(상자+화살표, 4개 넘으면 지그재그 다음 줄) / `{"type":"seq","actors":[…],"messages":[[from,to,label],…]}`(주고받기 순서도) — AI 는 좌표 없이 내용만, Aide 가 720×440 에 자리 잡음. 순서·흐름·주고받기 도식은 반드시 이걸 쓰라고 지시. `draw: board 도형 N개` 로그.
-- **화면 위 그림은 글자로 가리킨다 — `"find"` (2026-12-07~)**: AI 가 화면 사진을 보고 좌표를 눈대중하면 옆으로 밀린다(사용자 캡처: AGY 형광펜이 왼쪽으로 100~200px). → `{"type":"highlight|box|circle|number|arrow|text","find":"화면에 보이는 글자"}` 를 쓰면 `TextAnchor`(앱)가 **주 화면 전체**를 `cua-driver call get_desktop_state` 로 찍고(창 하나만 찍는 `get_window_state` 는 Chrome 에서 사진이 창 자리와 1:1 이 아니라서 버림) macOS Vision 글자 인식(accurate, ko+en, 약 0.5~1초)으로 상자를 찾아 `AnchoredShape.resolve` 로 실제 도형을 만든다. 한 답 안에서는 4초 동안 같은 읽기를 함께 씀. 매칭은 `TextMatch`(AideCore): 기호 무시, 4자 이상이면 다섯 자에 하나 틀려도 OK(OCR 이 빛→빚, →→-, ·→• 로 읽음), 못 찾으면 절반 길이까지 앞부분으로 다시. Aide 자기 창(대화 창·그림판) 안 글자는 뺌. 같은 글자 여럿이면 AI 가 같이 준 좌표(hint)에 가까운 것. 못 찾으면 hint 자리에.
-  - 함정 셋: ① Vision 모델 첫 로드 13초 → 앱 켤 때 `TextAnchor.warmUp()` ② `CGImageSourceCreateImageAtIndex` 는 늦게 풀려서 파일을 먼저 지우면 글자 0개 → `kCGImageSourceShouldCacheImmediately` ③ `boundingBox(for:)` 가 가끔 엉뚱한 값(x 음수) → 줄 상자 안인지 확인하고 아니면 글자 위치 비율로 어림. Process 출력은 `FileHandle.nullDevice`(Pipe 안 읽으면 멈춤).
+- **화면 위 그림은 글자로 가리킨다 — `"find"` (2026-12-07~)**: AI 가 화면 사진을 보고 좌표를 눈대중하면 옆으로 밀린다(사용자 캡처: AGY 형광펜이 왼쪽으로 100~200px). → `{"type":"highlight|box|circle|number|arrow|text","find":"화면에 보이는 글자"}` 를 쓰면 `TextAnchor`(앱)가 **주 화면 전체**를 `NativeScreenCapture`(ScreenCaptureKit, Aide 창 제외, 화면 기록 권한 필요 — 없으면 hint 좌표로)로 메모리에서 찍고(2026-12-09~, 처음엔 `cua-driver get_desktop_state` 였음. 창 하나만 찍기는 Chrome 에서 1:1 이 아니라 버렸음) macOS Vision 글자 인식(accurate, ko+en, 약 0.5~1초)으로 상자를 찾아 `AnchoredShape.resolve` 로 실제 도형을 만든다. 한 답 안에서는 4초 동안 같은 읽기를 함께 씀. 매칭은 `TextMatch`(AideCore): 기호 무시, 4자 이상이면 다섯 자에 하나 틀려도 OK(OCR 이 빛→빚, →→-, ·→• 로 읽음), 못 찾으면 절반 길이까지 앞부분으로 다시. Aide 자기 창(대화 창·그림판) 안 글자는 뺌. 같은 글자 여럿이면 AI 가 같이 준 좌표(hint)에 가까운 것. 못 찾으면 hint 자리에.
+  - 함정: ① Vision 모델 첫 로드 13초 → 앱 켤 때 `TextAnchor.warmUp()` ② (파일 캡처 시절) `CGImageSourceCreateImageAtIndex` 는 늦게 풀려서 파일을 먼저 지우면 글자 0개 → `kCGImageSourceShouldCacheImmediately` ③ `boundingBox(for:)` 가 가끔 엉뚱한 값(x 음수) → 줄 상자 안인지 확인하고 아니면 글자 위치 비율로 어림. Process 출력은 `FileHandle.nullDevice`(Pipe 안 읽으면 멈춤).
   - **주의**: 이어지는 대화(같은 Claude 세션 `session.claude`)에 예전 좌표 그림이 많으면 AI 가 그걸 따라 해서 자동 배치를 안 쓴다. 시험은 새 세션으로(Aide Dev: `defaults delete com.chogunhwy.Aide.dev session.claude` + `conversations-dev.json` 비우기, 끝나면 백업에서 되돌리기).
 - **자동으로 사라지지 않음**: 음성 물방울이 답 완료 후 자동 숨김(`bubble.onHidden`)되어도 화면 위 그림은 유지된다.
 - **닫는 법**:
@@ -282,6 +288,7 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
 - **그림판은 끌어서 옮길 수 있다**(2026-12-07~): 어디를 잡아도 됨(`BoardView` 의 `DragGesture` → `DrawingController.boardDragChanged`, 물방울 창과 같은 방식으로 `NSEvent.mouseLocation` 절대 좌표 사용). 옮긴 자리(`boardTopLeft`)는 앱을 끌 때까지 기억해서 다음 그림도 거기에 뜬다. 그 화면이 없어졌으면 기본 자리(말풍선 위 가운데).
 
 ### 8.5 물방울(음성 모드 로고) — 사용자가 많이 다듬은 부분
+> **2026-12-09~ 큰 화면(음성 도우미 96pt·메인 창 64pt)은 `AideCompanion`(§5, CoreAnimation 캐릭터)으로 바뀌었다.** 아래 물방울(`LiquidOrb`·`DropletPhysics`) 설명은 옛 구조·교훈용으로 남겨 둔다.
 - **Liquid Glass(`glassEffect`, `NSGlassEffectView`)는 non-activating 패널에서 회색 덩어리로 그려진다.** 쓰지 마라.
   대신 `NSVisualEffectView(material: .hudWindow, blendingMode: .behindWindow, state: .active)`를 매 프레임 물방울 모양 `CAShapeLayer` 마스크로 오려 쓴다(`DropletBlur`, alpha 0.6).
 - 위에 얹는 것: 아래쪽 로고색 빛, 테두리 그라데이션, 안쪽 굴절 그림자, 위쪽 반사광, 물속 빛무늬 4개(잡음으로 흐름), 진짜 로고(둥실거림).
@@ -344,12 +351,12 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
 
 ### 8.9 처음 설정 도우미 (Onboarding)
 - `Sources/Aide/Onboarding.swift`. 처음 켤 때(`onboardingDone` 없음) 자동으로, 또는 메뉴 › `설정 도우미…`.
-- 단계: ① 마이크·음성 인식 ② 손쉬운 사용 ③ AI 하나 연결(설치 → 로그인 → 연결 확인, 셋 중 하나면 됨) ④ cua-driver 설치 + 그 권한 2개 ⑤ Chrome 확장(선택). 1초마다 상태를 다시 읽어 ✓가 바로 뜬다. cua 권한은 `cua-driver permissions status --json`(읽기 전용)을 3초마다.
+- 단계(2026-12-09~, `cua-driver` 단계 없앰): 필수 ① 마이크·음성 인식 ② 손쉬운 사용 ③ AI 하나 연결(설치 → 로그인 → 연결 확인, 셋 중 하나면 됨) / 선택 ④ 화면 기록 ⑤ "하이 에이드" ⑥ Chrome 확장. 1초마다 상태를 다시 읽어 ✓가 바로 뜬다.
 - 설치 명령(공식, 2026-12 확인): Claude `curl -fsSL https://claude.ai/install.sh | bash`, Codex `brew install --cask codex`(brew 없으면 GitHub 안내 페이지), AGY `brew install --cask antigravity-cli`(없으면 공식 문서). 로그인: `claude` / `codex login` / `agy`. 모두 터미널 창(`.command`, 로그인 셸)에서 실행해 사용자가 진행을 본다.
 - 연결 확인에 성공한 AI는 `aiVerified.<provider>`로 기억. 예전 버전 사용자는 `connectionTested`가 있으면 지금 AI를 확인된 것으로 치고, 필수 4단계가 다 돼 있으면 도우미를 띄우지 않고 `onboardingDone=true`.
 - 도우미가 뜨는 첫 실행에서는 `Permissions.requestAll()`(시스템 권한 창 한꺼번에)과 첫 실행 알림을 건너뛴다. 도우미가 떠 있는 동안 `notify()`는 말풍선을 띄우지 않는다.
 - 단계 5 "하이 에이드로 부르기(선택)": 스위치. **호출어는 기본 꺼짐**(2026-12-06~). 예전 사용자(`connectionTested` 또는 `onboardingDone` 있음)가 따로 설정한 적 없으면 `migrateWakeWordDefault`가 켜진 채로 저장한다.
-- 디자인: 왼쪽에 진행만큼 차오르는 물방울(청록→보라→분홍, DMG 배경과 같은 색) + 언어 전환, 오른쪽은 번호 단계 목록(아이콘 카드 금지 — 사용자 취향).
+- 디자인: 왼쪽에 `AideCompanion` + 3단계 진행 막대(청록→보라→분홍, DMG 배경과 같은 색; 예전엔 차오르는 물방울) + 언어 전환, 오른쪽은 번호 단계 목록(아이콘 카드 금지 — 사용자 취향).
 - 모양 확인: `.build/debug/Aide --render-setup out.png [ko|en]` → 화면 밖 창을 `screencapture -l`로 찍는다(사용자 화면에 안 뜸). `cacheDisplay`는 버튼·반투명을 잘못 그려서 쓰지 않는다. 끝나면 `defaults delete Aide appLanguage`.
 
 ### 8.10 업데이트 알림·자동 업데이트
@@ -445,7 +452,7 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
 2. **사용자 Chrome에 확장 설치 확인** 후 실제 사용 점검, Codex·AGY로 aide-chrome 시험.
 3. 배포 개선: DMG는 arm64 전용·자체 서명이라 다른 맥에서 Gatekeeper 경고가 뜬다. 유니버설 빌드, Developer ID 서명·공증은 아직 안 함.
 4. effort 자동 선택, 실시간 음성 모델 — 제안만 했음.
-5. 내장 음성 빌드를 설치된 Aide에 반영 (§12-1과 같이). 예전 파이썬 음성 파일 정리는 사용자에게 물어볼 것(§10).
+5. ~~내장 음성 빌드를 설치된 Aide에 반영~~ — 됨. 예전 파이썬 음성 파일 정리는 사용자에게 물어볼 것(§10).
 6. 영어 모드 실사용 확인: 영어 호출어 인식률, 영어 답 읽기(맥/내장 목소리) 귀로 확인.
 7. 설정 도우미 실사용: 새 맥(또는 새 사용자 계정)에서 처음부터 따라가 보기. Codex·AGY brew 설치, Claude 설치 스크립트, 로그인 터미널 흐름은 실제로 돌려 보지 않았다.
 
@@ -778,4 +785,7 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
 4. **v1.3.2 핫픽스 — Chrome + Aside 다중 브라우저 동시 확장 연결 지원 (빨간 `!` 깜빡임 수정)**
    - 원인: Google Chrome과 Aside 두 브라우저에 모두 Aide 확장이 켜져 있는데, `ChromeHub`가 단일 `ext` 연결만 유지하고 새 연결이 올 때마다 기존 연결을 끊어(`old.cancel()`) 초당 3회 서로 밀어내는 무한 재연결 루프 발생.
    - 수정: `Resources/ChromeExtension/background.js`(프로필별 영구 `aideClientId` 전송 + `focused` 초기 상태 및 `chrome.windows.onFocusChanged` 포커스 동기화), `Sources/Aide/ChromeHub.swift`(`exts: [String: NWConnection]` 다중 동시 연결, `activeExtId` 포커스 추적, `tabOwners` 탭별 자동 라우팅, 다중 브라우저 시 `chrome_tabs` 병렬 합산), `VERSION` `1.3.2`.
+   - 결과(2026-12-11 Claude 가 확인해 보탬 — 이 항목엔 검증 기록이 없었다): 커밋 `834bd67`, GitHub Release `v1.3.2` 발행(2026-12-10 14:59), 이 맥 정식 Aide 1.3.2.
 
+### 2026-12-11 (Claude Opus 5.5)
+65. **AGENTS.md 다시 대조** (사용자: "지금 AGENT.md 다시 확인해봐"): 12-07 이후 Gemini 커밋(v1.2.1~1.3.2)과 코드 대조. 내 #63·#64(그림 유지, 호출어 내장 마이크 직접)는 코드에 그대로 남아 있음 — Gemini 가 `checkPlayback` 가드 정리·`BuiltInMicCapture` 형식 캐시만 보탬(동작 같음). 문서 고침: 머리말 날짜, §3 번호 순서(9·10), §5 파일 표에 `TextMatch`·`TextAnchor`·`BuiltInMicCapture`·ObjCCatch 추가, §8.4 `find` 캡처가 `cua-driver` → `NativeScreenCapture` 로 바뀐 것, §8.5 큰 화면은 `AideCompanion` 이라는 안내, §8.9 설정 도우미 단계(`cua-driver` 단계 없음·화면 기록 선택)와 디자인, §12-5 완료 표시, §14 12-10 #4 에 빠진 결과(릴리스·설치 버전). 코드 변경 없음.
