@@ -1,0 +1,32 @@
+{
+  "secretB64": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+  "roomId": "877f8dab645143742ba9375d8d24e49e",
+  "macToken": "679ade74cd3c435269ee1038e13b1673",
+  "phoneToken": "3bde68abbbd26474a2b8adfd542dc39c",
+  "keyHex": "2f222c4e92f0cc894365765c99262a1a3609b301ffdeab0f923f7c7a1aab0131",
+  "frame": {
+    "role": "phone",
+    "seq": 7,
+    "nonceHex": "000102030405060708090a0b",
+    "plainUtf8": "{\"id\":\"a1\",\"spoken\":true,\"t\":\"ask\",\"text\":\"안녕\"}",
+    "frameB64": "AQAAAAAAAAAHAAECAwQFBgcICQoLVzda5dUbwfaJfNQQVbCP0UPJYgei3/4vKAIHfOv3PnJBYpzQ2+OtFeppXruqOX3hja11MNxDNaIJ7B8RAPFOxE1+bw=="
+  },
+  "messages": [
+    {
+      "json": "{\"id\":\"a1\",\"spoken\":true,\"t\":\"ask\",\"text\":\"안녕\"}",
+      "kind": "ask"
+    },
+    {
+      "json": "{\"chunks\":3,\"id\":\"f1\",\"sha256\":\"ab\",\"t\":\"fileEnd\"}",
+      "kind": "fileEnd"
+    },
+    {
+      "json": "{\"data\":\"AAEC\",\"id\":\"f1\",\"index\":0,\"t\":\"fileChunk\"}",
+      "kind": "fileChunk"
+    },
+    {
+      "json": "{\"messages\":[{\"date\":1796980000000,\"id\":\"m1\",\"role\":\"user\",\"text\":\"hi\"}],\"t\":\"history\"}",
+      "kind": "history"
+    }
+  ]
+}
