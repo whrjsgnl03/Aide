@@ -13,7 +13,7 @@
 </p>
 
 <p>
-  <a href="https://ww.mangomarket.ai.kr/service/aide?ref=aide&amp;src=badge" target="_blank" rel="noopener"><img src="https://ww.mangomarket.ai.kr/assets/img/bm/badge-light.svg" alt="Aide - 검은망고 등록 서비스" width="220" height="48" /></a>
+  <a href="https://www.mangomarket.ai.kr/service/aide?ref=aide&amp;src=badge" target="_blank" rel="noopener"><img src="https://www.mangomarket.ai.kr/assets/img/bm/badge-light.svg" alt="Aide - 검은망고 등록 서비스" width="220" height="48" /></a>
 </p>
 
 <p>
