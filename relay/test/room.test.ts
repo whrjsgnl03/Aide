@@ -11,18 +11,27 @@ async function connect(roomId: string, role: "mac" | "phone", token: string) {
   const res = await SELF.fetch(`https://relay.test/v1/room/${roomId}?role=${role}`, {
     headers: { Upgrade: "websocket", Authorization: `Bearer ${token}` },
   });
-  if (res.status !== 101) return { status: res.status, ws: null as unknown as WebSocket, next: async () => null as unknown };
+  if (res.status !== 101) return { status: res.status, ws: null as unknown as WebSocket, next: async () => null as unknown, nextPush: async () => null as unknown };
   const ws = res.webSocket!;
   ws.accept();
   const queue: unknown[] = [];
   const waiters: ((v: unknown) => void)[] = [];
+  const pushes: unknown[] = [];
+  const pushWaiters: ((v: unknown) => void)[] = [];
   ws.addEventListener("message", (e) => {
+    // 상대가 들어오고 나갈 때 서버가 먼저 보내는 알림은 따로 모은다
+    if (typeof e.data === "string" && e.data.includes('"push":true')) {
+      const w = pushWaiters.shift();
+      if (w) w(e.data); else pushes.push(e.data);
+      return;
+    }
     const w = waiters.shift();
     if (w) w(e.data); else queue.push(e.data);
   });
   const closed = new Promise<number>((r) => ws.addEventListener("close", (e) => r(e.code)));
   const next = () => (queue.length ? Promise.resolve(queue.shift()) : new Promise((r) => waiters.push(r)));
-  return { status: 101, ws, next, closed };
+  const nextPush = () => (pushes.length ? Promise.resolve(pushes.shift()) : new Promise((r) => pushWaiters.push(r)));
+  return { status: 101, ws, next, nextPush, closed };
 }
 
 const text = (v: unknown) => JSON.parse(v as string);
@@ -119,6 +128,19 @@ describe("Room relay", () => {
         break;
       }
     }
+  });
+
+  it("joinAndLeaveArePushedToTheOtherSide", async () => {
+    const id = room();
+    const before = Date.now();
+    const mac = await connect(id, "mac", MAC);
+    const phone = await connect(id, "phone", PHONE);
+    const joined = text(await mac.nextPush());
+    expect(joined).toMatchObject({ relay: "presence", phone: true, mac: true, push: true });
+    mac.ws.close();
+    const left = text(await phone.nextPush());
+    expect(left).toMatchObject({ relay: "presence", mac: false, phone: true, push: true });
+    expect(left.macLastSeen).toBeGreaterThanOrEqual(before);
   });
 
   it("rejectsBadPaths", async () => {

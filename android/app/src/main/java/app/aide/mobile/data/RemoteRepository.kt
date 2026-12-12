@@ -63,13 +63,13 @@ class RemoteRepository(
     /** FCM 토큰 + 언어 ("ko"/"en") — 없으면 null (Task 10 에서 연결) */
     private val pushToken: () -> Pair<String, String>? = { null },
     private val now: () -> Long = System::currentTimeMillis,
-) {
+) : Remote {
     private val _state = MutableStateFlow<ConnState>(if (store.load() == null) ConnState.Unpaired else ConnState.Connecting)
-    val state: StateFlow<ConnState> = _state
+    override val state: StateFlow<ConnState> = _state
     private val _chat = MutableStateFlow<List<ChatItem>>(emptyList())
-    val chat: StateFlow<List<ChatItem>> = _chat
+    override val chat: StateFlow<List<ChatItem>> = _chat
     private val _received = MutableSharedFlow<Received>(extraBufferCapacity = 16)
-    val received: SharedFlow<Received> = _received
+    override val received: SharedFlow<Received> = _received
 
     private val lock = Any()
     private var conn: RelayClient.Connection? = null
@@ -84,7 +84,7 @@ class RemoteRepository(
 
     val pairing: Pairing? get() = store.load()
 
-    fun pair(p: Pairing) {
+    override fun pair(p: Pairing) {
         store.save(p)
         stop()
         _chat.value = emptyList(); finished.clear()
@@ -92,7 +92,7 @@ class RemoteRepository(
         start()
     }
 
-    fun unpair() { stop(); store.clear(); _state.value = ConnState.Unpaired }
+    override fun unpair() { stop(); store.clear(); _state.value = ConnState.Unpaired }
 
     fun start() = synchronized(lock) {
         val p = store.load() ?: run { _state.value = ConnState.Unpaired; return }
@@ -245,7 +245,7 @@ class RemoteRepository(
 
     // ---- 보내기 ----
 
-    fun ask(text: String, spoken: Boolean): String {
+    override fun ask(text: String, spoken: Boolean): String {
         val id = "q-" + UUID.randomUUID().toString().take(8)
         synchronized(lock) { spokenAsks[id] = spoken }
         _chat.update { it + ChatItem(id, "user", text, now()) }
@@ -254,7 +254,7 @@ class RemoteRepository(
         return id
     }
 
-    fun requestScreenshot(): String {
+    override fun requestScreenshot(): String {
         val id = "s-" + UUID.randomUUID().toString().take(8)
         if (!send(Msg.Screenshot(id))) failOffline(id) else upsertAnswer(id) { it.copy(phase = "looking", done = false) }
         return id

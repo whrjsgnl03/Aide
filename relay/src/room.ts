@@ -54,6 +54,7 @@ export class Room extends DurableObject<Env> {
     const pair = new WebSocketPair();
     this.ctx.acceptWebSocket(pair[1], [role]);
     if (role === "mac") await this.ctx.storage.put("macLastSeen", Date.now());
+    await this.pushPresence(role === "mac" ? "phone" : "mac");
     return new Response(null, { status: 101, webSocket: pair[0] });
   }
 
@@ -91,18 +92,41 @@ export class Room extends DurableObject<Env> {
         }
         break;
       case "presence":
-        ws.send(JSON.stringify({
-          relay: "presence",
-          mac: this.open("mac").length > 0,
-          phone: this.open("phone").length > 0,
-          macLastSeen: (await this.ctx.storage.get<number>("macLastSeen")) ?? null,
-        }));
+        ws.send(JSON.stringify(await this.presence()));
         break;
     }
   }
 
+  private async presence(): Promise<Record<string, unknown>> {
+    return {
+      relay: "presence",
+      mac: this.open("mac").length > 0,
+      phone: this.open("phone").length > 0,
+      macLastSeen: (await this.ctx.storage.get<number>("macLastSeen")) ?? null,
+    };
+  }
+
+  /** 한쪽이 들어오거나 나가면 다른 쪽에 바로 알린다 (폰의 "맥이 잠들었어요" 띠) */
+  private async pushPresence(to: Role, leaving?: WebSocket): Promise<void> {
+    const targets = this.open(to);
+    if (targets.length === 0) return;
+    const p = await this.presence();
+    if (leaving) {
+      const left = this.roleOf(leaving);
+      p[left] = this.open(left).some((w) => w !== leaving);
+    }
+    const msg = JSON.stringify({ ...p, push: true });
+    for (const t of targets) { try { t.send(msg); } catch {} }
+  }
+
   async webSocketClose(ws: WebSocket, code: number): Promise<void> {
-    if (this.roleOf(ws) === "mac") await this.ctx.storage.put("macLastSeen", Date.now());
+    const role = this.roleOf(ws);
+    if (role === "mac") await this.ctx.storage.put("macLastSeen", Date.now());
     try { ws.close(code === 1005 ? 1000 : code, "bye"); } catch {}
+    await this.pushPresence(role === "mac" ? "phone" : "mac", ws);
+  }
+
+  async webSocketError(ws: WebSocket): Promise<void> {
+    await this.webSocketClose(ws, 1011);
   }
 }

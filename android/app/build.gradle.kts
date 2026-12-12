@@ -14,12 +14,13 @@ android {
         targetSdk = 37
         versionCode = 1
         versionName = "0.1.0"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true }
     testOptions { unitTests.all { it.systemProperty("vectors", rootProject.projectDir.parentFile.resolve("Tests/AideCoreTests/Fixtures/remote-vectors.json").path) } }
 }
 
@@ -40,7 +41,15 @@ dependencies {
     implementation(libs.camera.lifecycle)
     implementation(libs.camera.view)
     implementation(libs.mlkit.barcode)
+    implementation(libs.androidx.biometric)
+    implementation("androidx.concurrent:concurrent-futures-ktx:1.2.0")   // 테스트 라이브러리와 버전 맞춤
     testImplementation(libs.junit)
     testImplementation(libs.mockwebserver)
     testImplementation(libs.kotlinx.coroutines.test)
+    androidTestImplementation(platform(libs.androidx.compose.bom))
+    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation("androidx.test.espresso:espresso-core:3.7.0")   // 새 안드로이드에서 옛 Espresso 는 InputManager 오류
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
 }
