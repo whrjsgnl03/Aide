@@ -10,6 +10,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let wake = WakeWordListener()
     private let speaker = SystemSpeaker()
     private var session: SessionController!
+    private(set) var remote: RemoteBridge!
     private var bubble: BubblePanel!
     private var menu: MenuBarController!
     private var bag = Set<AnyCancellable>()
@@ -213,6 +214,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         session.onNewConversation = { [weak self] in
             self?.conversations.update { $0.newRoom(provider: AideSettings.provider) }
         }
+        // 폰에서 쓰기: 짝지어 둔 폰이 있으면 중계 서버에 붙는다
+        remote = RemoteBridge(session: session, conversations: { [weak self] in self?.conversations.store ?? ConversationStore() })
+        ChromeHub.shared.onSendToPhone = { [weak self] path, caption in
+            self?.remote.sendFile(path: path, caption: caption) ?? "폰 연결 기능이 꺼져 있어요."
+        }
+        if ProcessInfo.processInfo.environment["AIDE_REMOTE_PAIR"] != nil, remote.pairing == nil {
+            let p = remote.repair()   // 개발용: 화면 없이 짝짓기 → QR 글을 로그에
+            AideLog.write("remote: 개발용 짝짓기 (QR 은 stdout 에만)")
+            print("AIDE_REMOTE_QR \(p.qr)"); fflush(stdout)
+        }
+        remote.start()
         orb.isSpeaking = { [weak self] in self?.speaker.isSpeaking ?? false }
         orb.outputLevel = { [weak self] in self?.speaker.outputLevel ?? 0 }
         orb.pointer = { [weak self] in

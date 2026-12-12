@@ -24,6 +24,29 @@ public enum AideTools {
     ]
     public static let names = Set(tools.compactMap { $0["name"] as? String })
 
+    /// 폰으로 보내기 — 도우미가 아니라 Aide 본체(RemoteBridge)가 처리한다 (`names` 에 안 넣음)
+    public static let sendToPhoneName = "aide_send_to_phone"
+    public static let sendToPhoneTool: [String: Any] = [
+        "name": sendToPhoneName,
+        "description": "폰으로 밖에 있는 사용자에게 파일이나 지금 맥 화면 사진을 보낸다. path 는 절대 경로 또는 \"screenshot\". 100MB 까지.",
+        "inputSchema": obj(["path": ["type": "string", "description": "보낼 파일의 절대 경로, 또는 \"screenshot\" (지금 맥 화면)"],
+                            "caption": ["type": "string", "description": "폰에 같이 보여 줄 한 줄 (선택)"]], required: ["path"]),
+    ]
+
+    /// 보낼 수 없으면 AI 에게 줄 이유, 되면 nil
+    public static func validateSendToPhone(path: String, fileManager: FileManager = .default) -> String? {
+        let p = path.trimmingCharacters(in: .whitespacesAndNewlines)
+        if p == "screenshot" { return nil }
+        guard p.hasPrefix("/") || p.hasPrefix("~") else { return "절대 경로를 주세요: \(p)" }
+        let full = (p as NSString).expandingTildeInPath
+        var isDir: ObjCBool = false
+        guard fileManager.fileExists(atPath: full, isDirectory: &isDir) else { return "파일이 없어요: \(p)" }
+        if isDir.boolValue { return "폴더는 못 보내요. 압축해서 보내 주세요" }
+        let size = (try? fileManager.attributesOfItem(atPath: full)[.size] as? NSNumber)?.int64Value ?? 0
+        if size > Int64(RemoteChunker.maxFile) { return "100MB 가 넘어서 못 보내요 (\(size / 1024 / 1024)MB)" }
+        return nil
+    }
+
     public static func call(_ name: String, _ args: [String: Any], routinesURL: URL = Routines.defaultURL,
                             schedulesURL: URL = Schedules.defaultURL, now: Date = Date()) -> ChromeMCP.CallResult {
         let action = args["action"] as? String ?? ""

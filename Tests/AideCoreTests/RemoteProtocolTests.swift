@@ -101,3 +101,76 @@ private let relay = URL(string: "wss://relay.example.dev")!
         }
     }
 }
+
+@Suite struct SendToPhoneTests {
+    private func tmp() -> URL {
+        let u = FileManager.default.temporaryDirectory.appendingPathComponent("aide-stp-\(UUID().uuidString)")
+        try? FileManager.default.createDirectory(at: u, withIntermediateDirectories: true)
+        return u
+    }
+
+    @Test func sendToPhoneRejectsMissing() {
+        let e = AideTools.validateSendToPhone(path: "/nope/없는파일.pdf")
+        #expect(e == "파일이 없어요: /nope/없는파일.pdf")
+    }
+
+    @Test func sendToPhoneRejectsFolder() {
+        let d = tmp()
+        #expect(AideTools.validateSendToPhone(path: d.path) == "폴더는 못 보내요. 압축해서 보내 주세요")
+    }
+
+    @Test func sendToPhoneRejectsOver100MB() throws {
+        let f = tmp().appendingPathComponent("big.bin")
+        FileManager.default.createFile(atPath: f.path, contents: nil)
+        let h = try FileHandle(forWritingTo: f)
+        try h.truncate(atOffset: UInt64(150 * 1024 * 1024))
+        try h.close()
+        #expect(AideTools.validateSendToPhone(path: f.path) == "100MB 가 넘어서 못 보내요 (150MB)")
+    }
+
+    @Test func sendToPhoneAcceptsScreenshotLiteral() throws {
+        #expect(AideTools.validateSendToPhone(path: "screenshot") == nil)
+        let f = tmp().appendingPathComponent("a.txt")
+        try Data("hi".utf8).write(to: f)
+        #expect(AideTools.validateSendToPhone(path: f.path) == nil)
+        #expect(AideTools.validateSendToPhone(path: "상대/경로.txt") != nil)
+    }
+
+    @Test func allToolsIncludesSendToPhone() {
+        #expect(ChromeMCP.allTools.contains { $0["name"] as? String == "aide_send_to_phone" })
+    }
+
+    @Test func sendToPhoneGoesToHubAfterValidation() throws {
+        var forwarded: [String] = []
+        let call: (String, [String: Any]) -> ChromeMCP.CallResult = { n, _ in forwarded.append(n); return .init(text: "보냈어요", isError: false) }
+        let bad = #"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"aide_send_to_phone","arguments":{"path":"/nope/x"}}}"#
+        let r1 = ChromeMCP.handle(line: bad, call: call) ?? ""
+        #expect(forwarded.isEmpty)
+        #expect(r1.contains("파일이 없어요"))
+        let ok = #"{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"aide_send_to_phone","arguments":{"path":"screenshot"}}}"#
+        let r2 = ChromeMCP.handle(line: ok, call: call) ?? ""
+        #expect(forwarded == ["aide_send_to_phone"])
+        #expect(r2.contains("보냈어요"))
+    }
+}
+
+@Suite struct RemoteScreenTests {
+    @Test func screenshotUnavailableReason() {
+        #expect(RemoteScreen.unavailableReason(hasDisplay: true, hasPermission: true) == nil)
+        let noPerm = RemoteScreen.unavailableReason(hasDisplay: true, hasPermission: false) ?? ""
+        #expect(noPerm.contains("화면 기록") || noPerm.contains("Screen Recording"))
+        let lid = RemoteScreen.unavailableReason(hasDisplay: false, hasPermission: true) ?? ""
+        #expect(lid.contains("뚜껑") || lid.contains("lid"))
+    }
+
+    @Test func seqStartsAboveAnyEarlierConnection() {
+        var a = RemoteSeq(now: Date(timeIntervalSince1970: 1000))
+        let first = a.next(); _ = a.next()
+        var b = RemoteSeq(now: Date(timeIntervalSince1970: 1001))
+        let second = b.next()
+        #expect(second > first + 1)
+        var r = RemoteReplayGuard()
+        let results = [r.accept(5), r.accept(5), r.accept(4), r.accept(9)]
+        #expect(results == [true, false, false, true])
+    }
+}

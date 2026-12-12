@@ -89,7 +89,7 @@ public enum ChromeMCP {
     ]
     static let toolNames = Set(tools.compactMap { $0["name"] as? String })
     /// MCP 에 내놓는 전체 도구 (Chrome + Aide 자체 도구)
-    static var allTools: [[String: Any]] { tools + AideTools.tools }
+    static var allTools: [[String: Any]] { tools + AideTools.tools + [AideTools.sendToPhoneTool] }
 
     /// 한 줄(JSON-RPC)을 처리해 답 한 줄을 돌려준다. 알림이면 nil.
     public static func handle(line: String, call: (String, [String: Any]) -> CallResult) -> String? {
@@ -109,8 +109,14 @@ public enum ChromeMCP {
         case "tools/call":
             let name = params["name"] as? String ?? ""
             let args = params["arguments"] as? [String: Any] ?? [:]
-            let r = AideTools.names.contains(name) ? AideTools.call(name, args)
+            let r: CallResult
+            if name == AideTools.sendToPhoneName {
+                if let e = AideTools.validateSendToPhone(path: args["path"] as? String ?? "") { r = CallResult(text: e, isError: true) }
+                else { r = call(name, args) }   // Aide 본체가 폰으로 보낸다
+            } else {
+            r = AideTools.names.contains(name) ? AideTools.call(name, args)
                 : toolNames.contains(name) ? call(name, args) : CallResult(text: "모르는 도구: \(name)", isError: true)
+            }
             result = ["content": [["type": "text", "text": r.text]], "isError": r.isError]
         case "ping":
             result = [:]

@@ -26,6 +26,20 @@ enum Keychain {
         _ = run(["delete-generic-password", "-a", "aide", "-s", kind.service])
     }
 
+    /// 아무 항목 (서비스·계정 지정) — 폰 연결 비밀 등
+    static func readItem(service: String, account: String) -> String? {
+        let (ok, out) = run(["find-generic-password", "-a", account, "-s", service, "-w"])
+        let v = out.trimmingCharacters(in: .whitespacesAndNewlines)
+        return ok && !v.isEmpty ? v : nil
+    }
+    @discardableResult
+    static func saveItem(service: String, account: String, value: String) -> Bool {
+        run(["add-generic-password", "-U", "-a", account, "-s", service, "-w", value]).ok
+    }
+    static func deleteItem(service: String, account: String) {
+        _ = run(["delete-generic-password", "-a", account, "-s", service])
+    }
+
     /// 예전 이름 (Gemini 만 있던 시절)
     static var geminiKey: String? { read(.gemini) }
 

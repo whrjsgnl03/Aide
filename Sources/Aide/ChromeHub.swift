@@ -23,6 +23,8 @@ final class ChromeHub {
     /// 확장이 하나 이상 연결돼 있는지 (메뉴 표시용)
     var extensionConnected: Bool { queue.sync { !exts.isEmpty } }
     var onChange: (() -> Void)?
+    /// aide_send_to_phone — 확장이 아니라 RemoteBridge 가 처리한다 (메인 스레드에서 불림)
+    var onSendToPhone: ((String, String?) -> String)?
 
     func start() {
         let dev = ChromeBridgeConfig.isDev
@@ -133,6 +135,15 @@ final class ChromeHub {
 
     private func fromTool(_ c: NWConnection, _ msg: [String: Any]) {
         guard msg["type"] as? String == "call", let orig = msg["id"] else { return }
+        if msg["tool"] as? String == AideTools.sendToPhoneName {
+            let args = msg["args"] as? [String: Any] ?? [:]
+            let path = args["path"] as? String ?? "", caption = args["caption"] as? String
+            DispatchQueue.main.async { [weak self] in
+                let text = self?.onSendToPhone?(path, caption) ?? "폰 연결 기능이 꺼져 있어요."
+                self?.queue.async { self?.send(c, ["type": "result", "id": orig, "ok": true, "text": text]) }
+            }
+            return
+        }
         guard !exts.isEmpty else {
             send(c, ["type": "result", "id": orig, "ok": false,
                      "text": "Aide Chrome 확장이 연결돼 있지 않아요. Chrome 이 켜져 있는지, Aide 메뉴 › Chrome 확장 설치를 했는지 확인하세요. 그동안은 aide-mac 도구로 하세요."])
