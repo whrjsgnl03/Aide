@@ -57,6 +57,9 @@ final class MainModel: ObservableObject {
 
     init(session: SessionController, connections: Connections) {
         self.session = session; self.connections = connections
+        // 키체인은 화면을 그리기 전에 미리 읽어 둔다(결과는 Keychain 이 기억). 설정 화면이 그리는 도중
+        // `security` 를 실행하면 SwiftUI 가 그 뒤로 이 화면을 다시 그리지 않았다 (2026-12-12)
+        for k in VoiceKeys.Kind.allCases { _ = Keychain.read(k) }
         reload()
     }
 
@@ -333,9 +336,7 @@ struct MainView: View {
                         case .chat: ChatPane(model: model, session: model.session, conversations: conversations)
                         case .auto: AutomationPane(model: model)
                         case .activity: ActivityPane(model: model)
-                        // AI·언어가 바뀌면 설정 화면을 새로 만든다. 그냥 두면 SwiftUI 가 이 화면만 다시 계산하지 않아
-                        // 메뉴·사이드바로 AGY 로 바꿔도 Claude·Opus 가 남아 보였다 (2026-12-12, --render-main 으로 재현)
-                        case .settings: SettingsPane(model: model).id(AideSettings.provider.rawValue + AppLanguage.current.rawValue)
+                        case .settings: SettingsPane(model: model)
                         }
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -1013,7 +1014,7 @@ struct SettingsPane: View {
     }
 
     @ViewBuilder private var voiceRows: some View {
-        row(L("답 읽어 주기", "Read answers aloud"), L("말로 물은 것만 읽어요. 글로 물은 건 조용히.", "Only answers to spoken questions are read.")) {
+        row(L("답 읽어 주기", "Read answers aloud"), L("말로 물은 것도 글로 물은 것도 소리로 읽어요. 대화 창의 스피커 버튼으로도 끌 수 있어요.", "Answers are read aloud, spoken or typed. The speaker button in the chat window also mutes it.")) {
             Toggle("", isOn: Binding(get: { AideSettings.speakAnswers }, set: { AideSettings.speakAnswers = $0; model.tick += 1 }))
                 .toggleStyle(.switch).labelsHidden().tint(Tone.violet)
         }
