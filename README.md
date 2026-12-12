@@ -13,6 +13,10 @@
 </p>
 
 <p>
+  <a href="https://ww.mangomarket.ai.kr/service/aide?ref=aide&amp;src=badge" target="_blank" rel="noopener"><img src="https://ww.mangomarket.ai.kr/assets/img/bm/badge-light.svg" alt="Aide - 검은망고 등록 서비스" width="220" height="48" /></a>
+</p>
+
+<p>
   <img src="https://img.shields.io/badge/macOS-14%2B%20%C2%B7%20Apple%20Silicon-27272a?style=flat-square" alt="macOS 14+ Apple Silicon">
   <img src="https://img.shields.io/badge/Swift-6-27272a?style=flat-square&logo=swift&logoColor=white" alt="Swift 6">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-27272a?style=flat-square" alt="MIT License"></a>

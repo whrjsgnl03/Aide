@@ -789,3 +789,6 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
 
 ### 2026-12-11 (Claude Opus 5.5)
 65. **AGENTS.md 다시 대조** (사용자: "지금 AGENT.md 다시 확인해봐"): 12-07 이후 Gemini 커밋(v1.2.1~1.3.2)과 코드 대조. 내 #63·#64(그림 유지, 호출어 내장 마이크 직접)는 코드에 그대로 남아 있음 — Gemini 가 `checkPlayback` 가드 정리·`BuiltInMicCapture` 형식 캐시만 보탬(동작 같음). 문서 고침: 머리말 날짜, §3 번호 순서(9·10), §5 파일 표에 `TextMatch`·`TextAnchor`·`BuiltInMicCapture`·ObjCCatch 추가, §8.4 `find` 캡처가 `cua-driver` → `NativeScreenCapture` 로 바뀐 것, §8.5 큰 화면은 `AideCompanion` 이라는 안내, §8.9 설정 도우미 단계(`cua-driver` 단계 없음·화면 기록 선택)와 디자인, §12-5 완료 표시, §14 12-10 #4 에 빠진 결과(릴리스·설치 버전). 코드 변경 없음.
+
+### 2026-12-12 (Claude Opus 5.5)
+66. **README 에 검은망고 배지** (사용자가 검은망고에서 받은 배지 HTML 을 주며 "Aide github 페이지에 추가해줘"): `README.md`·`README.en.md` 머리의 다운로드·웹사이트 배지 줄 아래에 따로 한 줄(220×48 이라 shields 배지와 높이가 달라 같은 줄에 안 넣음). 받은 코드의 줄바꿈 공백만 지우고 주소는 그대로(`ww.mangomarket.ai.kr` — `www` 가 아님, 사용자 확인 필요). 검증: 주소 접속 확인 못 함(작업 환경에서 그 사이트에 못 닿음). 코드 변경 없음 → DMG 안 만듦.
