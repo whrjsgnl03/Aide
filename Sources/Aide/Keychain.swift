@@ -5,19 +5,21 @@ import AideCore
 /// 앱이 키체인을 직접 읽으면 (자체 서명이라) 매번 암호 창이 뜨고, Dock 없는 앱이라 그 창에 입력도 안 된다.
 /// 그래서 /usr/bin/security 로 쓰고 읽는다 — 이 도구가 만든 항목은 이 도구가 묻지 않고 읽는다.
 enum Keychain {
-    private static var cache: [VoiceKeys.Kind: String] = [:]
+    /// 없는 키도 기억한다(nil). 화면(SwiftUI body)이 그릴 때마다 읽는데, 없는 키를 매번 `security` 로 다시 찾으면
+    /// `waitUntilExit` 가 그리는 도중 런루프를 돌려 SwiftUI 갱신이 멈췄다 — 설정 화면이 AI·모델을 바꿔도 옛 값으로 남던 원인 (2026-12-12).
+    private static var cache: [VoiceKeys.Kind: String?] = [:]
 
     static func read(_ kind: VoiceKeys.Kind) -> String? {
         if let c = cache[kind] { return c }
         let (ok, out) = run(["find-generic-password", "-a", "aide", "-s", kind.service, "-w"])
-        guard ok, let key = VoiceKeys.clean(out) else { return nil }
-        cache[kind] = key
+        let key = ok ? VoiceKeys.clean(out) : nil
+        cache[kind] = .some(key)
         return key
     }
 
     @discardableResult
     static func save(_ kind: VoiceKeys.Kind, key: String) -> Bool {
-        cache[kind] = nil
+        cache[kind] = nil   // 다음 read 때 다시 찾음
         return run(["add-generic-password", "-U", "-a", "aide", "-s", kind.service, "-w", key]).ok
     }
 
