@@ -4,12 +4,12 @@ public enum RemoteScreen {
     /// 폰의 "화면" 요청에 사진을 못 찍을 때 읽을 수 있는 이유 (찍을 수 있으면 nil)
     public static func unavailableReason(hasDisplay: Bool, hasPermission: Bool) -> String? {
         if !hasDisplay {
-            return L("맥 뚜껑이 닫혀 있거나 화면이 꺼져 있어서 사진을 못 찍어요.",
-                     "The Mac's lid is closed or its display is off, so I can't take a picture.")
+            return L("맥 뚜껑이 닫혀 있어 화면이 없어요. 파일 일은 할 수 있어요.",
+                     "The Mac's lid is closed, so there's no screen. I can still work with files.")
         }
         if !hasPermission {
-            return L("맥에서 Aide 의 화면 기록 권한이 꺼져 있어서 사진을 못 찍어요.",
-                     "Aide doesn't have Screen Recording permission on the Mac, so I can't take a picture.")
+            return L("맥에서 화면 기록 권한이 필요해요 (설정 › 개인정보 보호).",
+                     "Aide needs Screen Recording permission on the Mac (Settings › Privacy).")
         }
         return nil
     }

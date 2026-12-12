@@ -84,6 +84,16 @@ public enum AideSettings {
         get { d.object(forKey: "earbudsWake") as? Bool ?? false }
         set { d.set(newValue, forKey: "earbudsWake") }
     }
+    /// 폰에서 쓰기: 밖에 있는 동안 맥이 잠들지 않게 (관리자 권한 없음)
+    public static var awayMode: Bool {
+        get { d.object(forKey: "awayMode") as? Bool ?? false }
+        set { d.set(newValue, forKey: "awayMode") }
+    }
+    /// 뚜껑 닫아도 깨어 있기 (전원 연결 시, 처음 한 번 관리자 권한)
+    public static var lidAwake: Bool {
+        get { d.object(forKey: "lidAwake") as? Bool ?? false }
+        set { d.set(newValue, forKey: "lidAwake") }
+    }
     public static var wakeWordEnabled: Bool {
         get { d.object(forKey: "wakeWordEnabled") as? Bool ?? false }
         set { d.set(newValue, forKey: "wakeWordEnabled") }

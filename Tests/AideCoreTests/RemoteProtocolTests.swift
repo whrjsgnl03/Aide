@@ -161,6 +161,7 @@ private let relay = URL(string: "wss://relay.example.dev")!
         #expect(noPerm.contains("화면 기록") || noPerm.contains("Screen Recording"))
         let lid = RemoteScreen.unavailableReason(hasDisplay: false, hasPermission: true) ?? ""
         #expect(lid.contains("뚜껑") || lid.contains("lid"))
+        #expect(lid.contains("파일") || lid.contains("files"))
     }
 
     @Test func seqStartsAboveAnyEarlierConnection() {

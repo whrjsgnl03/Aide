@@ -51,6 +51,8 @@ public final class SessionController: ObservableObject {
 
     /// 폰에서 온 턴의 id (이 동안 맥은 소리·말풍선 없이 조용히 일한다)
     public private(set) var remoteTurnId: String?
+    /// 마지막 턴이 폰 턴이면 끝난 뒤에도 맥 말풍선을 띄우지 않는다 (다음 맥 턴에서 풀림)
+    @Published public private(set) var silentTurn = false
     /// 폰으로 보낼 진행 상황 (상태·답 조각·끝·오류)
     public var onRemoteEvent: ((RemoteMessage) -> Void)?
     private var lastRemoteDelta = ""
@@ -69,6 +71,7 @@ public final class SessionController: ObservableObject {
 
     /// 듣기 시작. 그려 둔 그림은 남긴다 — 그림을 보면서 이어서 묻는 일이 많다 (지우기: ✕ 그림 지우기·Esc·AI 가 clear)
     public func listeningStarted() {
+        silentTurn = false
         speaker.stop()
         interruptIfBusy()
         userText = ""
@@ -78,6 +81,7 @@ public final class SessionController: ObservableObject {
 
     /// ⌥⌘ 텍스트 모드 시작
     public func startTyping() {
+        silentTurn = false
         speaker.stop()
         interruptIfBusy()
         userText = ""
@@ -91,6 +95,7 @@ public final class SessionController: ObservableObject {
 
     /// 로고를 눌러 텍스트 창 열기 — 하던 답은 그대로 둔다
     public func openTextMode() {
+        silentTurn = false
         textMode = true
         if phase == .hidden { phase = .typing }
     }
@@ -149,6 +154,7 @@ public final class SessionController: ObservableObject {
                       remote: String? = nil) {
         interruptIfBusy()   // 답하는 중에 새로 물으면 앞 답은 멈춘다
         remoteTurnId = remote
+        silentTurn = remote != nil
         lastRemoteDelta = ""
         currentTurnTyped = typed
         var t = text.trimmingCharacters(in: .whitespacesAndNewlines)

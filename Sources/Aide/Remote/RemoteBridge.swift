@@ -32,6 +32,7 @@ final class RemoteBridge: ObservableObject {
     private var reconnectWork: DispatchWorkItem?
     private let pathMonitor = NWPathMonitor()
     private var wakeObserver: NSObjectProtocol?
+    private var screenObserver: NSObjectProtocol?
 
     init(session: SessionController, conversations: @escaping () -> ConversationStore) {
         self.session = session
@@ -53,6 +54,9 @@ final class RemoteBridge: ObservableObject {
             DispatchQueue.main.async { self?.reconnectNow() }
         }
         pathMonitor.start(queue: .main)
+        screenObserver = NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.sendMacState() }
+        }
         connect()
     }
 
@@ -60,7 +64,8 @@ final class RemoteBridge: ObservableObject {
         running = false
         pathMonitor.cancel()
         if let o = wakeObserver { NSWorkspace.shared.notificationCenter.removeObserver(o) }
-        wakeObserver = nil
+        if let o = screenObserver { NotificationCenter.default.removeObserver(o) }
+        wakeObserver = nil; screenObserver = nil
         disconnect()
     }
 
@@ -188,7 +193,7 @@ final class RemoteBridge: ObservableObject {
         switch m {
         case .hello:
             send(.history(messages: history()))
-            send(.macState(awake: true, screen: screenAvailableReason() == nil))
+            sendMacState()
             for item in outbox.drain() {
                 switch item {
                 case .message(let msg): send(msg)
@@ -276,6 +281,12 @@ final class RemoteBridge: ObservableObject {
         outbox.enqueueFile(start: start, path: saved.url)
         streamFile(start: start, path: saved.url)
         return true
+    }
+
+    /// 화면이 생기거나 없어질 때(뚜껑 닫기 등) 폰에 알린다
+    private func sendMacState() {
+        guard state.phoneOnline else { return }
+        send(.macState(awake: true, screen: screenAvailableReason() == nil))
     }
 
     private func screenAvailableReason() -> String? {

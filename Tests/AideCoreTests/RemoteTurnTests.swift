@@ -85,4 +85,14 @@ import Testing
         if case .error(let id, _) = events.last { #expect(id == "r5") } else { Issue.record("expected error, got \(String(describing: events.last))") }
         #expect(h.c.remoteTurnId == nil)
     }
+
+    @Test func silentTurnStaysUntilNextLocalTurn() {
+        let h = Harness()
+        _ = h.c.submitRemote(id: "r6", text: "hi", spoken: false)
+        #expect(h.c.silentTurn)
+        h.b.emit(.textDelta("답")); h.b.emit(.turnFinished)
+        #expect(h.c.silentTurn)          // 끝난 뒤에도 맥 말풍선을 띄우지 않게
+        h.c.listeningStarted()
+        #expect(!h.c.silentTurn)
+    }
 }

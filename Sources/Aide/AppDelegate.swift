@@ -225,6 +225,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             print("AIDE_REMOTE_QR \(p.qr)"); fflush(stdout)
         }
         remote.start()
+        RemoteBridgeBox.shared.bridge = remote
+        AwakeKeeper.shared.applySaved()
         orb.isSpeaking = { [weak self] in self?.speaker.isSpeaking ?? false }
         orb.outputLevel = { [weak self] in self?.speaker.outputLevel ?? 0 }
         orb.pointer = { [weak self] in
@@ -759,6 +761,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func refreshBubble() {
         menu.refresh()
+        // 폰에서 온 턴은 맥에 말풍선·물방울을 띄우지 않는다 (에이전트 커서는 그대로)
+        if session.silentTurn, !session.textMode {
+            if bubble.isVisible { bubble.hide(after: nil) }
+            return
+        }
         // 메인 창에서 글로 묻는 중이면 아래 말풍선은 띄우지 않는다 (같은 답이 두 군데 보이지 않게)
         if MainWindow.isKey, !session.textMode, !session.isNotice, session.phase != .listening {
             if bubble.isVisible { bubble.hide(after: nil) }
