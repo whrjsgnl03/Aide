@@ -333,7 +333,9 @@ struct MainView: View {
                         case .chat: ChatPane(model: model, session: model.session, conversations: conversations)
                         case .auto: AutomationPane(model: model)
                         case .activity: ActivityPane(model: model)
-                        case .settings: SettingsPane(model: model)
+                        // AI·언어가 바뀌면 설정 화면을 새로 만든다. 그냥 두면 SwiftUI 가 이 화면만 다시 계산하지 않아
+                        // 메뉴·사이드바로 AGY 로 바꿔도 Claude·Opus 가 남아 보였다 (2026-12-12, --render-main 으로 재현)
+                        case .settings: SettingsPane(model: model).id(AideSettings.provider.rawValue + AppLanguage.current.rawValue)
                         }
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
