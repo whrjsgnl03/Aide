@@ -18,6 +18,7 @@ import app.aide.mobile.protocol.Pairing
 import app.aide.mobile.ui.AideRoot
 import app.aide.mobile.ui.AndroidVoice
 import app.aide.mobile.ui.T
+import kotlinx.coroutines.launch
 
 class MainActivity : FragmentActivity() {
     private val app get() = application as AideApp
@@ -30,7 +31,9 @@ class MainActivity : FragmentActivity() {
         setContent {
             val voice = remember { AndroidVoice(applicationContext) }
             DisposableEffect(Unit) { onDispose { voice.destroy() } }
-            AideRoot(app.repo, app.prefs, app.locked, voice, unlock = ::unlock)
+            AideRoot(app.repo, app.prefs, app.locked, voice, unlock = ::unlock, update = app.update.value?.version) {
+                app.update.value?.let { u -> app.scope.launch { app.updater.downloadAndInstall(u) } }
+            }
         }
     }
 

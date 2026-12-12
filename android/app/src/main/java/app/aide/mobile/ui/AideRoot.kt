@@ -17,7 +17,8 @@ import app.aide.mobile.data.Received
 import app.aide.mobile.data.Remote
 
 @Composable
-fun AideRoot(remote: Remote, prefs: AppPrefs, locked: MutableState<Boolean>, voice: Voice, unlock: () -> Unit) {
+fun AideRoot(remote: Remote, prefs: AppPrefs, locked: MutableState<Boolean>, voice: Voice, unlock: () -> Unit,
+             update: String? = null, onUpdate: () -> Unit = {}) {
     if (locked.value) { LockScreen(unlock); return }
     val state by remote.state.collectAsState()
     LaunchedEffect(remote) {
@@ -33,7 +34,7 @@ fun AideRoot(remote: Remote, prefs: AppPrefs, locked: MutableState<Boolean>, voi
         if (targetState > initialState) slideInVertically { it } togetherWith slideOutVertically { -it / 3 }
         else slideInVertically { -it / 3 } togetherWith slideOutVertically { it }
     }, label = "page") { p ->
-        if (p == 0) VoiceScreen(remote, voice) { kb -> keyboard = kb; page = 1 }
+        if (p == 0) VoiceScreen(remote, voice, update, onUpdate) { kb -> keyboard = kb; page = 1 }
         else ChatScreen(remote, voice, prefs, keyboard) { page = 0; keyboard = false }
     }
 }

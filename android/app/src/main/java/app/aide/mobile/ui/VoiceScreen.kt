@@ -33,7 +33,7 @@ import app.aide.mobile.data.Remote
 
 /** B 화면 (처음 화면): 컴패니언을 길게 눌러 말하기. 위로 밀면 대화. */
 @Composable
-fun VoiceScreen(remote: Remote, voice: Voice, onOpenChat: (keyboard: Boolean) -> Unit) {
+fun VoiceScreen(remote: Remote, voice: Voice, update: String? = null, onUpdate: () -> Unit = {}, onOpenChat: (keyboard: Boolean) -> Unit) {
     val state by remote.state.collectAsState()
     val chat by remote.chat.collectAsState()
     val listening by voice.listening.collectAsState()
@@ -56,6 +56,10 @@ fun VoiceScreen(remote: Remote, voice: Voice, onOpenChat: (keyboard: Boolean) ->
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         StatusLine(state, Modifier.fillMaxWidth())
+        if (update != null) {
+            Spacer(Modifier.height(10.dp))
+            Pill(T("새 버전 $update · 업데이트", "New version $update · Update"), Modifier.fillMaxWidth(), filled = true, onClick = onUpdate)
+        }
         Spacer(Modifier.weight(1f))
         Companion(
             Modifier.size(190.dp).testTag("companion").holdToTalk(voice, onText = { remote.ask(it, spoken = true) }),

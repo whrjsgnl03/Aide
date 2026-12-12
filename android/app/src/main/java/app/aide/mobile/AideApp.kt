@@ -14,8 +14,18 @@ import app.aide.mobile.ui.T
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import app.aide.mobile.update.ApkUpdate
+import app.aide.mobile.update.UpdateChecker
 
 class AideApp : Application() {
+    private var lastUpdateCheck = 0L
+    private fun checkUpdate() {
+        if (BuildConfig.DEBUG || SystemClock.elapsedRealtime() - lastUpdateCheck < 24 * 3600_000 && lastUpdateCheck > 0) return
+        lastUpdateCheck = SystemClock.elapsedRealtime()
+        scope.launch { updater.check(BuildConfig.VERSION_NAME)?.let { update.value = it } }
+    }
+
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     lateinit var repo: RemoteRepository
         private set
@@ -23,6 +33,9 @@ class AideApp : Application() {
         private set
     /** 처음 켤 때와 5분 넘게 밖에 있다 돌아올 때 잠근다 */
     val locked = mutableStateOf(false)
+    /** 새 폰 앱 버전 (하루 한 번 확인) */
+    val update = mutableStateOf<ApkUpdate?>(null)
+    val updater by lazy { UpdateChecker(this) }
     private var backgroundAt = 0L
 
     override fun onCreate() {
@@ -40,6 +53,7 @@ class AideApp : Application() {
             override fun onStart(owner: LifecycleOwner) {
                 if (prefs.lock.value && backgroundAt > 0 && SystemClock.elapsedRealtime() - backgroundAt > 5 * 60_000) locked.value = true
                 repo.start()
+                checkUpdate()
             }
             override fun onStop(owner: LifecycleOwner) {
                 backgroundAt = SystemClock.elapsedRealtime()
