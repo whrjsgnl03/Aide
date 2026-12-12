@@ -9,6 +9,7 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import app.aide.mobile.data.KeystoreSecretStore
 import app.aide.mobile.data.RemoteRepository
 import app.aide.mobile.net.RelayClient
+import app.aide.mobile.push.Push
 import app.aide.mobile.ui.AppPrefs
 import app.aide.mobile.ui.T
 import kotlinx.coroutines.CoroutineScope
@@ -47,7 +48,9 @@ class AideApp : Application() {
         locked.value = prefs.lock.value
         RemoteRepository.BUSY_TEXT = T("맥이 다른 일을 하는 중이에요. 잠시 뒤에 다시 물어봐 주세요.", "Your Mac is busy with something else. Try again in a moment.")
         RemoteRepository.OFFLINE_TEXT = T("맥에 연결되지 않았어요.", "Not connected to your Mac.")
-        repo = RemoteRepository(scope, RelayClient(), KeystoreSecretStore(this), cacheDir, filesDir)
+        repo = RemoteRepository(scope, RelayClient(), KeystoreSecretStore(this), cacheDir, filesDir, pushToken = { Push.token(this) })
+        Push.onToken = { repo.pushTokenChanged() }
+        Push.init(this)
         // 앱이 앞에 있을 때만 연결 (밖에선 푸시가 깨운다)
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onStart(owner: LifecycleOwner) {

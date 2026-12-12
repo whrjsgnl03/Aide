@@ -1,6 +1,13 @@
 package app.aide.mobile
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.lifecycle.lifecycleScope
+import app.aide.mobile.data.ConnState
+import app.aide.mobile.push.Push
+import kotlinx.coroutines.flow.first
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.compose.setContent
@@ -23,17 +30,32 @@ import kotlinx.coroutines.launch
 class MainActivity : FragmentActivity() {
     private val app get() = application as AideApp
     private var prompting = false
+    private val askNotify = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         handleLink(intent)
+        askNotificationsOnceConnected()
         setContent {
             val voice = remember { AndroidVoice(applicationContext) }
             DisposableEffect(Unit) { onDispose { voice.destroy() } }
             AideRoot(app.repo, app.prefs, app.locked, voice, unlock = ::unlock, update = app.update.value?.version) {
                 app.update.value?.let { u -> app.scope.launch { app.updater.downloadAndInstall(u) } }
             }
+        }
+    }
+
+    /** 짝지은 뒤 처음 연결되면 한 번만 알림 허락을 묻는다 (안드로이드 13+, 푸시가 켜진 빌드만) */
+    private fun askNotificationsOnceConnected() {
+        if (!Push.enabled || Build.VERSION.SDK_INT < 33) return
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return
+        val sp = getSharedPreferences("aide-push", MODE_PRIVATE)
+        if (sp.getBoolean("asked", false)) return
+        lifecycleScope.launch {
+            app.repo.state.first { it is ConnState.Connected }
+            sp.edit().putBoolean("asked", true).apply()
+            askNotify.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
 

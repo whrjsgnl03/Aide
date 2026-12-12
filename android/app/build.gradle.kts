@@ -6,6 +6,27 @@ val keyProps = Properties().apply {
     if (f.exists()) f.inputStream().use { load(it) }
 }
 
+/**
+ * 푸시(FCM) 설정: app/google-services.json 이 있으면 그 값을 BuildConfig 에 넣는다 (git 에 안 넣음).
+ * google-services 플러그인은 파일이 없으면 빌드가 깨져서 안 쓴다 — 없으면 푸시만 꺼진 앱이 된다.
+ */
+val fcm: Map<String, String> = run {
+    val f = file("google-services.json")
+    if (!f.exists()) return@run emptyMap()
+    @Suppress("UNCHECKED_CAST")
+    val j = groovy.json.JsonSlurper().parse(f) as Map<String, Any?>
+    val info = j["project_info"] as Map<String, Any?>
+    val client = (j["client"] as List<Map<String, Any?>>).first {
+        ((it["client_info"] as Map<String, Any?>)["android_client_info"] as Map<String, Any?>)["package_name"] == "app.aide.mobile"
+    }
+    mapOf(
+        "FCM_PROJECT_ID" to info["project_id"].toString(),
+        "FCM_SENDER_ID" to info["project_number"].toString(),
+        "FCM_APP_ID" to (client["client_info"] as Map<String, Any?>)["mobilesdk_app_id"].toString(),
+        "FCM_API_KEY" to ((client["api_key"] as List<Map<String, Any?>>).first()["current_key"]).toString(),
+    )
+}
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -23,6 +44,8 @@ android {
         versionCode = 1
         versionName = "0.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        for (k in listOf("FCM_PROJECT_ID", "FCM_SENDER_ID", "FCM_APP_ID", "FCM_API_KEY"))
+            buildConfigField("String", k, "\"${fcm[k] ?: ""}\"")
     }
     signingConfigs {
         if (keyProps.isNotEmpty()) create("release") {
@@ -63,6 +86,8 @@ dependencies {
     implementation(libs.camera.view)
     implementation(libs.mlkit.barcode)
     implementation(libs.androidx.biometric)
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.messaging)
     implementation("androidx.concurrent:concurrent-futures-ktx:1.2.0")   // 테스트 라이브러리와 버전 맞춤
     testImplementation(libs.junit)
     testImplementation(libs.mockwebserver)

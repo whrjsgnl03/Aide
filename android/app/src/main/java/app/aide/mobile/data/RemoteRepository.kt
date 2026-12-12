@@ -21,7 +21,8 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
-import org.json.JSONObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.JsonObject
 import java.io.File
 import java.security.MessageDigest
 import java.util.UUID
@@ -60,7 +61,7 @@ class RemoteRepository(
     private val store: SecretStore,
     private val cacheDir: File,
     private val filesDir: File,
-    /** FCM 토큰 + 언어 ("ko"/"en") — 없으면 null (Task 10 에서 연결) */
+    /** FCM 토큰 + 언어 ("ko"/"en") — 없으면 null (Firebase 설정이 없는 빌드) */
     private val pushToken: () -> Pair<String, String>? = { null },
     private val now: () -> Long = System::currentTimeMillis,
 ) : Remote {
@@ -107,6 +108,15 @@ class RemoteRepository(
         conn?.close(); conn = null
     }
 
+    /** FCM 토큰이 연결 뒤에 왔을 때 (짝짓기 직후 첫 연결은 대개 토큰보다 빠르다) — 바로 릴레이에 알린다 */
+    fun pushTokenChanged() {
+        if (_state.value is ConnState.Connected) conn?.let(::sendPushToken)
+    }
+
+    private fun sendPushToken(c: RelayClient.Connection) {
+        pushToken()?.let { (token, lang) -> c.sendText(JsonObject(mapOf("relay" to JsonPrimitive("fcm"), "token" to JsonPrimitive(token), "lang" to JsonPrimitive(lang))).toString()) }
+    }
+
     private fun connect(p: Pairing) {
         if (_state.value !is ConnState.Connected) _state.value = ConnState.Connecting
         seq = Seq(now()); replay = ReplayGuard()   // 맥도 새 연결마다 더 큰 번호로 시작한다
@@ -114,9 +124,7 @@ class RemoteRepository(
         me = client.connect(p, object : RelayClient.Events {
             override fun onOpen() {
                 backoff = 1000L
-                pushToken()?.let { (token, lang) ->
-                    me?.sendText(JSONObject(mapOf("relay" to "fcm", "token" to token, "lang" to lang)).toString())
-                }
+                me?.let(::sendPushToken)
                 me?.sendText("""{"relay":"presence"}""")
                 sendOn(me, Msg.Hello())
                 _state.update { (it as? ConnState.Connected) ?: ConnState.Connected(false, null, true) }

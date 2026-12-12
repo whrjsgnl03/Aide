@@ -92,6 +92,32 @@ class RemoteRepositoryTest {
         assertTrue(mac.take() is Msg.Hello)
     }
 
+    @Test fun sendsPushTokenFirstWhenKnown() = runBlocking {
+        val mac = FakeMac(); server.enqueue(MockResponse().withWebSocketUpgrade(mac))
+        val r = RemoteRepository(scope, RelayClient(), store, tmp.newFolder("cache"), tmp.newFolder("files"), pushToken = { "tok-1" to "ko" })
+        r.start()
+        val first = obj(mac.texts.poll(5, TimeUnit.SECONDS)!!)
+        assertEquals("fcm", first["relay"]); assertEquals("tok-1", first["token"]); assertEquals("ko", first["lang"])
+        assertEquals("""{"relay":"presence"}""", mac.texts.poll(5, TimeUnit.SECONDS))
+    }
+
+    @Test fun sendsPushTokenThatArrivesAfterConnect() = runBlocking {
+        val mac = FakeMac(); server.enqueue(MockResponse().withWebSocketUpgrade(mac))
+        var token: Pair<String, String>? = null
+        val r = RemoteRepository(scope, RelayClient(), store, tmp.newFolder("cache"), tmp.newFolder("files"), pushToken = { token })
+        r.start()
+        assertEquals("""{"relay":"presence"}""", mac.texts.poll(5, TimeUnit.SECONDS))
+        assertTrue(mac.take() is Msg.Hello)
+        token = "tok-2" to "en"
+        r.pushTokenChanged()
+        val sent = obj(mac.texts.poll(5, TimeUnit.SECONDS)!!)
+        assertEquals("tok-2", sent["token"]); assertEquals("en", sent["lang"])
+    }
+
+    private fun obj(s: String): Map<String, String> =
+        kotlinx.serialization.json.Json.parseToJsonElement(s).let { it as kotlinx.serialization.json.JsonObject }
+            .mapValues { (it.value as kotlinx.serialization.json.JsonPrimitive).content }
+
     @Test fun ackSentAfterDone() = runBlocking {
         val mac = FakeMac(); server.enqueue(MockResponse().withWebSocketUpgrade(mac))
         val r = repo(); r.start()

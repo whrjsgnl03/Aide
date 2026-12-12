@@ -34,6 +34,8 @@ camera-lifecycle = { group = "androidx.camera", name = "camera-lifecycle", versi
 camera-view = { group = "androidx.camera", name = "camera-view", version.ref = "camerax" }
 mlkit-barcode = { group = "com.google.mlkit", name = "barcode-scanning", version = "17.3.0" }
 
+firebase-bom = { group = "com.google.firebase", name = "firebase-bom", version = "35.3.0" }
+firebase-messaging = { group = "com.google.firebase", name = "firebase-messaging" }
 androidx-biometric = { group = "androidx.biometric", name = "biometric", version = "1.4.0" }
 androidx-compose-ui-test-junit4 = { group = "androidx.compose.ui", name = "ui-test-junit4" }
 androidx-compose-ui-test-manifest = { group = "androidx.compose.ui", name = "ui-test-manifest" }
