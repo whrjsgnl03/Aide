@@ -25,7 +25,7 @@ A voice assistant in your macOS menu bar — powered by the AI subscription you 
 
 Hold <kbd>⌥</kbd> anywhere on your Mac and speak. Aide looks at the window in front of you, answers aloud, and clicks, types, or draws right on your screen to get it done.
 
-It runs directly on your existing **Claude Code**, **OpenAI Codex**, or **Google Antigravity** subscription — no API keys, no per-request billing, and no third-party server.
+It runs directly on your existing **Claude Code**, **OpenAI Codex**, or **Google Antigravity** subscription — no API keys, no per-request billing, and no server that sees your questions.
 
 ---
 
@@ -123,11 +123,22 @@ It runs directly on your existing **Claude Code**, **OpenAI Codex**, or **Google
 **Things to try:**
 > *"What's on my screen?"* · *"Summarize this Chrome tab in 3 lines."* · *"Circle the settings button."* · *"Rename these files by date."* · *"Draw how a TCP handshake works."*
 
+### From your phone (Android)
+
+Control the Mac at home from your Android phone while you're out: talk or type, see its screen, and receive files it sends you (PDFs, photos… up to 100 MB). You get a notification when the work is done.
+
+1. Get `Aide-android-<version>.apk` from the [website](https://aide-mauve.vercel.app/#android) or GitHub Releases *(Android 10+)*.
+2. Scan the QR in Aide › Settings › **Phone** on your Mac. No account, no login.
+3. Before you head out, turn on **Away mode** there so the Mac doesn't fall asleep.
+
+> [!NOTE]
+> Everything between your Mac and phone is **end-to-end encrypted** (AES-GCM, the key only travels in the QR), so the relay in the middle (Cloudflare Workers) can't read it. A sleeping or shut-down Mac can't be woken. There's no iPhone app yet.
+
 ---
 
 ## Privacy & Updates
 
-- **No backend server** — Speech recognition runs on-device via Apple `SFSpeechRecognizer`, and the built-in Supertonic 3 voice runs 100% offline.
+- **No server collecting your data** — only the phone connection goes through a relay, end-to-end encrypted (it can't read anything). Speech recognition runs on-device via Apple `SFSpeechRecognizer`, and the built-in Supertonic 3 voice runs 100% offline.
 - **Direct to your AI only** — Your prompt and screen context (Accessibility snapshot, or screenshot when needed) go solely to the AI CLI you chose (`claude` / `codex` / `agy`).
 - **Local-only Chrome bridge** — The extension connects exclusively on `127.0.0.1` with a random per-install secret token (`0600`).
 - **Keychain storage** — Optional Gemini / OpenAI voice keys live in the macOS Keychain, never in plaintext files.

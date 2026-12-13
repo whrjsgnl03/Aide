@@ -80,7 +80,9 @@ Aide는 사용자가 직접 만든 **macOS 메뉴바 음성 비서**다. "자비
 │   ├── ChromeExtension/          Chrome 확장 원본 (manifest.json, background.js)
 │   └── logo/                     로고 컨셉·원본
 ├── Sources/AideCore/             UI 없는 로직 (전부 테스트 가능하게)
-└── Sources/Aide/                 앱 (AppKit/SwiftUI, 오디오, 화면)
+├── Sources/Aide/                 앱 (AppKit/SwiftUI, 오디오, 화면)
+├── android/                      안드로이드 폰 앱 (§8.14, Kotlin·Compose, Gradle)
+└── relay/                        폰↔맥 중계 서버 (§8.14, Cloudflare Workers + Durable Objects, TypeScript)
 ```
 
 ### AideCore (로직)
@@ -130,6 +132,7 @@ Aide는 사용자가 직접 만든 **macOS 메뉴바 음성 비서**다. "자비
 | `Keychain.swift` | 키 저장/읽기 — **`/usr/bin/security` CLI로만** (§9) |
 | `Connections.swift` | CLI 연결 테스트 |
 | `MainWindow.swift` | **메인 창** (§8.13): 대화 / 루틴·예약 / 한 일 / 설정, `--render-main` 스냅숏 |
+| `Remote/RemoteBridge.swift`, `Remote/AwakeKeeper.swift`, `Remote/RemoteSettingsView.swift` | **폰 원격** (§8.14): 중계 서버 연결·폰 질문 받기·화면/파일 보내기, 밖에서 쓰기(잠들지 않게)·뚜껑 닫아도 깨어 있기, 설정 › 폰 연결 (QR) |
 | `TextAnchor.swift` | 그림 `find`: `NativeScreenCapture` 로 주 화면을 찍어 Vision 글자 인식 → 글자 상자 (§8.4) |
 | `BuiltInMicCapture.swift` | 호출어용 **내장 마이크 직접 열기**(AVCaptureSession, 장치 지정) — 블루투스 이어폰이 통화 모드로 안 바뀌게 (§11) |
 | `ScreenGrab.swift`, `Drawing.swift`, `HotkeyMonitor.swift`, `Permissions.swift`, `AideLog.swift` | 질문 프리-스냅샷·선택 글 읽기, 화면 그림, 단축키, 권한, 로그 |
@@ -400,6 +403,17 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
 - **메뉴바 아이콘 켜고 끄기** (`AideSettings.showMenuBarIcon`, 기본 켜짐): 메인 창 › 설정 › 부르는 법 의 스위치, 또는 메뉴 › "메뉴바에서 숨기기"(누르면 숨기고 메인 창 설정을 바로 연다). 끄면 `statusItem.isVisible = false` + 활성화 정책 `.regular`(Dock 에 보임) — 켤 때부터(`main.swift`) 그렇게 시작하고, 메인 창을 닫아도 `.accessory` 로 안 돌아간다. Dock 아이콘 누르기 = `applicationShouldHandleReopen` → 메인 창. ⌥·⌥⌘·호출어는 아이콘과 상관없이 그대로 된다.
 - `MainModel` 이 1.5초마다 파일·상태를 다시 읽는다(창 열린 동안만).
 - 모양 확인: `.build/debug/Aide --render-main out.png [chat|auto|activity|settings] [ko|en] [--sample]` — 화면 밖 창을 찍는다(사용자 화면에 안 뜸, 포커스 안 뺏음). `--sample` 은 루틴·예약·한 일 예시를 메모리에만 넣는다(**진짜 파일을 건드리지 말 것** — 설치된 Aide 가 읽는다). 끝나면 `defaults delete Aide appLanguage`.
+
+### 8.14 폰 원격 — 안드로이드 앱 + 중계 서버 (2026-12-12~)
+- **왜**: 밖에서 집 맥의 Aide 를 폰으로 부리기. 설계 `docs/superpowers/specs/2026-12-11-aide-mobile-remote-design.md`, 계획 `docs/superpowers/plans/2026-12-11-aide-mobile-remote.md`. 원칙: 끝까지 암호화, QR 한 번, 로그인 없음.
+- **구조**: `[폰 앱] ⇄ wss ⇄ [중계 aide-relay.aide-remote.workers.dev (Durable Object 방 하나 = 짝 하나)] ⇄ wss ⇄ [맥 RemoteBridge → SessionController]`. 중계는 암호문만 넘긴다(+ presence·fcm·notify 같은 평문 제어 글).
+- **암호**: QR `aide://pair?k=<32바이트 비밀>&r=<중계 주소>` → HKDF-SHA256(salt "aide-remote-v1", info room/mac/phone/key) → 방 id·맥 토큰·폰 토큰·AES-GCM 열쇠. 프레임 `[보낸 쪽 1][순번 BE 8][nonce 12][암호문+태그]`, 앞 9바이트는 AAD. 순번은 연결마다 `ms<<10` 부터 + 되풀이 막기(`RemoteReplayGuard`). 메시지 JSON 은 `"t"` 로 구분, 키 정렬(스위프트·코틀린 바이트까지 같게 — 공용 벡터 `Tests/AideCoreTests/Fixtures/remote-vectors.json`). 파일은 180KB 조각, 한 프레임 256KB, 파일 하나 100MB 까지.
+- **중계**: 첫 접속 토큰을 해시로 기억(TOFU), 같은 역할이 새로 붙으면 옛 연결을 4000 으로 끊음, 짝이 붙거나 떨어지면 presence 를 상대에게 밀어 줌. 맥이 `notify` 를 보냈는데 폰이 안 붙어 있으면 FCM 푸시("Aide · 작업이 끝났어요"). 비밀 `FCM_SERVICE_ACCOUNT`(wrangler secret, 원본 `~/.aide-android/fcm-service-account.json` 0600 — **커밋·출력 금지**). 배포: `cd relay && npx wrangler deploy`. workers.dev 이름은 이메일이 안 드러나게 `aide-remote` 로 바꿨다(2026-12-13).
+- **맥**: `RemoteBridge` — URLSessionWebSocketTask, 25초 핑, 끊기면 점점 늘려 다시, 네트워크·잠 깨기 감지. hello 받으면 대화 기록 + 맥 상태 + 못 받은 것(outbox) 다시 보냄. 폰 질문은 `session.submitRemote`(바쁘면 busy), **폰 턴은 맥에서 소리·말풍선 없음**(`silentTurn`). 화면 사진 JPEG 0.7·긴 변 2000px. AI 도구 `aide_send_to_phone`(aide-chrome 도우미 안) → 파일 보내기. 짝 정보는 키체인 `aide-remote`(개발용 `aide-remote-dev`) 계정 `pairing`, `/usr/bin/security` 로만. 개발 훅: `AIDE_RELAY=ws://127.0.0.1:8787`(로컬 `npx wrangler dev`), `AIDE_REMOTE_PAIR=1`(짝짓기 QR 을 stdout 에만 — 로그에 남기지 말 것).
+- **⚠ AGY**: 도구를 실행 인자로 못 받아 전역 설정이 **설치된 Aide** 를 가리킨다 → `aide_send_to_phone` 은 이 기능이 든 정식 Aide 를 설치해야 AGY 에 보인다(개발 시험은 Claude 로).
+- **안드로이드** (`android/`, 패키지 `app.aide.mobile`, minSdk 29·targetSdk 37, AGP 9.5.1·Kotlin 2.2.10·Compose): `protocol/`(Pairing·Crypto·Chunker·Message), `net/RelayClient`(OkHttp), `data/RemoteRepository`(연결 상태·대화·파일 받기·ack), `data/SecretStore`(Keystore AES-GCM), `ui/`(음성 화면·채팅·QR 스캔 CameraX+ML Kit·잠금 BiometricPrompt·`T(한, 영)`), `push/`(FCM), `update/UpdateChecker`(Release 의 `Aide-android-<버전>.apk`). 앱이 앞에 있을 때만 연결, 밖에선 푸시가 깨움. 개발용 딥링크 `aide://pair?…`(debug 빌드만, 카메라 없이 에뮬레이터 짝짓기).
+- **푸시 설정**: `android/app/google-services.json`(Firebase 프로젝트 `aide-a262b`, git 무시)이 있으면 Gradle 이 값을 BuildConfig 로 넣고 `Push.init` 이 Firebase 를 직접 켠다. **google-services 플러그인은 안 쓴다**(파일 없으면 빌드가 깨져서) — 없으면 푸시만 꺼진 앱.
+- **빌드·시험**: `JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"`, `cd android && ./gradlew :app:testDebugUnitTest`(17개) / `:app:connectedDebugAndroidTest`(5개, 에뮬레이터 `Pixel_4` 를 `-no-window` 로). 중계 `cd relay && npx vitest run`(9개). 가짜 폰 `node relay/test/phone-stub.mjs "<QR>" "질문" [screenshot|file-ask]`(첫 글자 시간·왕복 시간 출력). 정식 APK: `scripts/release-android.sh`(서명 키 `~/.aide-android/`, 처음 실행 때 만듦 — **잃으면 업데이트 불가, 백업**), `--upload` 는 시킬 때만(지금 맥 Release 에 APK 를 붙임 — 따로 Release 를 만들면 맥 자동 업데이트의 latest 가 바뀌어 안 됨).
 
 ## 9. 보안·비밀 정보
 
@@ -789,3 +803,6 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
 
 ### 2026-12-11 (Claude Opus 5.5)
 65. **AGENTS.md 다시 대조** (사용자: "지금 AGENT.md 다시 확인해봐"): 12-07 이후 Gemini 커밋(v1.2.1~1.3.2)과 코드 대조. 내 #63·#64(그림 유지, 호출어 내장 마이크 직접)는 코드에 그대로 남아 있음 — Gemini 가 `checkPlayback` 가드 정리·`BuiltInMicCapture` 형식 캐시만 보탬(동작 같음). 문서 고침: 머리말 날짜, §3 번호 순서(9·10), §5 파일 표에 `TextMatch`·`TextAnchor`·`BuiltInMicCapture`·ObjCCatch 추가, §8.4 `find` 캡처가 `cua-driver` → `NativeScreenCapture` 로 바뀐 것, §8.5 큰 화면은 `AideCompanion` 이라는 안내, §8.9 설정 도우미 단계(`cua-driver` 단계 없음·화면 기록 선택)와 디자인, §12-5 완료 표시, §14 12-10 #4 에 빠진 결과(릴리스·설치 버전). 코드 변경 없음.
+
+### 2026-12-13 (Claude Opus 5.5)
+68. **폰 원격 (안드로이드 앱 + 중계 서버)** — 계획 Task 1~10, 구조는 §8.14 (사용자: 밖에서 폰으로 맥 Aide 부리기, 끝까지 암호화·QR 한 번·로그인 없음). 브랜치 `feature/mobile-remote`(작업 트리 `~/Developer/Aide-mobile`). 마지막 단계에서 한 것: FCM 푸시(설정 파일 없는 빌드도 되게 플러그인 없이), 연결 뒤에 온 토큰도 바로 보내기, 앱 아이콘(없었음), 중계 배포 + 이름 `aide-remote` 로 바꿈, 맥 기본 주소, 사이트 `#android` 구역(맥 설정의 'APK 받기' 링크가 가리키던 곳이 없었음)·README 폰 앱 항목, 사이트·README 의 "서버 없음" 문구를 "내 정보를 모으는 서버 없음 + 폰 연결만 암호화 중계"로 고침, 설정 그룹 이름 "폰 연결 · Phone" → "폰 연결". 검증(배포된 중계로, Aide Dev + 가짜 폰 + 에뮬레이터): 중계 왕복 약 0.3초, 질문 뒤 첫 글자 2.8~3.4초(AGY), 화면 사진 130KB 1.3초·sha 일치, `aide_send_to_phone` PDF sha 일치(Claude), 101MB → AI 가 100MB 제한 안내, 맥이 바쁘면 busy, 앱을 밖에 두면 "Aide · 작업이 끝났어요" 알림 → 누르면 앱·답 한 번만. 테스트: 스위프트 342, 안드로이드 단위 17·화면 5, 중계 9. 미확인: 사용자 갤럭시 실기기(LTE)에서 설치·짝짓기·시키기, 뚜껑 닫아도 깨어 있기(관리자 암호 창 — 시험 안 함), 정식 APK 서명·업로드(아직 안 함).

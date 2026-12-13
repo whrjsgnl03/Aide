@@ -648,6 +648,31 @@
   </div>
 </div></section>
 
+<section id="android"><div class="glass panel install">
+  <div>
+    <h2 data-t="a.title">밖에서는 폰으로 시켜요</h2>
+    <p class="sub" data-t="a.sub">안드로이드 폰으로 집에 있는 맥에 말하거나 글로 시켜요. 맥 화면을 보고, 맥이 보낸 파일도 받아요.</p>
+    <ol class="steps">
+      <li><div><b data-t="a.1t">앱 받기</b><span data-t="a.1p">아래 버튼으로 APK 를 받아 설치해요. 처음 한 번 “출처를 알 수 없는 앱” 허용이 필요해요.</span></div></li>
+      <li><div><b data-t="a.2t">QR 한 번 찍기</b><span data-t="a.2p">맥 Aide › 설정 › 폰 연결의 QR 을 폰 앱으로 찍으면 끝. 로그인은 없어요.</span></div></li>
+      <li><div><b data-t="a.3t">그대로 시키기</b><span data-t="a.3p">일이 끝나면 폰에 알림이 와요. 밖에 나갈 땐 맥 설정의 “밖에서 쓰기”를 켜 두면 맥이 잠들지 않아요.</span></div></li>
+    </ol>
+    <div class="cta">
+      <a class="download glass" id="apk" href="https://github.com/whrjsgnl03/Aide/releases/latest">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 19h16"/></svg>
+        <span><span data-t="a.dl">Android 앱 받기 (APK)</span> <span class="meta" id="apkmeta"></span></span>
+      </a>
+    </div>
+  </div>
+  <div>
+    <ul class="plain">
+      <li data-t="a.n1"><b>끝까지 암호화</b> — 맥과 폰만 아는 열쇠로 잠가서 보내요. 가운데 중계 서버는 내용을 볼 수 없어요.</li>
+      <li data-t="a.n2"><b>맥이 켜져 있어야 해요</b> — 잠들었거나 꺼진 맥은 깨울 수 없어요. 그때는 앱이 마지막 연결 시각을 알려 줘요.</li>
+      <li data-t="a.n3"><b>안드로이드 10 이상</b>. 아이폰 앱은 아직 없어요.</li>
+    </ul>
+  </div>
+</div></section>
+
 <section id="need"><div class="glass panel twocol">
   <div>
     <h2 data-t="n.title">필요한 것</h2>
@@ -665,7 +690,7 @@
       <li data-t="p.2"><b>손쉬운 사용</b> — 별도 도구 없이 앱 화면을 초고속으로 읽고, 내 마우스를 뺏지 않고 뒤에서 눌러요.</li>
       <li data-t="p.3"><b>화면 기록 (선택)</b> — 사진·차트를 보거나 화면 글자 위에 그림을 그릴 때만 필요해요. 질문과 화면 정보는 <b>내가 고른 AI에만</b> 가요.</li>
       <li data-t="p.4"><b>되돌릴 수 없는 일은 먼저 물어봐요</b> — 결제, 메시지·메일 보내기, 영구 삭제, 제출. <b>Esc</b>를 누르면 바로 멈춰요.</li>
-      <li data-t="p.5"><b>서버가 없어요.</b> API 키는 맥 키체인에만. 코드는 GitHub에 전부 공개돼 있어요.</li>
+      <li data-t="p.5"><b>내 정보를 모으는 서버가 없어요.</b> API 키는 맥 키체인에만. 폰 연결을 켤 때만 끝까지 암호화된 중계 서버를 거쳐요. 코드는 GitHub에 전부 공개돼 있어요.</li>
       <li data-t="p.6"><b>서명</b> — 개발자가 직접 만든 인증서로 서명돼 있어요. Apple 공증은 아직이라 처음 한 번 “그래도 열기”가 필요해요.</li>
     </ul>
   </div>
@@ -766,7 +791,15 @@ const EN = {
   "p.2": "<b>Accessibility</b> — reads and clicks apps in the background without extra drivers or stealing your mouse.",
   "p.3": "<b>Screen recording (optional)</b> — needed only for images/charts or drawing on screen text. Questions and screen context go <b>only to the AI you chose</b>.",
   "p.4": "<b>It asks before anything you can't undo</b> — paying, sending messages or email, permanent deletes, submitting. Press <b>Esc</b> to stop it instantly.",
-  "p.5": "<b>No server.</b> API keys stay in the macOS Keychain. All the code is public on GitHub.",
+  "p.5": "<b>No server collecting your data.</b> API keys stay in the macOS Keychain. Only the phone connection goes through a relay, end-to-end encrypted. All the code is public on GitHub.",
+  "a.title": "Away from your Mac? Use your phone", "a.sub": "Talk or type to the Mac at home from your Android phone. See its screen and get files it sends you.",
+  "a.1t": "Get the app", "a.1p": "Download the APK below and install it. Android asks once to allow installs from this source.",
+  "a.2t": "Scan the QR once", "a.2p": "Scan the QR in Aide › Settings › Phone on your Mac. No account, no login.",
+  "a.3t": "Just ask", "a.3p": "You get a notification when the work is done. Turn on “Away mode” in the Mac's settings so it doesn't fall asleep while you're out.",
+  "a.dl": "Get the Android app (APK)",
+  "a.n1": "<b>End-to-end encrypted</b> — locked with a key only your Mac and phone know. The relay in the middle can't read anything.",
+  "a.n2": "<b>Your Mac has to be on</b> — a sleeping or shut-down Mac can't be woken. The app then shows when it was last seen.",
+  "a.n3": "<b>Android 10 or later</b>. There's no iPhone app yet.",
   "p.6": "<b>Signing</b> — signed with the developer's own certificate. Not notarized by Apple yet, so you click “Open Anyway” once.",
   "q.title": "Questions",
   "q.1q": "Is it really free?", "q.1a": "Aide is free and open source (MIT). It uses the Claude, ChatGPT or Google subscription you already pay for. Gemini or OpenAI voices cost only their API fees.",
@@ -848,6 +881,13 @@ fetch("https://api.github.com/repos/whrjsgnl03/Aide/releases?per_page=10", { hea
     release = asset ? { url: asset.browser_download_url, version: j.tag_name.replace(/^v/, ""),
                         size: Math.round(asset.size / 1e6) + " MB" } : null;
     showRelease();
+    // 안드로이드 앱: 최신 정식 Release 에 붙은 Aide-android-<버전>.apk (없으면 Releases 페이지로)
+    const apk = j && (j.assets || []).find(a => /^Aide-android-[\d.]+\.apk$/.test(a.name));
+    const el = document.getElementById("apk");
+    if (apk && el) {
+      el.href = apk.browser_download_url; el.setAttribute("download", apk.name);
+      document.getElementById("apkmeta").textContent = `· v${apk.name.replace(/^Aide-android-|\.apk$/g, "")} · ${Math.round(apk.size / 1e6)} MB`;
+    }
   })
   .catch(() => { release = undefined; showRelease(); });   // 확인 실패 → 기본 링크(Releases 페이지) 그대로
 

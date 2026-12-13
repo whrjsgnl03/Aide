@@ -883,7 +883,7 @@ struct SettingsPane: View {
                 group(L("AI", "AI")) { aiRows }
                 group(L("목소리", "Voice")) { voiceRows }
                 group(L("부르는 법 · 언어", "Calling · Language")) { callRows }
-                group(L("폰 연결 · Phone", "Phone")) { RemoteSettingsRows(bridge: RemoteBridgeBox.shared) }
+                group(L("폰 연결", "Phone")) { RemoteSettingsRows(bridge: RemoteBridgeBox.shared) }
                 group(L("연결 · 권한", "Connections · Permissions")) { permissionRows }
                 group(L("업데이트", "Updates")) { updateRows }
             }
