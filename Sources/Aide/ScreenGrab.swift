@@ -15,6 +15,8 @@ final class ScreenGrab {
 
     func start(pid: Int32?, windowId: Int?) {
         cancel()
+        // Aide 자기 창이 맨 앞이면 읽지 않는다 — 뒤 스레드에서 자기 AX 를 읽으면 앱이 멈춘다 (OwnProcess)
+        let pid = OwnProcess.externalTarget(pid)
         startSelection(pid: pid)
         startPreSnapshot(pid: pid, windowId: windowId)
     }
