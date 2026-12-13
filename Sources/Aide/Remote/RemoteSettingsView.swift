@@ -49,8 +49,7 @@ struct RemoteSettingsRows: View {
                       lidError ? L("설치하지 못했어요. 다시 켜면 관리자 암호를 다시 물어요.", "Couldn't install. Turn on again to retry the admin prompt.")
                                : L("처음 한 번 관리자 암호를 물어요. 뚜껑이 닫혀 있으면 화면 사진은 못 찍어요.", "Asks for an admin password once. With the lid closed there's no screen to capture."),
                       isOn: Binding(get: { AideSettings.lidAwake }, set: { on in
-                          lidError = !AwakeKeeper.shared.setLidAwake(on) && on
-                          tick += 1
+                          AwakeKeeper.shared.setLidAwake(on) { ok in lidError = !ok && on; tick += 1 }
                       }), last: true)
         }
     }

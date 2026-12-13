@@ -45,17 +45,10 @@ enum Keychain {
     /// 예전 이름 (Gemini 만 있던 시절)
     static var geminiKey: String? { read(.gemini) }
 
+    /// 런루프를 돌리지 않고 기다린다 (BlockingProcess 참고) — 버튼 동작·SwiftUI body 안에서 불려도 안전
     private static func run(_ args: [String]) -> (ok: Bool, out: String) {
-        let p = Process()
-        p.executableURL = URL(fileURLWithPath: "/usr/bin/security")
-        p.arguments = args
-        let out = Pipe()
-        p.standardOutput = out
-        p.standardError = Pipe()
-        do { try p.run() } catch { return (false, "") }
-        p.waitUntilExit()
-        let s = String(data: out.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
-        return (p.terminationStatus == 0, s)
+        let r = BlockingProcess.run("/usr/bin/security", args)
+        return (r.status == 0, String(data: r.out, encoding: .utf8) ?? "")
     }
 
     /// 키가 실제로 동작하는지 (가벼운 요청 하나)
