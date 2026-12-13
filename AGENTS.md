@@ -445,6 +445,7 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
 - **화면 위 그림을 물방울 자동 숨김(`bubble.onHidden`)에 묶지 마라**: 답 완료 몇 초 뒤 물방울이 숨겨지면서 사용자가 보고 있던 화면 그림까지 사라지는 사고가 있었다 → `✕ 그림 지우기` 버튼·`Esc`·새 질문으로만 닫는다.
 
 ---
+- **Aide 자기 자신을 뒤 스레드에서 접근성(AX)으로 읽지 마라.** 같은 프로세스에 AX 요청을 하면 AppKit·SwiftUI 코드가 부른 스레드에서 바로 돈다 → "main thread only" 예외가 삼켜지고 SwiftUI 잠금이 새서 앱이 영원히 멈춘다(TERM 도 안 먹음). 12-13: 메인 창이 맨 앞일 때 ⌥/글로 묻기 → `ScreenGrab` 프리-스냅샷이 Aide 창을 뒤 스레드에서 읽음. 대상 pid 는 `OwnProcess.externalTarget` 로 거른다. 멈춘 앱은 `sample <pid> 2 -file …` 로 스택부터 떠 두고 끈다.
 
 ## 12. 남은 일 / 아이디어
 
@@ -793,3 +794,5 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
 ### 2026-12-12 (Claude Opus 5.5)
 66. **README 에 검은망고 배지** (사용자가 검은망고에서 받은 배지 HTML 을 주며 "Aide github 페이지에 추가해줘"): `README.md`·`README.en.md` 머리의 다운로드·웹사이트 배지 줄 아래에 따로 한 줄(220×48 이라 shields 배지와 높이가 달라 같은 줄에 안 넣음). 받은 코드의 줄바꿈 공백만 지우고 처음엔 받은 주소 그대로(`ww.mangomarket.ai.kr`) 올렸다가 사용자 캡처에서 그림이 깨져 `www.mangomarket.ai.kr` 로 고침. 검증: 작업 환경에서 그 사이트에 못 닿아 그림이 뜨는지는 사용자 확인. 코드 변경 없음 → DMG 안 만듦.
 67. **AI 를 바꿔도 설정 화면 모델이 그대로 → v1.3.3 핫픽스** (사용자 캡처: Claude 에서 AGY 를 눌렀는데 사이드바는 'AGY · Gemini 4 Hydrogen' 인데 설정의 AI 선택은 Claude, 모델은 'Opus'): **진짜 원인 — 설정 화면이 그릴 때(body) `Keychain.read` 로 `/usr/bin/security` 를 실행하고 `waitUntilExit()` 로 기다렸다.** 이 기다림이 그리는 도중 런루프를 돌려서 SwiftUI 가 그 뒤로 `SettingsPane` 을 다시 계산하지 않았다(`MainView`·`Sidebar`·`AutomationPane` 은 정상). 그래서 AI·모델뿐 아니라 메뉴바에서 바꾼 목소리·생각 수준, 권한 상태 점, 업데이트 상태도 설정 화면에선 안 바뀌었다. 찾은 법: `--render-main` 에 임시 출력(커밋 안 함)을 넣고 그룹을 하나씩 빼 봄 → 목소리 그룹 → 키체인 읽기를 빼면 정상. 고침: ① `Keychain` 이 없는 키도 기억(save·delete 때 지움) ② `MainModel.init` 에서 키체인을 미리 읽어 둠(그리기 전에) — 한 번이라도 그리는 도중 실행되면 망가져서 ②가 꼭 필요. 처음에 넣었던 `.id(provider)` 땜질은 뺐다. 덤: 설정 '답 읽어 주기' 설명이 #55 이후 틀려 있던 것("글로 물은 건 조용히") 고침. 검증: 같은 재현(Claude·Opus → AGY)에서 tick 마다 다시 그려지고 캡처에 AGY·'Gemini 4 Hydrogen', `swift test` 315개. **교훈: SwiftUI body 안에서 Process·`waitUntilExit`·동기 런루프 돌리기 금지 — 값은 모델에 미리 읽어 두기.** 스냅숏을 여러 개 동시에 돌리거나 `timeout` 으로 감싸면 `screencapture` 에서 멈출 때가 있다 — 하나씩.
+
+68. **메인 창 맨 앞에서 물으면 앱이 멈춤 → v1.3.4 핫픽스** (사용자: 메인 창(루틴·예약)을 앞에 두고 글로 묻기 → Enter 에 멈춤, ⌥ 로도 같은 멈춤 2번): `feature/mobile-remote` 브랜치에 넣은 ObjC 예외 기록기가 잡음 — 뒤 스레드에서 `NSWindow geometry should only be modified on the main thread!` 등, 경로 `ScreenGrab.startPreSnapshot → MacAutomationEngine.capturePreSnapshot → readRawTree → AXUIElementCopyMultipleAttributeValues` 가 **Aide 자기 창**을 읽음. 멈춘 스택: 메인 스레드가 `BubblePanel.layout → NSHostingView.cancelAsyncRendering` 에서 주인 없는 SwiftUI 잠금을 영원히 기다림. 고침: AideCore `OwnProcess.externalTarget`(자기 pid 면 nil) → `ScreenGrab.start` 에서 선택 글·프리-스냅샷 건너뜀 (브랜치 커밋 b18b475 를 main 으로 가져옴). 테스트 추가 2개.
