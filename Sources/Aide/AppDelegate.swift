@@ -1,4 +1,5 @@
 import AppKit
+import ObjCCatch
 import Combine
 import SwiftUI
 import AideCore
@@ -181,6 +182,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ note: Notification) {
+        // 삼켜진 ObjC 예외도 남긴다 (예외가 SwiftUI 갱신 중에 빠져나가면 잠금이 풀리지 않아 앱이 멈춘다 — 12-13 ⌥ 멈춤)
+        AideLogThrownExceptions(AideLog.url.deletingLastPathComponent().appendingPathComponent(AideLog.url.lastPathComponent.replacingOccurrences(of: "aide", with: "exceptions")).path)
         AideLog.write("app: 시작")
         handleSigterm()
         EditKeys.installMainMenu()
@@ -407,6 +410,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 self.bubble.windowShadow = false
                 self.bubble.show()
             }
+        }
+        // 개발용: 메인 창을 포커스 없이 화면 밖에 연다 (AIDE_OPEN_MAIN=settings 등)
+        if let sec = ProcessInfo.processInfo.environment["AIDE_OPEN_MAIN"] {
+            MainWindow.quiet = true
+            openMain(MainSection(rawValue: sec) ?? .settings)
+        }
+        if let d = ProcessInfo.processInfo.environment["AIDE_CLOSE_MAIN"].flatMap(Double.init) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + d) { MainWindow.closeForDebug(); AideLog.write("debug: 메인 창 닫음") }
+        }
+        // 개발용: ⌥ 를 누른 것처럼 말풍선 띄우기 (AIDE_HOLD=초 뒤, 1초 뒤 떼기)
+        if let d = ProcessInfo.processInfo.environment["AIDE_HOLD"].flatMap(Double.init) {
+          let reps = Int(ProcessInfo.processInfo.environment["AIDE_HOLD_REPEAT"] ?? "1") ?? 1
+          for k in 0..<reps {
+            DispatchQueue.main.asyncAfter(deadline: .now() + d + Double(k) * 3.2) { [weak self] in
+                AideLog.write("debug: AIDE_HOLD 말풍선 띄우기")
+                self?.holdBegan()
+                AideLog.write("debug: AIDE_HOLD 말풍선 뜸")
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { self?.holdEnded(); AideLog.write("debug: AIDE_HOLD 뗌") }
+            }
+          }
         }
         // 개발용: 키보드 포커스를 가져가지 않고 텍스트 모드 화면만 띄운다 (스크린샷 확인용)
         if let q = ProcessInfo.processInfo.environment["AIDE_TEXTVIEW"] {

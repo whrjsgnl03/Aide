@@ -145,6 +145,9 @@ final class MainModel: ObservableObject {
 @MainActor
 enum MainWindow {
     private static var window: NSWindow?
+    /// 개발용(AIDE_OPEN_MAIN): 활성화·포커스 없이 화면 밖에 띄운다
+    static var quiet = false
+    static func closeForDebug() { window?.performClose(nil) }
     private(set) static var model: MainModel?
 
     static var isKey: Bool { window?.isKeyWindow == true }
@@ -177,6 +180,7 @@ enum MainWindow {
         }
         window = w
         m.startPolling()
+        if quiet { w.setFrameOrigin(NSPoint(x: -6000, y: 200)); w.orderFrontRegardless(); return }
         NSApp.setActivationPolicy(.regular)   // 창이 떠 있는 동안은 Dock·⌘Tab 에 보인다
         NSApp.activate(ignoringOtherApps: true)
         w.makeKeyAndOrderFront(nil)
