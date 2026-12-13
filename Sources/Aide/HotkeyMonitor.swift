@@ -28,6 +28,8 @@ final class HotkeyMonitor {
     }
 
     private func handle(_ e: NSEvent) {
+        // AI 가 보낸 키·마우스는 사용자 입력이 아니다 (Esc 로 자기 작업을 멈추지 않게)
+        if let cg = e.cgEvent, SyntheticInput.isOwn(userData: cg.getIntegerValueField(.eventSourceUserData)) { return }
         let t = e.timestamp
         let signal: HoldSignal
         switch e.type {

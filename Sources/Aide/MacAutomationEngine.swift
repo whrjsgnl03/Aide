@@ -517,6 +517,7 @@ final class MacAutomationEngine: @unchecked Sendable {
         inputLock.lock(); defer { inputLock.unlock() }
         let prevCursor = currentCGMouseLocation()
         let src = CGEventSource(stateID: .privateState)
+        src?.userData = SyntheticInput.tag   // 단축키 감시가 사용자 입력으로 치지 않게
         CGWarpMouseCursorPosition(pt)
         if let ev = CGEvent(scrollWheelEvent2Source: src, units: .line, wheelCount: 2,
                             wheel1: Int32(dy), wheel2: Int32(dx), wheel3: 0) {
@@ -688,6 +689,7 @@ final class MacAutomationEngine: @unchecked Sendable {
 
     private func postMouse(type: CGEventType, point: CGPoint, button: CGMouseButton, clickState: Int64, flags: CGEventFlags) {
         let src = CGEventSource(stateID: .privateState)
+        src?.userData = SyntheticInput.tag   // 단축키 감시가 사용자 입력으로 치지 않게
         guard let ev = CGEvent(mouseEventSource: src, mouseType: type, mouseCursorPosition: point, mouseButton: button) else { return }
         ev.setIntegerValueField(.mouseEventClickState, value: clickState)
         ev.flags = flags
@@ -744,6 +746,7 @@ final class MacAutomationEngine: @unchecked Sendable {
 
     private func typeUnicodeDirect(_ text: String) {
         let src = CGEventSource(stateID: .privateState)
+        src?.userData = SyntheticInput.tag   // 단축키 감시가 사용자 입력으로 치지 않게
         for ch in text {
             var utf16 = Array(String(ch).utf16)
             if let down = CGEvent(keyboardEventSource: src, virtualKey: 0, keyDown: true) {
@@ -829,6 +832,7 @@ final class MacAutomationEngine: @unchecked Sendable {
 
     private func postKeyCombo(keyCode: UInt16, flags: CGEventFlags) {
         let src = CGEventSource(stateID: .privateState)
+        src?.userData = SyntheticInput.tag   // 단축키 감시가 사용자 입력으로 치지 않게
         if let down = CGEvent(keyboardEventSource: src, virtualKey: keyCode, keyDown: true) {
             down.flags = flags
             down.post(tap: .cghidEventTap)
