@@ -12,7 +12,7 @@ final class RemoteBridge: ObservableObject {
     @Published private(set) var pairing: RemotePairing?
 
     /// 배포한 중계 서버 (개발 중엔 AIDE_RELAY=ws://127.0.0.1:8787 로 바꿀 수 있다)
-    static let defaultRelay = "wss://aide-relay.whrjsgnl03.workers.dev"
+    static let defaultRelay = "wss://aide-relay.aide-remote.workers.dev"
     static var relayURL: URL {
         URL(string: ProcessInfo.processInfo.environment["AIDE_RELAY"]
             ?? UserDefaults.standard.string(forKey: "remoteRelay") ?? defaultRelay)!
