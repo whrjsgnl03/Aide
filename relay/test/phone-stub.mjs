@@ -33,21 +33,22 @@ const ws = new WebSocket(`${relay}/v1/room/${roomId}?role=phone`, { headers: { A
 ws.binaryType = "arraybuffer";
 const files = {};
 const t0 = Date.now();
+let tAsk = 0, tHello = 0, firstDelta = true;
 const log = (...a) => console.log(`[${((Date.now() - t0) / 1000).toFixed(1)}s]`, ...a);
 ws.onopen = async () => {
   log("연결됨 room", roomId);
-  ws.send(await seal({ t: "hello" }));
+  tHello = Date.now(); ws.send(await seal({ t: "hello" }));
   if (mode === "screenshot") ws.send(await seal({ t: "screenshot", id: "s1" }));
-  else ws.send(await seal({ t: "ask", id: "q1", text: question, spoken: false }));
+  else { tAsk = Date.now(); ws.send(await seal({ t: "ask", id: "q1", text: question, spoken: false })); }
 };
 ws.onmessage = async (e) => {
   if (typeof e.data === "string") { log("relay", e.data); return; }
   const m = await open(Buffer.from(e.data));
   switch (m.t) {
-    case "history": log("history", m.messages.length, "개"); break;
+    case "history": log("history", m.messages.length, "개", `(hello→history 왕복 ${Date.now() - tHello}ms)`); break;
     case "macState": log("macState", JSON.stringify(m)); break;
     case "status": log("status", m.phase); break;
-    case "delta": process.stdout.write("."); break;
+    case "delta": if (firstDelta) { firstDelta = false; log(`첫 글자 (질문 뒤 ${Date.now() - tAsk}ms)`); } process.stdout.write("."); break;
     case "fileStart": files[m.id] = { meta: m, parts: [] }; log("fileStart", m.name, m.size, "B"); break;
     case "fileChunk": files[m.id].parts[m.index] = Buffer.from(m.data, "base64"); break;
     case "fileEnd": {
@@ -62,7 +63,7 @@ ws.onmessage = async (e) => {
     }
     case "done": console.log(); log("done:", m.text); ws.send(await seal({ t: "ack", id: m.id })); if (mode !== "file-ask") { setTimeout(() => process.exit(0), 300); } else setTimeout(() => process.exit(0), 8000); break;
     case "error": log("error:", m.message); ws.send(await seal({ t: "ack", id: m.id })); setTimeout(() => process.exit(1), 300); break;
-    case "busy": log("busy"); process.exit(2);
+    case "busy": log("busy"); ws.send(await seal({ t: "ack", id: m.id })); setTimeout(() => process.exit(2), 300); break;
     default: log(m.t);
   }
 };
