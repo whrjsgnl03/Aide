@@ -37,7 +37,8 @@ class Whisper {
       const port = await freePort();
       this.url = `http://127.0.0.1:${port}`;
       const threads = String(Math.max(2, Math.min(8, os.cpus().length - 1)));
-      this.child = spawn(this.exe, ['-m', this.model, '--host', '127.0.0.1', '--port', String(port), '-t', threads, '-l', this.lang],
+      this.child = spawn(this.exe, ['-m', this.model, '--host', '127.0.0.1', '--port', String(port), '-t', threads, '-l', this.lang,
+        '-bs', '1', '-bo', '1', '-nt', '-fa'],   // 빔 검색 대신 한 번에(greedy), 시각 표시 없이 — 짧은 말은 이게 훨씬 빠름
         { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] });
       this.child.stderr.on('data', d => this.log(String(d)));
       this.child.on('exit', code => { this.log(`whisper-server exit ${code}\n`); this.child = null; this.ready = null; });

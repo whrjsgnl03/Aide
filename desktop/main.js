@@ -10,6 +10,7 @@ const { coreCommand } = require('./bridge');
 const { VoiceController } = require('./voicectl');
 const { KEYS } = require('./hold');
 const { DrawController, makeWindows } = require('./drawctl');
+const { Updater } = require('./updater');
 
 const env = process.env;
 if (env.AIDE_USER_DATA) app.setPath('userData', env.AIDE_USER_DATA);   // 시험용: 설정·기록을 따로
@@ -25,7 +26,7 @@ const isWin = process.platform === 'win32';
 const TITLES = { claude: 'Claude', codex: 'Codex', agy: 'Antigravity' };
 const ICON = path.join(__dirname, 'assets', 'icon.png');
 
-let voice = null, draw = null, drawWins = null;
+let voice = null, draw = null, drawWins = null, updater = null;
 let settings, core, tray, win, home, quitting = false, restarts = 0, lang = 'ko';
 let target = Promise.resolve(null);   // 빠른 창을 열 때 사용자가 보던 창
 const L = (ko, en) => (lang === 'ko' ? ko : en);
@@ -181,6 +182,8 @@ function buildTray() {
     { type: 'separator' },
     { label: L('새 대화', 'New conversation'), click: () => core.send({ t: 'new' }) },
     { type: 'separator' },
+    ...(updater && updater.ready ? [{ label: L(`⬆︎ 새 버전 설치 (${updater.ready.version})`, `⬆︎ Install update (${updater.ready.version})`), click: () => app.quit() }, { type: 'separator' }] : []),
+    { label: `Aide ${app.getVersion()}`, enabled: false },
     { label: L('끝내기', 'Quit'), click: () => app.quit() },
   ]));
 }
@@ -245,6 +248,7 @@ app.on('before-quit', () => { quitting = true; });
 app.on('will-quit', async e => {
   globalShortcut.unregisterAll();
   if (voice) voice.stop();
+  if (updater && updater.ready && !env.AIDE_SHELL_SHOT) updater.install(process.execPath);   // 끌 때 조용히 설치 → 다시 켜짐
   if (core && core.child) { e.preventDefault(); await core.stop(); app.exit(0); }
 });
 
@@ -264,6 +268,19 @@ app.whenReady().then(() => {
   voice.start();
   drawWins = makeWindows({ BrowserWindow, screen, path, prefs });
   draw = new DrawController(drawWins);
+  if (app.isPackaged && isWin && !env.AIDE_SHELL_SHOT) {
+    updater = new Updater({
+      current: app.getVersion(), dir: path.join(app.getPath('userData'), 'update'), log: d => process.stderr.write('[update] ' + d),
+      onReady: u => {
+        buildTray();
+        if (Notification.isSupported()) {
+          const n = new Notification({ title: L(`Aide ${u.version} 준비됨`, `Aide ${u.version} is ready`), body: (u.summary ? u.summary + '\n' : '') + L('누르면 지금 설치해요. 아니면 Aide 를 끌 때 설치돼요.', 'Click to install now, or it installs when Aide quits.'), icon: ICON });
+          n.on('click', () => app.quit()); n.show();
+        }
+      },
+    });
+    updater.start();
+  }
   buildTray();
   if (!registerHotkey()) {
     win.webContents.once('did-finish-load', () => broadcast('core', { t: 'notice', text: L(`단축키 ${settings.get('hotkey')} 를 쓸 수 없어요 (다른 프로그램이 쓰는 중). 설정에서 바꿔 주세요.`, `Can't use ${settings.get('hotkey')} (taken by another app). Change it in Settings.`) }));
