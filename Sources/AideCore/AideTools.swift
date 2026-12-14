@@ -37,7 +37,7 @@ public enum AideTools {
     public static func validateSendToPhone(path: String, fileManager: FileManager = .default) -> String? {
         let p = path.trimmingCharacters(in: .whitespacesAndNewlines)
         if p == "screenshot" { return nil }
-        guard p.hasPrefix("/") || p.hasPrefix("~") else { return "절대 경로를 주세요: \(p)" }
+        guard isAbsolutePath(p) else { return "절대 경로를 주세요: \(p)" }
         let full = (p as NSString).expandingTildeInPath
         var isDir: ObjCBool = false
         guard fileManager.fileExists(atPath: full, isDirectory: &isDir) else { return "파일이 없어요: \(p)" }

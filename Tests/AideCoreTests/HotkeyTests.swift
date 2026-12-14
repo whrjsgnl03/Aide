@@ -108,3 +108,16 @@ private let LALT: UInt = 0x20, RALT: UInt = 0x40, LCMD: UInt = 0x08, RCMD: UInt 
         #endif
     }
 }
+
+@Suite struct AbsolutePathTests {
+    @Test func recognisesUnixAndWindowsAbsolutePaths() {
+        #expect(isAbsolutePath("/Users/me/a.pdf"))
+        #expect(isAbsolutePath("~/a.pdf"))
+        #expect(isAbsolutePath("C:/Users/me/a.pdf"))
+        #expect(isAbsolutePath("D:\\work\\a.pdf"))
+        #expect(isAbsolutePath("\\\\server\\share\\a.pdf"))
+        #expect(!isAbsolutePath("상대/경로.txt"))
+        #expect(!isAbsolutePath("C:relative.txt"))
+        #expect(!isAbsolutePath("screenshot"))
+    }
+}

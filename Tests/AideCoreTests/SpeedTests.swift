@@ -3,7 +3,7 @@ import Testing
 @testable import AideCore
 
 @Suite struct ScreenshotAttachTests {
-    let img = URL(fileURLWithPath: "/tmp/aide-test-shot.jpg")
+    let img = FileManager.default.temporaryDirectory.appendingPathComponent("aide-test-shot.jpg")
 
     @Test func userTurnMentionsAttachedShot() {
         let s = PromptBuilder.userTurn(transcript: "이거 뭐야", frontApp: "Safari", windowTitle: nil, hasScreenshot: true)

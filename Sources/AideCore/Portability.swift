@@ -18,3 +18,10 @@ public func secureRandomBytes(_ count: Int) -> [UInt8] {
     var g = SystemRandomNumberGenerator()
     return (0..<count).map { _ in UInt8.random(in: .min ... .max, using: &g) }
 }
+
+/// 절대 경로인가: 유닉스 `/…`·`~…`, 윈도우 `C:/…`·`C:\…`·`\\서버\…` (`C:상대` 는 아님)
+public func isAbsolutePath(_ p: String) -> Bool {
+    if p.hasPrefix("/") || p.hasPrefix("~") || p.hasPrefix("\\\\") { return true }
+    let c = Array(p.prefix(3))
+    return c.count == 3 && c[0].isASCII && c[0].isLetter && c[1] == ":" && (c[2] == "/" || c[2] == "\\")
+}
