@@ -29,10 +29,29 @@ jobs:
       - name: 깨끗한 PATH 에서 aide-core 가 뜨는지 (DLL 빠짐 확인)
         shell: pwsh
         run: |
-          $env:PATH = "C:\Windows\system32;C:\Windows"
-          $out = '{"t":"hello"}' | & desktop/core-bin/aide-core.exe
-          Write-Host $out
-          if ($out -notmatch '"t":"history"') { throw "aide-core did not answer hello" }
+          $full = $env:PATH
+          function Try-Core($path) {
+            $env:PATH = $path
+            $out = '{"t":"hello"}' | & desktop/core-bin/aide-core.exe 2>&1
+            $code = $LASTEXITCODE
+            $env:PATH = $full
+            Write-Host ("exit=0x{0:X8} out={1}" -f $code, ($out -join ' '))
+            return ($out -join ' ') -match '"t":"history"'
+          }
+          Write-Host "== 전체 PATH"; $okFull = Try-Core $full
+          Write-Host "== 깨끗한 PATH"; $okClean = Try-Core "C:\Windows\system32;C:\Windows"
+          if (-not $okClean) {
+            Write-Host "== aide-core.exe 가 부르는 DLL"
+            $objdump = Get-Command llvm-objdump.exe -ErrorAction SilentlyContinue
+            if ($objdump) {
+              foreach ($f in @('desktop/core-bin/aide-core.exe') + (Get-ChildItem desktop/core-bin/*.dll).FullName) {
+                & $objdump.Source -p $f | Select-String 'DLL Name' | ForEach-Object { $_.Line.Trim() -replace 'DLL Name: ','' } |
+                  Where-Object { -not (Test-Path "desktop/core-bin/$_") -and -not (Test-Path "C:\Windows\system32\$_") } |
+                  ForEach-Object { Write-Host "빠짐: $_ (← $(Split-Path $f -Leaf))" }
+              }
+            }
+            throw "aide-core needs something outside core-bin (full PATH ok: $okFull)"
+          }
       - uses: actions/setup-node@v4
         with:
           node-version: 24
