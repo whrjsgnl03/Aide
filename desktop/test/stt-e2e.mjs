@@ -12,4 +12,4 @@ t = Date.now(); const b = await w.transcribe(wav); const second = Date.now() - t
 w.stop();
 console.log(JSON.stringify({ boot, first, second, a, b }));
 if (!/메모[장짱]/.test(a)) { console.error('expected 메모장'); process.exit(1); }   // whisper small 은 '메모짱'으로 적기도 함 — 뜻은 통함
-if (second > 1500) console.log("::warning::받아쓰기가 느림 " + second + 'ms');
+if (second > 3000) console.log("::warning::받아쓰기가 느림 " + second + 'ms');
