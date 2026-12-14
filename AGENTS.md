@@ -62,7 +62,7 @@ Aide는 사용자가 직접 만든 **macOS 메뉴바 음성 비서**다. "자비
 - AppKit + SwiftUI. `LSUIElement` 메뉴바 앱 (Dock 아이콘 없음).
 - 음성 인식: `SFSpeechRecognizer` ko-KR, 기기 내 인식. 오디오: `AVAudioEngine`(듣는 동안만 생성, 끝나면 버림).
 - 음성 출력(TTS): 맥 기본 목소리 / OpenAI TTS / **Gemini TTS(스트리밍)** / 로컬 Supertonic.
-- 테스트: **swift-testing** (`import Testing`, `@Test`, `#expect`). 현재 **361개 테스트, 82개 스위트** (맥·윈도우·리눅스 CI).
+- 테스트: **swift-testing** (`import Testing`, `@Test`, `#expect`). 현재 **373개 테스트, 86개 스위트** (맥·윈도우·리눅스 CI).
 - 서명: 로그인 키체인의 자체 서명 인증서 **"Aide Self Sign"** → 다시 빌드해도 macOS 권한(손쉬운 사용·마이크 등)이 유지된다.
 
 ---
@@ -82,7 +82,9 @@ Aide는 사용자가 직접 만든 **macOS 메뉴바 음성 비서**다. "자비
 ├── Sources/AideCore/             UI 없는 로직 (전부 테스트 가능하게)
 ├── Sources/Aide/                 앱 (AppKit/SwiftUI, 오디오, 화면)
 ├── android/                      안드로이드 폰 앱 (§8.14, Kotlin·Compose, Gradle)
-└── relay/                        폰↔맥 중계 서버 (§8.14, Cloudflare Workers + Durable Objects, TypeScript)
+├── relay/                        폰↔맥 중계 서버 (§8.14, Cloudflare Workers + Durable Objects, TypeScript)
+├── Sources/aide-core/            윈도우·리눅스판 두뇌 실행 파일 (§8.15)
+└── desktop/                      윈도우·리눅스판 창 (§8.15, Electron)
 ```
 
 ### AideCore (로직)
@@ -417,7 +419,15 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
 - `AIDE_LANG=ko|en` 환경변수가 OS 언어보다 앞선다(CI 는 ko). 영어 맥에서 `swift test` 하려면 `AIDE_LANG=ko swift test`.
 - 맥에서만 도는 시험: `Tests/AideCoreTests/Platform.swift` 의 `isMac` (유닉스 경로 프로세스·메인 런루프) — 1단계에서 OS 별로.
 - CI 함정: 리눅스는 호스트에 툴체인을 깔면 libxml2 가 안 맞아 `swift:6.3-noble` 컨테이너, 윈도우는 Swift 6.4 + `-D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH`(최신 MSVC STL 이 Clang 22 요구), 시험 재료는 `.gitattributes` 로 LF 고정(윈도우 CRLF 면 `"\r\n"` 이 글자 하나라 줄 나누기가 안 됨).
-- 다음: 1단계 윈도우 글로 묻기판(트레이 + 조합키 + 대화 창 + CLI). 사용자에게 물어 둔 것: 시험할 윈도우 PC 유무, 코드 서명 인증서.
+- **1단계(글로 묻기판) 동작함** — 진짜 윈도우(GitHub Actions)에서 설치 파일 만들고 켜서 질문 → 답이 창에 옴까지 확인. 사용자 결정: 윈도우 PC 시험은 귀찮다 → **CI 로 확인**, 서명 인증서는 **안 삼**(처음 실행 때 경고).
+  - 구조: `[desktop/ Electron 창] ⇄ 표준입출력 JSON 한 줄 ⇄ [aide-core.exe (Sources/aide-core) → CoreServer → SessionController → CLI]`. 메시지 모양은 폰 원격과 같음(`RemoteMessage`): 창→ `hello`/`ask`/`stop`/`new`, ←창 `history`/`status`/`delta`(지금까지 답 전체)/`done`/`error`/`busy`. 폰 안내 줄(`remoteLine`)은 안 붙임(`submitRemote(fromPhone: false)`), 멈춤 문구 "멈췄어요."(맥에서 X).
+  - **Tauri 대신 Electron**(계획과 다름): 이 맥에 Rust 가 없어 Tauri 는 CI 로만 확인 가능 → Electron 은 창 로직을 node 로 시험 가능. 설치 파일 143MB.
+  - `desktop/`: `main.js`(트레이: AI 고르기·새 대화·로그인 때 켜기·끝내기 / 단축키 `Alt+Space` / 창은 마우스 있는 화면 아래 가운데, 항상 위, 닫기=숨김 / aide-core 죽으면 5번까지 다시 / AI 바꾸면 aide-core 를 `AIDE_PROVIDER` 로 다시 띄움), `core.js`(프로세스·줄 나누기), `settings.js`, `ui/state.js`(화면 상태, 시험됨), `ui/app.js`·`style.css`(맥 메인 창과 같은 검정+청록·보라·분홍). 시험 `cd desktop && npm test`(12개). 개발 훅: `AIDE_SHELL_SHOT=png AIDE_SHELL_ASK=질문 AIDE_USER_DATA=폴더` → 포커스 없이 창 띄워 묻고 찍고 끝냄.
+  - aide-core 환경변수: `AIDE_PROVIDER`, `AIDE_STORE`(대화 파일), `AIDE_LANG`. 맥에서 시험하면 `conversations-core.json`(맥 앱 대화와 안 섞임).
+  - CI `.github/workflows/windows-app.yml`: aide-core 릴리스 빌드 → Swift 런타임 DLL 36개(79MB, `Get-Command swiftCore.dll` 폴더) 모음 → **깨끗한 PATH 에서 hello 응답 확인** → `npm test` → `electron-builder --win nsis` → 실제로 켜서 "안녕" 묻고 창 찍기 → 아티팩트 `aide-windows`(설치 파일 + `aide-window.png`). 받기: `gh run download <id> -n aide-windows`.
+  - **윈도우 함정(실제로 겪음)**: ① `setvbuf(stdout, nil, _IOLBF, 0)` → 윈도우 CRT 가 잘못된 인자로 보고 즉시 종료(0xC0000409) — 줄마다 `fflush` ② `FileManager.isExecutableFile` 이 없는 `.cmd` 에도 true → `ExecutableLocator.runnable`(윈도우는 파일 존재로) ③ CLI 찾기: PATH 키가 `Path`, 구분자 `;`, 모든 폴더에서 `.exe` 먼저 그다음 `.cmd`(npm), 사용자 폴더 `.local\bin`·`AppData\Roaming\npm`·`.bun\bin` ④ `.cmd` 실행은 Foundation `Process` 로 됨(CI 확인), 출력 `\r` 은 `LineProcess` 가 뗌 ⑤ `dispatchMain()` 은 메인 스레드를 없애 `MainActor.assumeIsolated` 가 죽음 → `RunLoop.main.run()` ⑥ objdump 로 DLL 점검 시 `api-ms-win-*` 는 가상 DLL(빠진 것 아님).
+  - 이 맥에서 Electron 을 직접 켜 보지는 못함: npm 이 설치 스크립트를 막아 Electron 본체가 안 받아졌고, 직접 받는 것은 권한 확인에서 막힘. 창 모양은 브라우저 + 가짜 다리로 확인.
+  - 남은 것: 진짜 AI 로그인된 윈도우에서 대화(사용자 PC 필요), "메뉴 › AI 연결에서 경로" 문구가 윈도우엔 없는 메뉴를 가리킴, 시스템 지시문이 아직 맥 도구(`aide-mac`) 기준, 2단계 화면 조작(UIA), 말하기, 자동 업데이트, 리눅스.
 
 ### 8.14 폰 원격 — 안드로이드 앱 + 중계 서버 (2026-12-12~)
 - **왜**: 밖에서 집 맥의 Aide 를 폰으로 부리기. 설계 `docs/superpowers/specs/2026-12-11-aide-mobile-remote-design.md`, 계획 `docs/superpowers/plans/2026-12-11-aide-mobile-remote.md`. 원칙: 끝까지 암호화, QR 한 번, 로그인 없음.
@@ -847,4 +857,5 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
 75. **윈도우·리눅스판 계획** (사용자: "계획만 해보자"): `docs/superpowers/plans/2026-12-14-windows-linux.md`. 조사: AideCore 는 Foundation 만 써서(CryptoKit 2곳 빼고) Swift 로 옮겨질 가능성이 큼, 세 CLI 모두 윈도우·리눅스 설치 있음, Wayland 는 전역 키·입력 흉내·화면 찍기가 포털 허락을 거쳐야 함. 추천: Swift 두뇌(`aide-core`) + Tauri 껍데기 + OS 별 조작 모듈(UIA / AT-SPI), 윈도우 먼저. 구현 안 함 — 문서 끝 "정해야 할 것" 5개를 사용자에게 물음.
 76. **사이트 APK 버튼이 3단계 글에 붙어 있음** (사용자 캡처: "너무 붙어있네"): `#android .cta` 위 여백 36px + 단계 글 줄에 맞춰 왼쪽 50px(좁은 화면은 0). 캡처로 확인, 배포.
 77. **윈도우판 0단계 — AideCore 를 윈도우·리눅스에서 빌드·시험** (사용자: "일단 윈도우부터 하자"): §8.15. GitHub Actions 7번 돌려 고침: 툴체인(리눅스 libxml2 → 공식 컨테이너, 윈도우 STL/Clang 버전) → CryptoKit·SecRandom·URLRequest·Combine → 시험의 CryptoKit → 언어(OS 영어 → `AIDE_LANG`) → 윈도우 CRLF 로 시험 재료가 한 줄이 돼 `Index out of range` → **진짜 버그: `aide_send_to_phone` 이 `/` 로 시작하는 경로만 절대 경로로 봐서 윈도우 `C:/…` 를 거절** (`isAbsolutePath`, 시험 먼저 실패 확인 후 고침). 결과: 맥·윈도우·리눅스 모두 361 통과(run 49200957512). 맥 동작은 그대로(경로·언어 기본값 같음). 정식 설치·재시작, DMG.
+78. **윈도우판 1단계 — 글로 묻기판** (사용자: "ㄱㄱ 화면 쪽도 만들어", 윈도우 PC 시험은 귀찮음·서명 안 삼): §8.15. 두뇌 `aide-core`(CoreServer, 시험 7개) + Electron 창 `desktop/`(시험 12개) + 윈도우 설치 파일 CI. 실제 윈도우에서 찾은 버그 셋(setvbuf 즉시 종료, 없는 .cmd 를 있다고 봄, 옛 유닉스 경로 시험이 윈도우 규칙을 탐) — 모두 윈도우에서 실패하는 걸 본 뒤 고침. 맥에서 실제 Claude 로 aide-core 시험(답 스트리밍, 껐다 켜도 대화 이어짐). 결과: 스위프트 373(맥·윈도우·리눅스), 진짜 윈도우에서 설치 파일(143MB)로 켜서 묻기 → "Claude를 찾을 수 없어요"(AI 없는 기계라 맞음) 창 사진 확인. 실수: `import Foundation` 빠진 시험을 한 번 올려 CI 가 헛돎. 맥 앱 동작은 그대로라 DMG 안 만듦.
 
