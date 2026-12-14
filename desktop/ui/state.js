@@ -16,6 +16,10 @@
           messages: [...s.messages, { id: m.id + ':q', role: 'user', text: m.text, phase: null },
                      { id: m.id, role: 'assistant', text: '', phase: 'thinking' }],
         };
+      case 'turn':   // aide-core 가 시작한 턴 (예약된 일·루틴·되돌리기)
+        return reduce(s, { t: 'ask', id: m.id, text: m.text });
+      case 'remind':
+        return { ...s, messages: [...s.messages, { id: 'remind:' + (s.messages.length + 1), role: 'remind', text: m.text, late: !!m.late, phase: null }] };
       case 'status': return patch(s, m.id, x => ({ ...x, phase: m.phase }));
       case 'delta': return patch(s, m.id, x => ({ ...x, text: m.text }));
       case 'done':

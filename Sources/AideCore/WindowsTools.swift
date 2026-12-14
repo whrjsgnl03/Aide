@@ -10,4 +10,15 @@ public enum WindowsTools {
         let p = URL(fileURLWithPath: exe).deletingLastPathComponent().appendingPathComponent("aide-win.exe").path
         return FileManager.default.fileExists(atPath: p) ? p : nil
     }
+
+    /// 루틴·예약 도구 서버 = aide-core 자신(`--tools-mcp`). 맥은 aide-chrome 이 대신하므로 nil.
+    public static var toolsServerPath: String? {
+        #if os(macOS)
+        return nil
+        #else
+        guard let exe = Bundle.main.executablePath,
+              URL(fileURLWithPath: exe).lastPathComponent.lowercased().hasPrefix("aide-core") else { return nil }
+        return exe
+        #endif
+    }
 }

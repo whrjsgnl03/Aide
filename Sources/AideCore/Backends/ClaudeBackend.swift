@@ -6,6 +6,7 @@ public final class ClaudeBackend: AgentBackend {
     private let claudePath: String, model: String?, effort: String
     private let aideMCP: String?
     private let winMCP: String?
+    private let toolsMCP: String?
     private let resumeId: String?
     private let fullTools: Bool
     private let env: [String: String], workspace: URL
@@ -15,9 +16,10 @@ public final class ClaudeBackend: AgentBackend {
 
     public init(claudePath: String, model: String?, effort: String = "low", resumeId: String? = nil,
                 fullTools: Bool = true, aideMCP: String? = ChromeBridgeConfig.mcpCommand,
-                winMCP: String? = WindowsTools.helperPath,
+                winMCP: String? = WindowsTools.helperPath, toolsMCP: String? = WindowsTools.toolsServerPath,
                 env: [String: String], workspace: URL) {
         self.winMCP = winMCP
+        self.toolsMCP = toolsMCP
         self.fullTools = fullTools
         self.claudePath = claudePath; self.model = model; self.effort = effort
         self.aideMCP = aideMCP
@@ -25,13 +27,15 @@ public final class ClaudeBackend: AgentBackend {
         self.env = env; self.workspace = workspace
     }
 
-    static func mcpConfig(aideMCP: String? = ChromeBridgeConfig.mcpCommand, winMCP: String? = WindowsTools.helperPath) -> String {
+    static func mcpConfig(aideMCP: String? = ChromeBridgeConfig.mcpCommand, winMCP: String? = WindowsTools.helperPath,
+                          toolsMCP: String? = WindowsTools.toolsServerPath) -> String {
         var servers: [String: Any] = [:]
         if let c = aideMCP {
             servers["aide-mac"] = ["command": c, "args": ["--mac-mcp"]]
             servers["aide-chrome"] = ["command": c, "args": ["--chrome-mcp"]]
         }
         if let w = winMCP { servers["aide-win"] = ["command": w, "args": [String]()] }
+        if let t = toolsMCP { servers["aide-tools"] = ["command": t, "args": ["--tools-mcp"]] }
         let cfg: [String: Any] = ["mcpServers": servers]
         let data = try! JSONSerialization.data(withJSONObject: cfg)
         return String(data: data, encoding: .utf8)!
@@ -40,7 +44,7 @@ public final class ClaudeBackend: AgentBackend {
     func arguments() -> [String] {
         var a = ["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
                  "--include-partial-messages",
-                 "--mcp-config", Self.mcpConfig(aideMCP: aideMCP, winMCP: winMCP),
+                 "--mcp-config", Self.mcpConfig(aideMCP: aideMCP, winMCP: winMCP, toolsMCP: toolsMCP),
                  "--dangerously-skip-permissions", "--effort", effort,
                  "--append-system-prompt", PromptBuilder.systemPrompt]
         if fullTools {

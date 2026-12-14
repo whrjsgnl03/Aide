@@ -11,7 +11,8 @@ public enum ToolKind: Equatable {
         if name.hasPrefix("get_") || name.hasPrefix("list_") { return .look }
         if ["zoom", "parse_visual_regions", "check_permissions", "screenshot",
             "chrome_read", "chrome_tabs",
-            "mac_apps", "mac_windows", "mac_read", "mac_screenshot"].contains(name) { return .look }
+            "mac_apps", "mac_windows", "mac_read", "mac_screenshot",
+            "win_apps", "win_windows", "win_read", "win_screenshot"].contains(name) { return .look }
         return .act
     }
 }

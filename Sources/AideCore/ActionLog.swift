@@ -34,7 +34,7 @@ public enum ActionLog {
         if short.hasPrefix("aide_") { return false }   // 루틴·예약 저장은 따로 보여 준다
         if let f = short.first, f.isUppercase { return false }   // 그 밖의 Claude 내장 도구 (Read, WebSearch…)
         if ["end_session", "start_session", "move_cursor", "set_agent_cursor_enabled", "set_agent_cursor_motion", "set_agent_cursor_style",
-            "chrome_scroll", "scroll", "zoom", "launch_app", "bring_to_front"].contains(short) { return false }
+            "chrome_scroll", "win_scroll", "win_clipboard", "scroll", "zoom", "launch_app", "bring_to_front"].contains(short) { return false }
         return ToolKind.classify(short) == .act
     }
 

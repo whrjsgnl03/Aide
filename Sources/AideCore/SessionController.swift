@@ -135,10 +135,12 @@ public final class SessionController: ObservableObject {
     @discardableResult
     /// fromPhone: false 면 윈도우·리눅스 껍데기(같은 컴퓨터) — "밖에서 폰으로" 안내를 붙이지 않는다
     public func submitRemote(id: String, text: String, spoken: Bool, fromPhone: Bool = true,
-                             frontApp: String? = nil, windowTitle: String? = nil, pid: Int32? = nil, windowId: Int? = nil) -> Bool {
+                             frontApp: String? = nil, windowTitle: String? = nil, pid: Int32? = nil, windowId: Int? = nil,
+                             display: String? = nil) -> Bool {
         guard !turnInFlight else { return false }
         remoteFromPhone = fromPhone
-        send(text, typed: true, frontApp: frontApp, windowTitle: windowTitle, pid: pid, windowId: windowId, screenshot: nil, remote: id)
+        send(text, typed: true, frontApp: frontApp, windowTitle: windowTitle, pid: pid, windowId: windowId, screenshot: nil,
+             display: display, remote: id)
         return true
     }
 

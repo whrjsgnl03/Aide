@@ -58,3 +58,19 @@ test('stopping keeps the partial answer and adds a small note', () => {
   assert.deepStrictEqual(s.messages.at(-1), { id: 'q1', role: 'assistant', text: '반쯤 쓴 답', phase: null, note: '멈췄어요.' });
   assert.strictEqual(s.busyId, null);
 });
+
+test('turn from the core (schedule, routine, undo) shows like a question', () => {
+  let s = reduce(initial(), { t: 'turn', id: 'sched-1', text: '⏰ 메일 정리' });
+  assert.strictEqual(s.busyId, 'sched-1');
+  assert.deepStrictEqual(s.messages.map(m => [m.role, m.text, m.phase]), [['user', '⏰ 메일 정리', null], ['assistant', '', 'thinking']]);
+  s = reduce(s, { t: 'done', id: 'sched-1', text: '정리했어요' });
+  assert.strictEqual(s.busyId, null);
+});
+
+test('reminder is its own line', () => {
+  const s = reduce(initial(), { t: 'remind', text: '물 마시기', late: true });
+  assert.strictEqual(s.messages.length, 1);
+  assert.strictEqual(s.messages[0].role, 'remind');
+  assert.strictEqual(s.messages[0].text, '물 마시기');
+  assert.strictEqual(s.messages[0].late, true);
+});

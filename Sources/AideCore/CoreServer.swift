@@ -2,22 +2,42 @@ import Foundation
 
 /// 윈도우·리눅스판의 두뇌 쪽 입구: 껍데기(Tauri 등)가 표준 입력으로 JSON 한 줄씩 보내면
 /// SessionController 로 돌리고, 답은 표준 출력에 JSON 한 줄씩 낸다. 메시지 모양은 폰 원격(`RemoteMessage`)과 같다.
-///   들어옴: {"t":"hello"} · {"t":"ask","id","text"} · {"t":"stop"} · {"t":"new"}
-///   나감:   history · status · delta · done · error · busy
+///   들어옴: {"t":"hello"} · {"t":"ask","id","text","target"?} · {"t":"run","id","prompt","shown"} · {"t":"stop"} · {"t":"new"}
+///   나감:   history · status · delta · done · error · busy (폰과 같음)
+///           + {"t":"turn","id","text"} (껍데기가 묻지 않은 턴: 예약된 일·되돌리기) · {"t":"remind","text","late"} (예약 알림)
+/// 루틴·예약·한 일은 맥과 같은 JSON 파일(AidePaths.support)을 쓴다.
 @MainActor
 public final class CoreServer {
+    public struct Files {
+        public var routines: URL, schedules: URL, actions: URL
+        public init(routines: URL = Routines.defaultURL, schedules: URL = Schedules.defaultURL, actions: URL = ActionLog.defaultURL) {
+            self.routines = routines; self.schedules = schedules; self.actions = actions
+        }
+    }
+
     public let session: SessionController
+    private let files: Files
     public private(set) var store: ConversationStore
     private let save: (ConversationStore) -> Void
     private let output: (String) -> Void
     private let provider: () -> Provider
+    private let makeFor: (Provider) -> AgentBackend
+    private let setProvider: (Provider) -> Void
+    private let restoreSession: (String?, Provider) -> Void
 
     public init(makeBackend: @escaping () -> AgentBackend, store: ConversationStore,
                 provider: @escaping () -> Provider = { AideSettings.provider },
                 save: @escaping (ConversationStore) -> Void,
                 saveSession: @escaping (String?) -> Void = { AideSettings.setSession($0, for: AideSettings.provider) },
-                output: @escaping (String) -> Void) {
+                output: @escaping (String) -> Void, files: Files = Files(),
+                makeBackendFor: ((Provider) -> AgentBackend)? = nil,
+                setProvider: @escaping (Provider) -> Void = { AideSettings.provider = $0 },
+                restoreSession: @escaping (String?, Provider) -> Void = { AideSettings.setSession($0, for: $1) }) {
         self.store = store
+        self.files = files
+        self.makeFor = makeBackendFor ?? { _ in makeBackend() }
+        self.setProvider = setProvider
+        self.restoreSession = restoreSession
         self.save = save
         self.output = output
         self.provider = provider
@@ -27,6 +47,8 @@ public final class CoreServer {
         session.onRemoteEvent = { [weak self] m in self?.emit(m) }
         session.onUserTurn = { [weak self] t in self?.change { $0.append(role: .user, text: t) } }
         session.onAnswer = { [weak self] t in self?.change { $0.append(role: .assistant, text: t) } }
+        session.routines = { Routines.load(files.routines) }
+        session.onActions = { req, acts, ans in ActionLog.append(ActionRecord(request: req, actions: acts, answer: ans), to: files.actions) }
         session.onNewConversation = { [weak self] in
             guard let self else { return }
             let p = self.provider()
@@ -56,6 +78,62 @@ public final class CoreServer {
             if !session.submitRemote(id: id, text: text, spoken: false, fromPhone: false,
                                      frontApp: target["app"] as? String, windowTitle: target["title"] as? String,
                                      pid: pid, windowId: hwnd) { emit(.busy(id: id)) }
+        case "lists":
+            emitLists()
+        case "tool":
+            // 메인 창의 루틴·예약 폼·지우기 — AI 가 쓰는 도구와 같은 코드
+            let name = obj["name"] as? String ?? ""
+            let r = AideTools.names.contains(name)
+                ? AideTools.call(name, obj["args"] as? [String: Any] ?? [:], routinesURL: files.routines, schedulesURL: files.schedules)
+                : ChromeMCP.CallResult(text: "모르는 도구: \(name)", isError: true)
+            emitRaw(["t": "toolResult", "text": r.text, "isError": r.isError])
+            if !r.isError { emitLists() }
+        case "run":
+            // 루틴 실행·되돌리기 부탁·직접 지시: AI 에는 prompt, 화면·기록에는 shown
+            let id = obj["id"] as? String ?? UUID().uuidString
+            var prompt = obj["prompt"] as? String ?? ""
+            var shown = obj["shown"] as? String ?? prompt
+            if let name = obj["routine"] as? String {
+                guard let rt = Routines.load(files.routines).first(where: { Routines.key($0.name) == Routines.key(name) }) else {
+                    return emit(.error(id: id, message: L("그런 루틴이 없어요.", "No such routine.")))
+                }
+                prompt = Routines.prompt(for: rt); shown = rt.name
+            }
+            if let undo = (obj["undo"] as? String).flatMap(UUID.init(uuidString:)) {
+                guard let rec = ActionLog.load(files.actions).first(where: { $0.id == undo }) else {
+                    return emit(.error(id: id, message: L("그 기록이 없어요.", "That record is gone.")))
+                }
+                prompt = ActionLog.undoPrompt(rec); shown = L("↩ 되돌리기: ", "↩ Undo: ") + rec.request
+            }
+            if session.submitRemote(id: id, text: prompt, spoken: false, fromPhone: false, display: shown) {
+                emitRaw(["t": "turn", "id": id, "text": shown])
+            } else { emit(.busy(id: id)) }
+        case "rooms":
+            emitRooms()
+        case "room":
+            if let id = (obj["id"] as? String).flatMap(UUID.init(uuidString:)) { selectRoom(id) }
+        case "delete":
+            if let id = (obj["id"] as? String).flatMap(UUID.init(uuidString:)) { deleteRoom(id) }
+        case "provider":
+            if let p = (obj["provider"] as? String).flatMap(Provider.init(rawValue:)) { switchProvider(p) }
+        case "config":
+            emitConfig()
+        case "set":
+            let p = provider()
+            let v = obj["value"]
+            switch obj["key"] as? String {
+            case "model": AideSettings.setModel(v as? String, for: p)
+            case "effort": if let e = v as? String { AideSettings.setEffort(e, for: p) }
+            case "path":
+                let s = (v as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                AideSettings.setCustomPath(s.isEmpty ? nil : s, for: p)
+            case "fullTools": if let b = v as? Bool { AideSettings.fullTools = b }
+            default: return emit(.error(id: "", message: "unknown setting"))
+            }
+            session.escapePressed()
+            let make = makeFor
+            session.replaceBackendFactory { make(p) }   // 다음 질문부터 새 설정으로 (대화는 이어짐)
+            emitConfig()
         case "stop":
             session.escapePressed()
         case "new":
@@ -67,6 +145,116 @@ public final class CoreServer {
 
     public func shutdown() { session.shutdown() }
 
+    // MARK: 대화방 (맥 AppDelegate.selectRoom/deleteRoom/switchProvider 와 같음)
+
+    private func use(_ p: Provider, session sid: String?) {
+        setProvider(p)
+        restoreSession(sid, p)
+        let make = makeFor
+        session.replaceBackendFactory { make(p) }
+    }
+
+    private func selectRoom(_ id: UUID) {
+        guard id != store.currentId, let room = store.room(id) else { return emitRooms() }
+        session.escapePressed()   // 하던 답은 원래 방에 기록되게 먼저 멈춘다
+        change { $0.select(id) }
+        use(room.provider, session: room.sessionId)
+        emit(.history(messages: history())); emitRooms()
+    }
+
+    private func deleteRoom(_ id: UUID) {
+        let wasCurrent = id == store.currentId
+        if wasCurrent { session.escapePressed() }
+        change { $0.delete(id) }
+        if wasCurrent {
+            if let next = store.current { use(next.provider, session: next.sessionId) }
+            else { session.newConversation() }
+            emit(.history(messages: history()))
+        }
+        emitRooms()
+    }
+
+    private func switchProvider(_ p: Provider) {
+        session.escapePressed()
+        change { s in if let r = s.latestRoom(for: p) { s.select(r.id) } else { s.newRoom(provider: p) } }
+        use(p, session: store.current?.sessionId)
+        emit(.history(messages: history())); emitRooms()
+    }
+
+    private func emitLists() {
+        let iso = ISO8601DateFormatter()
+        let routines: [[String: Any]] = Routines.load(files.routines).map { ["name": $0.name, "request": $0.request] }
+        let schedules: [[String: Any]] = Schedules.load(files.schedules).map {
+            ["id": $0.id, "kind": $0.kind.rawValue, "text": $0.text, "repeat": $0.repeats.rawValue,
+             "at": iso.string(from: $0.at), "when": Schedules.describe($0)]
+        }
+        let actions: [[String: Any]] = ActionLog.load(files.actions).map {
+            ["id": $0.id.uuidString, "date": Int64($0.date.timeIntervalSince1970 * 1000), "request": $0.request,
+             "actions": $0.actions, "answer": $0.answer]
+        }
+        emitRaw(["t": "lists", "routines": routines, "schedules": schedules, "actions": actions])
+    }
+
+    private func emitConfig() {
+        let p = provider()
+        let model = AideSettings.model(for: p)
+        let home = FileManager.default.homeDirectoryForCurrentUser.path
+        var o: [String: Any] = [
+            "t": "config", "provider": p.rawValue,
+            "models": p.models.map { ["id": $0, "label": Provider.modelLabel($0)] },
+            "effort": AideSettings.effort(for: p), "efforts": p.efforts(for: model),
+            "fullTools": AideSettings.fullTools,
+        ]
+        if let model { o["model"] = model }
+        if let c = AideSettings.customPath(for: p) { o["path"] = c }
+        if let f = ExecutableLocator.find(p.executable, env: ProcessInfo.processInfo.environment, home: home, custom: AideSettings.customPath(for: p)) {
+            o["found"] = f
+        }
+        emitRaw(o)
+    }
+
+    private func emitRooms() {
+        let rooms: [[String: Any]] = store.sortedRooms.map {
+            ["id": $0.id.uuidString, "title": $0.title, "provider": $0.provider.rawValue,
+             "updated": Int64($0.updatedAt.timeIntervalSince1970 * 1000), "count": $0.messages.count]
+        }
+        var o: [String: Any] = ["t": "rooms", "provider": provider().rawValue, "rooms": rooms]
+        if let c = store.currentId { o["current"] = c.uuidString }
+        emitRaw(o)
+    }
+
+    /// 몇 초마다: 때가 된 예약. 알림은 창에 보내고, 일은 질문처럼 AI 에 보낸다. 답하는 중이면 다음으로 미룬다. (맥 AppDelegate.checkSchedules 와 같은 규칙)
+    public func tick(now: Date = Date()) {
+        let list = Schedules.load(files.schedules)
+        guard list.contains(where: { $0.at <= now }), !session.isBusy else { return }
+        let due = Schedules.due(list, now: now)
+        guard due.changed else { return }
+        try? Schedules.save(due.remaining, to: files.schedules)
+        guard let first = due.fire.first else { return }
+        let late = due.late.contains(first.id)
+        let rest = due.fire.dropFirst()
+        switch first.kind {
+        case .remind:
+            var text = first.text
+            for r in rest where r.kind == .remind { text += "\n⏰ " + r.text }
+            emitRaw(["t": "remind", "text": text, "late": late])
+        case .task:
+            let id = "sched-" + first.id
+            let shown = "⏰ " + first.text
+            if session.submitRemote(id: id, text: L("[예약된 작업 — 지금 할 시간] ", "[Scheduled job — it's time] ") + first.text,
+                                    spoken: false, fromPhone: false, display: shown) {
+                emitRaw(["t": "turn", "id": id, "text": shown])
+            }
+        }
+        // 같이 때가 된 일은 다음 확인 때
+        let laterTasks = rest.filter { $0.kind == .task || first.kind == .task }
+        if !laterTasks.isEmpty {
+            var l = Schedules.load(files.schedules)
+            for var t in laterTasks { t.at = now; t.repeats = .none; t.id = Schedules.newId(); l.append(t) }
+            try? Schedules.save(l.sorted { $0.at < $1.at }, to: files.schedules)
+        }
+    }
+
     private func history() -> [RemoteMessage.HistoryItem] {
         (store.current?.messages.suffix(50) ?? []).map {
             .init(id: $0.id.uuidString, role: $0.role.rawValue, text: $0.text, date: Int64($0.date.timeIntervalSince1970 * 1000))
@@ -74,6 +262,12 @@ public final class CoreServer {
     }
 
     private func change(_ f: (inout ConversationStore) -> Void) { f(&store); save(store) }
+
+    private func emitRaw(_ o: [String: Any]) {
+        guard let d = try? JSONSerialization.data(withJSONObject: o, options: [.sortedKeys]),
+              let s = String(data: d, encoding: .utf8) else { return }
+        output(s)
+    }
 
     private func emit(_ m: RemoteMessage) {
         guard let d = try? m.encoded(), let s = String(data: d, encoding: .utf8) else { return }
