@@ -149,8 +149,7 @@ public enum AideSettings {
         d.set(m, forKey: "model.\(p.rawValue)")
     }
     public static var workspace: URL {
-        let url = FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Library/Application Support/Aide/workspace")
+        let url = AidePaths.support.appendingPathComponent("workspace")
         try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         return url
     }

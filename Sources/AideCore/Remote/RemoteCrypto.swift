@@ -1,5 +1,9 @@
 import Foundation
+#if canImport(CryptoKit)
 import CryptoKit
+#else
+import Crypto   // swift-crypto: 윈도우·리눅스에서 같은 API
+#endif
 
 public enum RemoteRole: String, Codable, Sendable { case mac, phone }
 

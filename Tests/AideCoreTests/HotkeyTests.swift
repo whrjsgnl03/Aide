@@ -87,3 +87,16 @@ private let LALT: UInt = 0x20, RALT: UInt = 0x40, LCMD: UInt = 0x08, RCMD: UInt 
         #expect(d.flagsChanged(comboDown: false, anyComboKeyDown: false, others: false) == .released)
     }
 }
+
+@Suite struct AidePathsTests {
+    @Test func supportFolderPerOS() {
+        let p = AidePaths.support(environment: ["APPDATA": "C:/Users/me/AppData/Roaming", "XDG_DATA_HOME": "/tmp/xdg"]).path
+        #if os(macOS)
+        #expect(p.hasSuffix("Library/Application Support/Aide"))
+        #elseif os(Windows)
+        #expect(p.hasSuffix("Roaming/Aide") || p.hasSuffix("Roaming\\Aide"))
+        #else
+        #expect(p == "/tmp/xdg/Aide")
+        #endif
+    }
+}

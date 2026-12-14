@@ -13,7 +13,7 @@ public enum ChromeBridgeConfig {
     public static var isDev: Bool { Bundle.main.bundleIdentifier?.hasSuffix(".dev") ?? false }
 
     public static var supportDir: URL {
-        FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/Aide")
+        AidePaths.support
     }
     public static func tokenURL(dev: Bool) -> URL { supportDir.appendingPathComponent(dev ? "chrome-token-dev" : "chrome-token") }
     public static func extensionDir(dev: Bool) -> URL { supportDir.appendingPathComponent(dev ? "ChromeExtension-dev" : "ChromeExtension") }

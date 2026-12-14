@@ -1,6 +1,8 @@
 // swift-tools-version:5.9
 import PackageDescription
 
+#if os(macOS)
+// 맥: 앱 전체 (AideCore + 맥 앱)
 let package = Package(
     name: "Aide",
     platforms: [.macOS(.v14)],
@@ -14,3 +16,15 @@ let package = Package(
         .testTarget(name: "AideCoreTests", dependencies: ["AideCore"], resources: [.copy("Fixtures")])
     ]
 )
+#else
+// 윈도우·리눅스: OS 상관없는 두뇌(AideCore)와 그 테스트만. 암호는 CryptoKit 대신 swift-crypto.
+// 계획: docs/superpowers/plans/2026-12-14-windows-linux.md
+let package = Package(
+    name: "Aide",
+    dependencies: [.package(url: "https://github.com/apple/swift-crypto.git", "3.0.0"..<"5.0.0")],
+    targets: [
+        .target(name: "AideCore", dependencies: [.product(name: "Crypto", package: "swift-crypto")]),
+        .testTarget(name: "AideCoreTests", dependencies: ["AideCore"], resources: [.copy("Fixtures")])
+    ]
+)
+#endif

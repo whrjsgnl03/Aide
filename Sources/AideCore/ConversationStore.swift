@@ -86,8 +86,7 @@ public struct ConversationStore: Codable, Equatable {
     /// 테스트용 앱(…Aide.dev)은 따로 저장해 실제 대화 목록을 더럽히지 않는다
     public static var defaultURL: URL {
         let dev = Bundle.main.bundleIdentifier?.hasSuffix(".dev") ?? false
-        return FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Library/Application Support/Aide/\(dev ? "conversations-dev.json" : "conversations.json")")
+        return AidePaths.support.appendingPathComponent(dev ? "conversations-dev.json" : "conversations.json")
     }
 
     public func save(to url: URL = ConversationStore.defaultURL) throws {

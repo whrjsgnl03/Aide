@@ -1,5 +1,9 @@
 import Foundation
+#if canImport(CryptoKit)
 import CryptoKit
+#else
+import Crypto   // swift-crypto: 윈도우·리눅스에서 같은 API
+#endif
 
 /// 맥과 폰이 QR 한 번으로 나눠 가지는 비밀. 방 번호·토큰·암호 키는 모두 이 비밀에서 나온다.
 public struct RemotePairing: Equatable, Sendable {
