@@ -46,7 +46,7 @@ jobs:
             if ($objdump) {
               foreach ($f in @('desktop/core-bin/aide-core.exe') + (Get-ChildItem desktop/core-bin/*.dll).FullName) {
                 & $objdump.Source -p $f | Select-String 'DLL Name' | ForEach-Object { $_.Line.Trim() -replace 'DLL Name: ','' } |
-                  Where-Object { -not (Test-Path "desktop/core-bin/$_") -and -not (Test-Path "C:\Windows\system32\$_") } |
+                  Where-Object { $_ -notlike 'api-ms-win-*' -and -not (Test-Path "desktop/core-bin/$_") -and -not (Test-Path "C:\Windows\system32\$_") } |
                   ForEach-Object { Write-Host "빠짐: $_ (← $(Split-Path $f -Leaf))" }
               }
             }

@@ -3,7 +3,7 @@ import AideCore
 
 // aide-core: 윈도우·리눅스 껍데기가 띄우는 두뇌. 표준 입력 JSON 한 줄 → 표준 출력 JSON 한 줄 (CoreServer 참고).
 // 환경변수: AIDE_PROVIDER=claude|codex|agy (AI 고르기), AIDE_STORE=대화 파일 경로, AIDE_LANG=ko|en
-setvbuf(stdout, nil, _IOLBF, 0)
+// 줄마다 바로 내보낸다. setvbuf(_IOLBF, 크기 0) 은 윈도우 CRT 에서 잘못된 인자라 프로그램이 즉시 끝난다(0xC0000409).
 
 if let p = ProcessInfo.processInfo.environment["AIDE_PROVIDER"].flatMap(Provider.init(rawValue:)) {
     AideSettings.provider = p
@@ -21,7 +21,7 @@ let server = MainActor.assumeIsolated {
     CoreServer(makeBackend: { BackendFactory.make(AideSettings.provider) },
                store: (try? ConversationStore.load(from: storeURL)) ?? ConversationStore(),
                save: { try? $0.save(to: storeURL) },
-               output: { print($0) })
+               output: { print($0); fflush(stdout) })
 }
 
 Thread.detachNewThread {
