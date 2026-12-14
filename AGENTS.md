@@ -62,7 +62,7 @@ Aide는 사용자가 직접 만든 **macOS 메뉴바 음성 비서**다. "자비
 - AppKit + SwiftUI. `LSUIElement` 메뉴바 앱 (Dock 아이콘 없음).
 - 음성 인식: `SFSpeechRecognizer` ko-KR, 기기 내 인식. 오디오: `AVAudioEngine`(듣는 동안만 생성, 끝나면 버림).
 - 음성 출력(TTS): 맥 기본 목소리 / OpenAI TTS / **Gemini TTS(스트리밍)** / 로컬 Supertonic.
-- 테스트: **swift-testing** (`import Testing`, `@Test`, `#expect`). 현재 **313개 테스트, 70개 스위트**.
+- 테스트: **swift-testing** (`import Testing`, `@Test`, `#expect`). 현재 **361개 테스트, 82개 스위트** (맥·윈도우·리눅스 CI).
 - 서명: 로그인 키체인의 자체 서명 인증서 **"Aide Self Sign"** → 다시 빌드해도 macOS 권한(손쉬운 사용·마이크 등)이 유지된다.
 
 ---
@@ -408,6 +408,16 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
 - **메뉴바 아이콘 켜고 끄기** (`AideSettings.showMenuBarIcon`, 기본 켜짐): 메인 창 › 설정 › 부르는 법 의 스위치, 또는 메뉴 › "메뉴바에서 숨기기"(누르면 숨기고 메인 창 설정을 바로 연다). 끄면 `statusItem.isVisible = false` + 활성화 정책 `.regular`(Dock 에 보임) — 켤 때부터(`main.swift`) 그렇게 시작하고, 메인 창을 닫아도 `.accessory` 로 안 돌아간다. Dock 아이콘 누르기 = `applicationShouldHandleReopen` → 메인 창. ⌥·⌥⌘·호출어는 아이콘과 상관없이 그대로 된다.
 - `MainModel` 이 1.5초마다 파일·상태를 다시 읽는다(창 열린 동안만).
 - 모양 확인: `.build/debug/Aide --render-main out.png [chat|auto|activity|settings] [ko|en] [--sample]` — 화면 밖 창을 찍는다(사용자 화면에 안 뜸, 포커스 안 뺏음). `--sample` 은 루틴·예약·한 일 예시를 메모리에만 넣는다(**진짜 파일을 건드리지 말 것** — 설치된 Aide 가 읽는다). 끝나면 `defaults delete Aide appLanguage`.
+
+### 8.15 윈도우·리눅스판 (2026-12-14~, 진행 중)
+- 계획: `docs/superpowers/plans/2026-12-14-windows-linux.md` (Swift 두뇌 AideCore + OS 별 껍데기, **윈도우 먼저** — 사용자 결정).
+- **0단계 끝**: AideCore 와 시험 361개가 윈도우·리눅스에서 통과 (`.github/workflows/core.yml`, AideCore·시험·Package.swift 를 바꿔 main 에 올리면 자동으로 돔).
+- `Package.swift` 는 `#if os(macOS)` 로 둘로 나뉨: 맥은 예전 그대로(외부 패키지 없음), 그 밖은 AideCore + 시험 + `swift-crypto`(CryptoKit 대신 `import Crypto`).
+- AideCore 에서 OS 차이를 다루는 곳: `Portability.swift`(Combine 없는 OS 용 `ObservableObject`/`@Published` 대역 — 값만, 변화 알림 없음 / `secureRandomBytes` / `isAbsolutePath` 윈도우 `C:/`·`\\서버`), `AidePaths.support`(맥 Application Support, 윈도우 `%APPDATA%\Aide`, 리눅스 `$XDG_DATA_HOME/Aide`), 네트워크 쓰는 파일은 `#if canImport(FoundationNetworking)`. **AideCore 에 맥 전용 API(Security·AppKit·SecRandom·`/tmp` 고정 경로 등)를 새로 넣지 말 것 — CI 가 깨진다.**
+- `AIDE_LANG=ko|en` 환경변수가 OS 언어보다 앞선다(CI 는 ko). 영어 맥에서 `swift test` 하려면 `AIDE_LANG=ko swift test`.
+- 맥에서만 도는 시험: `Tests/AideCoreTests/Platform.swift` 의 `isMac` (유닉스 경로 프로세스·메인 런루프) — 1단계에서 OS 별로.
+- CI 함정: 리눅스는 호스트에 툴체인을 깔면 libxml2 가 안 맞아 `swift:6.3-noble` 컨테이너, 윈도우는 Swift 6.4 + `-D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH`(최신 MSVC STL 이 Clang 22 요구), 시험 재료는 `.gitattributes` 로 LF 고정(윈도우 CRLF 면 `"\r\n"` 이 글자 하나라 줄 나누기가 안 됨).
+- 다음: 1단계 윈도우 글로 묻기판(트레이 + 조합키 + 대화 창 + CLI). 사용자에게 물어 둔 것: 시험할 윈도우 PC 유무, 코드 서명 인증서.
 
 ### 8.14 폰 원격 — 안드로이드 앱 + 중계 서버 (2026-12-12~)
 - **왜**: 밖에서 집 맥의 Aide 를 폰으로 부리기. 설계 `docs/superpowers/specs/2026-12-11-aide-mobile-remote-design.md`, 계획 `docs/superpowers/plans/2026-12-11-aide-mobile-remote.md`. 원칙: 끝까지 암호화, QR 한 번, 로그인 없음.
@@ -836,3 +846,5 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
 74. **단축키 바꾸기** (사용자: "단축키 본인이 원하는걸로 바꿀 수 있도록 하면 좋을 듯"): 메인 창 › 설정 › 부르는 법 에 "말하기 키"·"글로 묻기 키" 줄 + **바꾸기** 버튼(누르면 다음에 누르는 수정키를 받음, 15초 지나면 취소, 그동안 `HotkeyMonitor.recorder` 가 말하기·창 열기를 막음) + 기본으로. 말하기 키는 하나(⌃⌥⇧⌘fn, 오른쪽 키를 누르면 그쪽만 — 왼쪽 ⌥ 는 글자 입력용으로 남김), 글로 묻기는 둘 이상. `HotkeyMonitor` 가 매 이벤트 설정을 읽어 `OptionHoldDetector`·`ComboTapDetector`(일반화한 `flagsChanged(comboDown:anyComboKeyDown:others:)`)에 넘김. 화면 글자(사이드바 키 힌트, 대화 창 안내, 도우미 끝 화면, "못 알아들었어요")도 고른 키로. 테스트 `HotkeyTests` 10개, 전체 358 통과. `--render-main settings` 로 화면 확인. 정식 설치·재시작, DMG. **미확인: 실제로 키를 눌러 바꾸기·바꾼 키로 말하기**(사용자 키보드를 흉내 내야 해서 안 함 — 단위 테스트로 대신). fn 키는 macOS 설정(🌐 누르면 이모티콘/받아쓰기)과 겹칠 수 있음.
 75. **윈도우·리눅스판 계획** (사용자: "계획만 해보자"): `docs/superpowers/plans/2026-12-14-windows-linux.md`. 조사: AideCore 는 Foundation 만 써서(CryptoKit 2곳 빼고) Swift 로 옮겨질 가능성이 큼, 세 CLI 모두 윈도우·리눅스 설치 있음, Wayland 는 전역 키·입력 흉내·화면 찍기가 포털 허락을 거쳐야 함. 추천: Swift 두뇌(`aide-core`) + Tauri 껍데기 + OS 별 조작 모듈(UIA / AT-SPI), 윈도우 먼저. 구현 안 함 — 문서 끝 "정해야 할 것" 5개를 사용자에게 물음.
 76. **사이트 APK 버튼이 3단계 글에 붙어 있음** (사용자 캡처: "너무 붙어있네"): `#android .cta` 위 여백 36px + 단계 글 줄에 맞춰 왼쪽 50px(좁은 화면은 0). 캡처로 확인, 배포.
+77. **윈도우판 0단계 — AideCore 를 윈도우·리눅스에서 빌드·시험** (사용자: "일단 윈도우부터 하자"): §8.15. GitHub Actions 7번 돌려 고침: 툴체인(리눅스 libxml2 → 공식 컨테이너, 윈도우 STL/Clang 버전) → CryptoKit·SecRandom·URLRequest·Combine → 시험의 CryptoKit → 언어(OS 영어 → `AIDE_LANG`) → 윈도우 CRLF 로 시험 재료가 한 줄이 돼 `Index out of range` → **진짜 버그: `aide_send_to_phone` 이 `/` 로 시작하는 경로만 절대 경로로 봐서 윈도우 `C:/…` 를 거절** (`isAbsolutePath`, 시험 먼저 실패 확인 후 고침). 결과: 맥·윈도우·리눅스 모두 361 통과(run 49200957512). 맥 동작은 그대로(경로·언어 기본값 같음). 정식 설치·재시작, DMG.
+
