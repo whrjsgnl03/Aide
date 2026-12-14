@@ -62,7 +62,7 @@ Aide는 사용자가 직접 만든 **macOS 메뉴바 음성 비서**다. "자비
 - AppKit + SwiftUI. `LSUIElement` 메뉴바 앱 (Dock 아이콘 없음).
 - 음성 인식: `SFSpeechRecognizer` ko-KR, 기기 내 인식. 오디오: `AVAudioEngine`(듣는 동안만 생성, 끝나면 버림).
 - 음성 출력(TTS): 맥 기본 목소리 / OpenAI TTS / **Gemini TTS(스트리밍)** / 로컬 Supertonic.
-- 테스트: **swift-testing** (`import Testing`, `@Test`, `#expect`). 현재 **373개 테스트, 86개 스위트** (맥·윈도우·리눅스 CI).
+- 테스트: **swift-testing** (`import Testing`, `@Test`, `#expect`). 현재 **379개 테스트, 87개 스위트** (맥·윈도우·리눅스 CI).
 - 서명: 로그인 키체인의 자체 서명 인증서 **"Aide Self Sign"** → 다시 빌드해도 macOS 권한(손쉬운 사용·마이크 등)이 유지된다.
 
 ---
@@ -427,7 +427,13 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
   - CI `.github/workflows/windows-app.yml`: aide-core 릴리스 빌드 → Swift 런타임 DLL 36개(79MB, `Get-Command swiftCore.dll` 폴더) 모음 → **깨끗한 PATH 에서 hello 응답 확인** → `npm test` → `electron-builder --win nsis` → 실제로 켜서 "안녕" 묻고 창 찍기 → 아티팩트 `aide-windows`(설치 파일 + `aide-window.png`). 받기: `gh run download <id> -n aide-windows`.
   - **윈도우 함정(실제로 겪음)**: ① `setvbuf(stdout, nil, _IOLBF, 0)` → 윈도우 CRT 가 잘못된 인자로 보고 즉시 종료(0xC0000409) — 줄마다 `fflush` ② `FileManager.isExecutableFile` 이 없는 `.cmd` 에도 true → `ExecutableLocator.runnable`(윈도우는 파일 존재로) ③ CLI 찾기: PATH 키가 `Path`, 구분자 `;`, 모든 폴더에서 `.exe` 먼저 그다음 `.cmd`(npm), 사용자 폴더 `.local\bin`·`AppData\Roaming\npm`·`.bun\bin` ④ `.cmd` 실행은 Foundation `Process` 로 됨(CI 확인), 출력 `\r` 은 `LineProcess` 가 뗌 ⑤ `dispatchMain()` 은 메인 스레드를 없애 `MainActor.assumeIsolated` 가 죽음 → `RunLoop.main.run()` ⑥ objdump 로 DLL 점검 시 `api-ms-win-*` 는 가상 DLL(빠진 것 아님).
   - 이 맥에서 Electron 을 직접 켜 보지는 못함: npm 이 설치 스크립트를 막아 Electron 본체가 안 받아졌고, 직접 받는 것은 권한 확인에서 막힘. 창 모양은 브라우저 + 가짜 다리로 확인.
-  - 남은 것: 진짜 AI 로그인된 윈도우에서 대화(사용자 PC 필요), "메뉴 › AI 연결에서 경로" 문구가 윈도우엔 없는 메뉴를 가리킴, 시스템 지시문이 아직 맥 도구(`aide-mac`) 기준, 2단계 화면 조작(UIA), 말하기, 자동 업데이트, 리눅스.
+- **2단계(화면 조작) 동작함** — `desktop/win-tools/` C#(.NET Framework 4.8, 윈도우 10/11 기본 내장이라 설치 필요 없음) MCP 서버 `aide-win.exe`. 맥 `aide-mac` 과 같은 생각: UI 자동화(접근성) 트리 읽기 → 요소 번호로 조작.
+  - 도구 13개: `win_apps`(launch), `win_windows`, `win_read`(snapshot_id + e1…, interactive/full, find), `win_press`(Invoke→Toggle→Select→Expand 순), `win_set_value`(ValuePattern, 한글), `win_scroll`(ScrollPattern, 없으면 휠), `win_window`, `win_batch`(30단계), `win_click`/`win_type`(SendInput 유니코드)/`win_hotkey`(폴백, `dwExtraInfo`=0x41494445 "AIDE" 표시), `win_screenshot`(PrintWindow, PNG), `win_clipboard`. 좌표는 실제 화면 픽셀(Per-Monitor DPI aware).
+  - 연결: `WindowsTools.helperPath`(aide-core.exe 옆 `aide-win.exe` 또는 `AIDE_WIN_MCP`) → Claude `--mcp-config` 의 `aide-win`, Codex `-c mcp_servers.aide-win.command='경로'`(**작은따옴표 TOML 리터럴 — `\` 가 이스케이프로 읽히지 않게**), AGY 전역 설정 병합(`AgyMCPConfigMerger.merge(winExecutable:)`, 아직 윈도우 쪽에서 부르는 곳 없음). 맥에선 helperPath 가 nil 이라 동작 그대로.
+  - 지시문: `PromptBuilder.systemPrompt(lang:windows:)` — 윈도우용은 aide-win·PowerShell·Ctrl+Z, 그리기·Chrome 확장·Finder·루틴 안내 없음(윈도우에 아직 없는 기능). 질문 머리는 `[기본 작업 대상 창: pid, hwnd …]`. 맥 지시문을 확인하는 옛 시험 12개는 `.enabled(if: isMac)`.
+  - 대상 창: 창이 앞으로 오기 전에 `desktop/target.js` 가 `aide-win.exe --foreground <Aide pid>` 로 사용자가 보던 창을 알아 두고, 묻기에 `target:{app,title,pid,hwnd}` 로 붙임 → `CoreServer` → `submitRemote(frontApp:windowTitle:pid:windowId:)`.
+  - 시험: `desktop/win-tools/test/e2e.mjs` + `form.ps1`(WinForms 시험 창) — CI 에서 진짜 창으로 18단계(읽기 0.9초·한글 넣기·버튼·체크·배치·스크롤·클립보드·사진·창 옮기기·foreground·메모장 열고 닫기·Alt+F4) 전부 통과(run 49238253649). 이 맥엔 .NET 이 없어 C# 은 CI 로만 빌드됨 — `desktop/.gitignore` 가 `win-tools/bin|obj|out` 무시, electron `files` 에 새 js 를 넣는 것 잊지 말 것(`target.js` 빠지면 설치본이 켜지자마자 죽음).
+- 남은 것: 진짜 AI 로그인된 윈도우에서 대화·조작(사용자 PC 필요 — AI 가 도구를 잘 고르는지 미확인), "메뉴 › AI 연결에서 경로" 문구가 윈도우엔 없는 메뉴를 가리킴, 말하기, 그리기, 자동 업데이트, 리눅스(AT-SPI).
 
 ### 8.14 폰 원격 — 안드로이드 앱 + 중계 서버 (2026-12-12~)
 - **왜**: 밖에서 집 맥의 Aide 를 폰으로 부리기. 설계 `docs/superpowers/specs/2026-12-11-aide-mobile-remote-design.md`, 계획 `docs/superpowers/plans/2026-12-11-aide-mobile-remote.md`. 원칙: 끝까지 암호화, QR 한 번, 로그인 없음.
@@ -858,4 +864,5 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
 76. **사이트 APK 버튼이 3단계 글에 붙어 있음** (사용자 캡처: "너무 붙어있네"): `#android .cta` 위 여백 36px + 단계 글 줄에 맞춰 왼쪽 50px(좁은 화면은 0). 캡처로 확인, 배포.
 77. **윈도우판 0단계 — AideCore 를 윈도우·리눅스에서 빌드·시험** (사용자: "일단 윈도우부터 하자"): §8.15. GitHub Actions 7번 돌려 고침: 툴체인(리눅스 libxml2 → 공식 컨테이너, 윈도우 STL/Clang 버전) → CryptoKit·SecRandom·URLRequest·Combine → 시험의 CryptoKit → 언어(OS 영어 → `AIDE_LANG`) → 윈도우 CRLF 로 시험 재료가 한 줄이 돼 `Index out of range` → **진짜 버그: `aide_send_to_phone` 이 `/` 로 시작하는 경로만 절대 경로로 봐서 윈도우 `C:/…` 를 거절** (`isAbsolutePath`, 시험 먼저 실패 확인 후 고침). 결과: 맥·윈도우·리눅스 모두 361 통과(run 49200957512). 맥 동작은 그대로(경로·언어 기본값 같음). 정식 설치·재시작, DMG.
 78. **윈도우판 1단계 — 글로 묻기판** (사용자: "ㄱㄱ 화면 쪽도 만들어", 윈도우 PC 시험은 귀찮음·서명 안 삼): §8.15. 두뇌 `aide-core`(CoreServer, 시험 7개) + Electron 창 `desktop/`(시험 12개) + 윈도우 설치 파일 CI. 실제 윈도우에서 찾은 버그 셋(setvbuf 즉시 종료, 없는 .cmd 를 있다고 봄, 옛 유닉스 경로 시험이 윈도우 규칙을 탐) — 모두 윈도우에서 실패하는 걸 본 뒤 고침. 맥에서 실제 Claude 로 aide-core 시험(답 스트리밍, 껐다 켜도 대화 이어짐). 결과: 스위프트 373(맥·윈도우·리눅스), 진짜 윈도우에서 설치 파일(143MB)로 켜서 묻기 → "Claude를 찾을 수 없어요"(AI 없는 기계라 맞음) 창 사진 확인. 실수: `import Foundation` 빠진 시험을 한 번 올려 CI 가 헛돎. 맥 앱 동작은 그대로라 DMG 안 만듦.
+79. **윈도우판 2단계 — 화면 조작** (사용자: "ㄱㄱ 화면 조작도 윈도우로 옮겨"): §8.15. `aide-win.exe`(C#, UI 자동화, 도구 13개) + 세 AI 연결 + 윈도우 지시문 + 단축키 때 보던 창 기억(`desktop/target.js`, 시험 3개). 스위프트 시험 6개 추가(`WindowsToolsTests`, 먼저 실패 확인). 첫 CI: C# 문자열 붙이기 오류 1개 + 맥 지시문 시험 12개가 윈도우에서 실패 → 고침. 결과: 스위프트 379(맥·윈도우·리눅스), 창 쪽 15, 진짜 윈도우 e2e 18단계 모두 통과. 실수: 이번 작업 중 한동안 사용자에게 영어로 답함(사용자 지적). 맥 앱 동작은 그대로라 DMG 안 만듦.
 
