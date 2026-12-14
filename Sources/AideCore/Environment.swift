@@ -34,9 +34,9 @@ public enum CleanEnvironment {
         return out
     }
 
-    /// 윈도우에서 CLI 가 깔리는 곳: 공식 설치(.local\bin), npm 전역, bun
+    /// 윈도우에서 CLI 가 깔리는 곳: Claude 공식 설치(.local\bin), Antigravity 공식 설치(AppData\Local\agy\bin), npm 전역, bun
     public static func windowsExtraPaths(home: String) -> [String] {
-        [home + #"\.local\bin"#, home + #"\AppData\Roaming\npm"#, home + #"\.bun\bin"#]
+        [home + #"\.local\bin"#, home + #"\AppData\Local\agy\bin"#, home + #"\AppData\Roaming\npm"#, home + #"\.bun\bin"#]
     }
 }
 

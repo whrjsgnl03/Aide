@@ -11,6 +11,7 @@ const { VoiceController } = require('./voicectl');
 const { KEYS } = require('./hold');
 const { DrawController, makeWindows } = require('./drawctl');
 const { Updater } = require('./updater');
+const { refreshPath } = require('./envpath');
 
 const env = process.env;
 if (env.AIDE_USER_DATA) app.setPath('userData', env.AIDE_USER_DATA);   // 시험용: 설정·기록을 따로
@@ -203,6 +204,8 @@ function applySetting(k, v) {
     if (!settings.set(k, v)) return { ok: false };
     const next = pickLang();
     if (next !== lang) { lang = next; restarts = 0; core.restart(coreEnv()).then(() => { for (const t of ['hello', 'rooms', 'lists', 'config']) core.send({ t }); }); }
+  } else if (k === 'setupDone') {
+    if (!settings.set(k, v)) return { ok: false };
   } else if (k === 'wake') {
     if (!settings.set(k, v)) return { ok: false };
     if (voice) voice.setWake(v);
@@ -237,6 +240,27 @@ ipcMain.on('send', (_e, m) => {
 ipcMain.on('hide', e => { if (win && e.sender === win.webContents) win.hide(); });
 ipcMain.on('home', (_e, section) => openHome(section));
 ipcMain.on('open-chat', () => show());
+
+// 시작하기: AI 프로그램 설치·로그인을 사용자가 보는 PowerShell 창에서 (공식 설치 명령, 2026-12 확인). 명령은 여기서만 정한다.
+const SETUP = {
+  claude: { install: 'irm https://claude.ai/install.ps1 | iex', login: 'claude' },
+  codex: { install: 'irm https://chatgpt.com/codex/install.ps1 | iex', login: 'codex login' },
+  agy: { install: 'irm https://antigravity.google/cli/install.ps1 | iex', login: 'agy' },
+};
+ipcMain.on('setup-run', (_e, p, action) => {
+  const cmd = SETUP[p] && SETUP[p][action];
+  if (!cmd || !isWin) return;
+  refreshPath();   // 방금 설치한 프로그램으로 로그인할 수 있게
+  // detached = 윈도우에선 자기 콘솔 창을 가짐 → 사용자가 설치·로그인 진행을 본다
+  require('node:child_process').spawn('powershell.exe', ['-NoExit', '-ExecutionPolicy', 'Bypass', '-Command', cmd], { detached: true, stdio: 'ignore' }).unref();
+});
+ipcMain.handle('setup-recheck', async () => {
+  refreshPath();
+  restarts = 0;
+  await core.restart(coreEnv());
+  for (const t of ['hello', 'rooms', 'lists', 'config']) core.send({ t });
+  return true;
+});
 ipcMain.on('draw-clear', (_e, kind) => draw && draw.clear(kind === 'board' ? 'board' : 'screen'));
 ipcMain.on('draw-mouse', (_e, inside) => drawWins && drawWins.screen.win.setIgnoreMouseEvents(!inside, { forward: true }));
 ipcMain.handle('info', () => info());
@@ -286,7 +310,7 @@ app.whenReady().then(() => {
     win.webContents.once('did-finish-load', () => broadcast('core', { t: 'notice', text: L(`단축키 ${settings.get('hotkey')} 를 쓸 수 없어요 (다른 프로그램이 쓰는 중). 설정에서 바꿔 주세요.`, `Can't use ${settings.get('hotkey')} (taken by another app). Change it in Settings.`) }));
   }
   if (env.AIDE_SHELL_SHOT) shellTest();
-  else if (settings.isNew) { settings.set('lang', settings.get('lang')); openHome(); }   // 처음 켜면 메인 창으로 시작
+  else if (!settings.get('setupDone')) { settings.set('lang', settings.get('lang')); openHome('start'); }   // 처음 켜면 메인 창으로 시작
 });
 
 /**

@@ -154,7 +154,7 @@ jobs:
         run: |
           $env:AIDE_USER_DATA = "$env:RUNNER_TEMP\aide-ud"
           $env:AIDE_LANG = "ko"
-          foreach ($s in @("chat", "settings", "auto")) {
+          foreach ($s in @("start", "chat", "settings", "auto")) {
             $env:AIDE_SHELL_HOME = $s
             $env:AIDE_SHELL_SHOT = "$env:RUNNER_TEMP\aide-home-$s.png"
             $env:AIDE_SHELL_ASK = $(if ($s -eq "chat") { "안녕" } else { "" })

@@ -298,6 +298,12 @@ public final class CoreServer {
         if let f = ExecutableLocator.find(p.executable, env: ProcessInfo.processInfo.environment, home: home, custom: AideSettings.customPath(for: p)) {
             o["found"] = f
         }
+        // 설정 도우미용: 세 AI 프로그램이 이 컴퓨터에 있는지
+        var clis: [String: String] = [:]
+        for q in Provider.allCases {
+            clis[q.rawValue] = ExecutableLocator.find(q.executable, env: ProcessInfo.processInfo.environment, home: home, custom: AideSettings.customPath(for: q)) ?? ""
+        }
+        o["clis"] = clis
         emitRaw(o)
     }
 

@@ -24,6 +24,9 @@ import Testing
         #expect((c["models"] as? [[String: Any]])?.map { $0["id"] as? String } == ["haiku", "sonnet", "opus"])
         #expect((c["efforts"] as? [String])?.contains("high") == true)
         #expect(c["fullTools"] is Bool)
+        // 설정 도우미: 세 AI 가 깔려 있는지 한 번에 ("" = 못 찾음)
+        let clis = try #require(c["clis"] as? [String: String])
+        #expect(Set(clis.keys) == ["claude", "codex", "agy"])
     }
 
     @Test func changingModelRebuildsTheAI() throws {

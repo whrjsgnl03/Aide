@@ -21,25 +21,31 @@
     hotkey: ['빠른 대화 단축키', 'Quick chat hotkey'],
     holdKey: ['길게 눌러 말하기', 'Hold to talk'], holdKeySub: ['0.4초 누른 채 말하고 떼기', 'Hold 0.4s, speak, release'],
     wake: ['"하이 에이드"로 부르기', 'Call with "Hey Aide"'], wakeSub: ['켜 두면 마이크를 계속 듣다가 "하이 에이드"라고 부르면 답해요. 받아쓰기는 이 컴퓨터 안에서만 해요.', 'While on, the mic keeps listening and answers when you say "Hey Aide". Speech is transcribed on this computer only.'],
+    setupTitle: ['Aide 시작하기', 'Get started with Aide'], setupLead: ['세 가지만 하면 돼요. 하나씩 확인되면 번호가 ✓ 로 바뀌어요.', 'Three quick steps. Each number turns into ✓ when it is ready.'],
+    stepAI: ['AI 하나 연결하기', 'Connect one AI'], stepAISub: ['Aide 는 이 컴퓨터에 깔린 AI 프로그램을 내 구독으로 써요 (API 키 필요 없음). 셋 중 하나면 돼요: 설치 → 로그인 → 다시 확인.', 'Aide uses an AI program on this computer with your own subscription (no API key). Any one of the three: Install → Log in → Check again.'],
+    recheck: ['다시 확인', 'Check again'], install: ['설치', 'Install'], loginBtn: ['로그인', 'Log in'],
+    stepVoice: ['말로 부르기', 'Talk to Aide'], micTest: ['마이크 시험', 'Test microphone'],
+    stepWake: ['"하이 에이드"로 부르기', 'Call with "Hey Aide"'], optional: ['선택', 'optional'],
+    setupDone: ['다 됐어요', 'Done'],
     voice: ['목소리', 'Voice'], speak: ['답 읽어 주기', 'Read answers aloud'], voiceName: ['목소리 고르기', 'Voice'], try: ['들어 보기', 'Preview'], login: ['컴퓨터 켤 때 실행', 'Start at login'], lang: ['언어', 'Language'],
   };
 
   // ── 화면 이동 ──
-  const SECS = ['chat', 'auto', 'activity', 'settings'];
+  const SECS = ['chat', 'auto', 'activity', 'settings', 'start'];
   function go(sec) {
     if (!SECS.includes(sec)) sec = 'chat';
     for (const s of SECS) $('sec-' + s).classList.toggle('on', s === sec);
     for (const b of $('nav').children) b.classList.toggle('on', b.dataset.sec === sec);
     if (sec === 'chat') $('input').focus();
     if (sec === 'auto' || sec === 'activity') A.send({ t: 'lists' });
-    if (sec === 'settings') A.send({ t: 'config' });
+    if (sec === 'settings' || sec === 'start') A.send({ t: 'config' });
   }
   $('nav').onclick = e => { const b = e.target.closest('button'); if (b) go(b.dataset.sec); };
 
   // ── 글자 ──
   function words() {
     document.documentElement.lang = info.lang;
-    const nav = { chat: ['대화', 'Chat'], auto: ['루틴·예약', 'Routines'], activity: ['한 일', 'Activity'], settings: ['설정', 'Settings'] };
+    const nav = { chat: ['대화', 'Chat'], auto: ['루틴·예약', 'Routines'], activity: ['한 일', 'Activity'], settings: ['설정', 'Settings'], start: ['시작하기', 'Get started'] };
     for (const b of $('nav').children) b.textContent = T(...nav[b.dataset.sec]);
     for (const el of document.querySelectorAll('[data-t]')) el.textContent = T(...WORDS[el.dataset.t]);
     $('newRoom').textContent = T('+ 새 대화', '+ New chat');
@@ -239,7 +245,7 @@
     switch (m.t) {
       case 'rooms': rooms = m; renderRooms(); return;
       case 'lists': lists = m; renderAuto(); renderActivity(); return;
-      case 'config': config = m; renderSettings(); return;
+      case 'config': config = m; renderSettings(); renderSetup(); return;
       case 'toolResult':
         $('autoNote').hidden = !m.isError; $('autoNote').textContent = m.isError ? m.text : '';
         clearTimeout(noteTimer); if (m.isError) noteTimer = setTimeout(() => { $('autoNote').hidden = true; }, 6000);
@@ -250,7 +256,54 @@
     if (m.t === 'done' || m.t === 'error') A.send({ t: 'lists' });   // 한 일이 새로 생겼을 수 있음
     if (['ask', 'done', 'error', 'history'].includes(m.t)) A.send({ t: 'rooms' });   // 첫 질문이 방 이름이 됨 (오류로 끝나도)
   });
-  A.onInfo(i => { const changed = i.provider !== info.provider; info = i; words(); if (changed) A.send({ t: 'config' }); });
+  A.onInfo(i => { const changed = i.provider !== info.provider; info = i; words(); if (config) renderSetup(); if (changed) A.send({ t: 'config' }); });
+  // ── 시작하기 ──
+  let micOk = false;
+  function renderSetup() {
+    const clis = (config && config.clis) || {};
+    $('cliList').innerHTML = ['claude', 'codex', 'agy'].map(p => {
+      const f = clis[p];
+      return `<li><b>${TITLES[p]}</b><span class="st${f ? ' ok' : ''}" title="${esc(f || '')}">${f ? T('✓ 설치됨', '✓ Installed') : T('없음', 'Not found')}</span>` +
+        (f ? '' : `<button class="btn ghost" data-run="install" data-p="${p}">${T(...WORDS.install)}</button>`) +
+        `<button class="btn ghost" data-run="login" data-p="${p}">${T(...WORDS.loginBtn)}</button></li>`;
+    }).join('');
+    const aiOk = Object.values(clis).some(Boolean);
+    $('stepAI').classList.toggle('done', aiOk);
+    $('stepVoice').classList.toggle('done', micOk && info.voiceAvailable !== false);
+    $('stepWake').classList.toggle('done', !!info.wake);
+    $('wake2').checked = !!info.wake; $('wake2').disabled = !info.voiceAvailable;
+    const KEY = { Alt: ['왼쪽 Alt', 'left Alt'], RightCtrl: ['오른쪽 Ctrl', 'right Ctrl'], RightShift: ['오른쪽 Shift', 'right Shift'], LeftCtrl: ['왼쪽 Ctrl', 'left Ctrl'] }[info.holdKey] || ['Alt', 'Alt'];
+    $('stepVoiceSub').textContent = T(`${KEY[0]} 키를 0.4초 누른 채 말하고 떼면 답해요. 글로 물을 땐 ${info.hotkey}.`, `Hold ${KEY[1]} for 0.4s, speak, release. To type instead: ${info.hotkey}.`);
+    $('setupHint').textContent = aiOk ? '' : T('AI 하나는 연결해야 답할 수 있어요.', 'Connect one AI so Aide can answer.');
+  }
+  $('cliList').onclick = e => { const b = e.target.closest('button[data-run]'); if (b) A.setupRun(b.dataset.p, b.dataset.run); };
+  $('recheck').onclick = async () => { $('recheck').disabled = true; await A.setupRecheck(); $('recheck').disabled = false; };
+  $('wake2').onchange = e => setting('wake', e.target.checked);
+  $('micTest').onclick = async () => {
+    $('micNote').textContent = '';
+    try {
+      const st = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const ctx = new AudioContext(), an = ctx.createAnalyser(), buf = new Float32Array(1024);
+      ctx.createMediaStreamSource(st).connect(an);
+      let peak = 0;
+      const end = Date.now() + 3000;
+      await new Promise(done => (function loop() {
+        an.getFloatTimeDomainData(buf);
+        let s = 0; for (const x of buf) s += x * x;
+        const v = Math.sqrt(s / buf.length); peak = Math.max(peak, v);
+        $('micLevel').style.width = Math.min(100, v * 600) + '%';
+        Date.now() < end ? requestAnimationFrame(loop) : done();
+      })());
+      st.getTracks().forEach(t => t.stop()); ctx.close(); $('micLevel').style.width = '0';
+      micOk = peak > 0.01;
+      $('micNote').textContent = micOk ? T('잘 들려요', 'Sounds good') : T('소리가 안 들려요 — 마이크를 확인해 주세요', 'No sound — check your microphone');
+    } catch {
+      $('micNote').textContent = T('마이크를 열 수 없어요. 윈도우 설정 › 개인 정보 › 마이크', "Can't open the mic. Windows Settings › Privacy › Microphone");
+    }
+    renderSetup();
+  };
+  $('setupDone').onclick = () => { setting('setupDone', true); go('chat'); };
+
   A.onSection(go);
 
   A.info().then(i => { info = i; words(); go(new URLSearchParams(location.search).get('section') || 'chat'); });

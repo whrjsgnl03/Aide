@@ -20,11 +20,39 @@
     <button data-sec="auto"></button>
     <button data-sec="activity"></button>
     <button data-sec="settings"></button>
+    <button data-sec="start" class="minor"></button>
   </nav>
   <div class="side-foot"><span id="aiName"></span><small id="hotkeyHint"></small></div>
 </aside>
 
 <main>
+  <!-- 시작하기 (맥 설정 도우미) -->
+  <section class="sec scroll" id="sec-start">
+    <div class="glass panel setup">
+      <h1 data-t="setupTitle"></h1>
+      <p class="lead" data-t="setupLead"></p>
+      <ol class="steps">
+        <li id="stepAI">
+          <h3><span class="dot"></span><span data-t="stepAI"></span></h3>
+          <p data-t="stepAISub"></p>
+          <ul class="clis" id="cliList"></ul>
+          <button class="btn ghost" id="recheck" data-t="recheck"></button>
+        </li>
+        <li id="stepVoice">
+          <h3><span class="dot"></span><span data-t="stepVoice"></span></h3>
+          <p id="stepVoiceSub"></p>
+          <div class="mictest"><button class="btn ghost" id="micTest" data-t="micTest"></button><span class="meter"><i id="micLevel"></i></span><small id="micNote"></small></div>
+        </li>
+        <li id="stepWake" class="optional">
+          <h3><span class="dot"></span><span data-t="stepWake"></span><small data-t="optional"></small></h3>
+          <p data-t="wakeSub"></p>
+          <label class="switch"><input type="checkbox" id="wake2"><span></span></label>
+        </li>
+      </ol>
+      <div class="setup-foot"><button class="btn" id="setupDone" data-t="setupDone"></button><small id="setupHint"></small></div>
+    </div>
+  </section>
+
   <!-- 대화 -->
   <section class="sec" id="sec-chat">
     <div class="rooms glass">

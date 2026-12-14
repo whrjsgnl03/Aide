@@ -130,6 +130,7 @@ private let LALT: UInt = 0x20, RALT: UInt = 0x40, LCMD: UInt = 0x08, RCMD: UInt 
         #expect(parts.contains(#"C:\Windows\system32"#))
         #expect(parts.contains(#"C:\Users\u\.local\bin"#))
         #expect(parts.contains(#"C:\Users\u\AppData\Roaming\npm"#))
+        #expect(parts.contains(#"C:\Users\u\AppData\Local\agy\bin"#))   // Antigravity 공식 설치 (install.ps1)
         #expect(!parts.contains("/usr/bin"))
         #expect(out["PATH"] == nil)   // 윈도우 키 이름(Path)을 그대로 둔다 — 둘이면 자식 프로세스가 헷갈림
     }

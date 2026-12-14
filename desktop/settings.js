@@ -5,7 +5,7 @@ const path = require('node:path');
 const PROVIDERS = ['claude', 'codex', 'agy'];
 // Alt+Space 는 PowerToys Run 과 같은 자리 — 윈도우에서 흔히 쓰는 "불러내기" 키
 // wake: "하이 에이드" 상시 듣기(맥처럼 기본 꺼짐), speak: 답 읽어 주기(맥 기본과 같게 켜짐), holdKey: 길게 눌러 말하기 키 (hold.js KEYS)
-const DEFAULTS = { provider: 'claude', hotkey: 'Alt+Space', openAtLogin: false, lang: 'auto', speak: true, voiceName: '', holdKey: 'Alt', wake: false };
+const DEFAULTS = { provider: 'claude', hotkey: 'Alt+Space', openAtLogin: false, lang: 'auto', speak: true, voiceName: '', holdKey: 'Alt', wake: false, setupDone: false };
 const valid = {
   provider: v => PROVIDERS.includes(v),
   hotkey: v => typeof v === 'string' && v.trim().length > 0,
@@ -13,6 +13,7 @@ const valid = {
   lang: v => ['auto', 'ko', 'en'].includes(v),
   speak: v => typeof v === 'boolean',
   wake: v => typeof v === 'boolean',
+  setupDone: v => typeof v === 'boolean',
   voiceName: v => typeof v === 'string' && v.length < 200,
   holdKey: v => Object.hasOwn(require('./hold').KEYS, v),
 };
