@@ -222,7 +222,7 @@
     state = S.reduce(state, m);
     renderChat();
     if (m.t === 'done' || m.t === 'error') A.send({ t: 'lists' });   // 한 일이 새로 생겼을 수 있음
-    if (m.t === 'ask' || m.t === 'done' || m.t === 'history') A.send({ t: 'rooms' });
+    if (['ask', 'done', 'error', 'history'].includes(m.t)) A.send({ t: 'rooms' });   // 첫 질문이 방 이름이 됨 (오류로 끝나도)
   });
   A.onInfo(i => { const changed = i.provider !== info.provider; info = i; words(); if (changed) A.send({ t: 'config' }); });
   A.onSection(go);

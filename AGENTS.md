@@ -62,7 +62,7 @@ Aide는 사용자가 직접 만든 **macOS 메뉴바 음성 비서**다. "자비
 - AppKit + SwiftUI. `LSUIElement` 메뉴바 앱 (Dock 아이콘 없음).
 - 음성 인식: `SFSpeechRecognizer` ko-KR, 기기 내 인식. 오디오: `AVAudioEngine`(듣는 동안만 생성, 끝나면 버림).
 - 음성 출력(TTS): 맥 기본 목소리 / OpenAI TTS / **Gemini TTS(스트리밍)** / 로컬 Supertonic.
-- 테스트: **swift-testing** (`import Testing`, `@Test`, `#expect`). 현재 **379개 테스트, 87개 스위트** (맥·윈도우·리눅스 CI).
+- 테스트: **swift-testing** (`import Testing`, `@Test`, `#expect`). 현재 **401개 테스트, 90개 스위트** (맥·윈도우·리눅스 CI).
 - 서명: 로그인 키체인의 자체 서명 인증서 **"Aide Self Sign"** → 다시 빌드해도 macOS 권한(손쉬운 사용·마이크 등)이 유지된다.
 
 ---
@@ -433,7 +433,13 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
   - 지시문: `PromptBuilder.systemPrompt(lang:windows:)` — 윈도우용은 aide-win·PowerShell·Ctrl+Z, 그리기·Chrome 확장·Finder·루틴 안내 없음(윈도우에 아직 없는 기능). 질문 머리는 `[기본 작업 대상 창: pid, hwnd …]`. 맥 지시문을 확인하는 옛 시험 12개는 `.enabled(if: isMac)`.
   - 대상 창: 창이 앞으로 오기 전에 `desktop/target.js` 가 `aide-win.exe --foreground <Aide pid>` 로 사용자가 보던 창을 알아 두고, 묻기에 `target:{app,title,pid,hwnd}` 로 붙임 → `CoreServer` → `submitRemote(frontApp:windowTitle:pid:windowId:)`.
   - 시험: `desktop/win-tools/test/e2e.mjs` + `form.ps1`(WinForms 시험 창) — CI 에서 진짜 창으로 18단계(읽기 0.9초·한글 넣기·버튼·체크·배치·스크롤·클립보드·사진·창 옮기기·foreground·메모장 열고 닫기·Alt+F4) 전부 통과(run 49238253649). 이 맥엔 .NET 이 없어 C# 은 CI 로만 빌드됨 — `desktop/.gitignore` 가 `win-tools/bin|obj|out` 무시, electron `files` 에 새 js 를 넣는 것 잊지 말 것(`target.js` 빠지면 설치본이 켜지자마자 죽음).
-- 남은 것: 진짜 AI 로그인된 윈도우에서 대화·조작(사용자 PC 필요 — AI 가 도구를 잘 고르는지 미확인), "메뉴 › AI 연결에서 경로" 문구가 윈도우엔 없는 메뉴를 가리킴, 말하기, 그리기, 자동 업데이트, 리눅스(AT-SPI).
+- **3단계(맥과 같게 — 진행 중)**: 루틴·예약·한 일·대화방·설정을 윈도우에도.
+  - 두뇌(`CoreServer`): 창→ `rooms`/`room{id}`/`delete{id}`/`provider{provider}`(그 AI 의 최근 방, 없으면 새 방 — 두뇌를 다시 띄우지 않음), `lists`, `tool{name,args}`(aide_routine/aide_schedule 를 창 폼이 직접), `run{id, routine|undo|prompt+shown}`, `config`, `set{key: model|effort|path|fullTools, value}`. ←창 `rooms`, `lists`(예약 시각은 ISO8601 + `when` 글), `toolResult`, `config`(models·efforts·찾은 CLI 경로 `found`), `turn{id,text}`(두뇌가 시작한 턴 — 예약 task·루틴·되돌리기), `remind{text,late}`. 10초마다 `tick()` = 맥 `checkSchedules` 와 같은 규칙. 작업 기록 `actions.json`. 파일은 `%APPDATA%\Aide`.
+  - AI 가 루틴·예약을 저장하는 도구: `aide-core --tools-mcp`(서버 이름 `aide-tools`, 윈도우·리눅스에서만 `WindowsTools.toolsServerPath`) → Claude·Codex 에 붙음. 윈도우 지시문에도 루틴·예약 줄.
+  - CLI 를 못 찾을 때 문구: 맥 밖에선 "Aide 설정 › AI 에서 프로그램 경로"(`BackendFactory.notFoundMessage`).
+  - 창(`desktop/`): 빠른 대화 창(`ui/index.html`, Alt+Space) + **메인 창**(`ui/home.html|js|css`: 대화방 목록·대화 / 루틴·예약 폼 / 한 일 타임라인·되돌리기 부탁 / 설정 AI·모델·생각 수준·도구·경로·단축키·로그인 때 켜기·언어). 트레이 › Aide 열기·설정, 트레이 두 번 클릭, 처음 켤 때 메인 창. 두 창이 같은 대화를 받는다(`broadcast`). 예약 알림은 윈도우 알림 + 빠른 창(포커스 없이). 창→두뇌 명령은 `bridge.js` 가 아는 것만 통과(시험 있음). 시험 훅 `AIDE_SHELL_HOME=chat|auto|activity|settings` 이면 메인 창을 찍음(CI 가 세 장).
+  - 모양 확인: 이 맥엔 Electron 이 없어 headless Chrome + 가짜 `window.aide` 로 네 화면을 찍어 봄.
+- 남은 것: 진짜 AI 로그인된 윈도우에서 대화·조작(사용자 PC 필요 — AI 가 도구를 잘 고르는지 미확인), 말하기, 그리기, 자동 업데이트, 리눅스(AT-SPI).
 
 ### 8.14 폰 원격 — 안드로이드 앱 + 중계 서버 (2026-12-12~)
 - **왜**: 밖에서 집 맥의 Aide 를 폰으로 부리기. 설계 `docs/superpowers/specs/2026-12-11-aide-mobile-remote-design.md`, 계획 `docs/superpowers/plans/2026-12-11-aide-mobile-remote.md`. 원칙: 끝까지 암호화, QR 한 번, 로그인 없음.
@@ -865,4 +871,4 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
 77. **윈도우판 0단계 — AideCore 를 윈도우·리눅스에서 빌드·시험** (사용자: "일단 윈도우부터 하자"): §8.15. GitHub Actions 7번 돌려 고침: 툴체인(리눅스 libxml2 → 공식 컨테이너, 윈도우 STL/Clang 버전) → CryptoKit·SecRandom·URLRequest·Combine → 시험의 CryptoKit → 언어(OS 영어 → `AIDE_LANG`) → 윈도우 CRLF 로 시험 재료가 한 줄이 돼 `Index out of range` → **진짜 버그: `aide_send_to_phone` 이 `/` 로 시작하는 경로만 절대 경로로 봐서 윈도우 `C:/…` 를 거절** (`isAbsolutePath`, 시험 먼저 실패 확인 후 고침). 결과: 맥·윈도우·리눅스 모두 361 통과(run 49200957512). 맥 동작은 그대로(경로·언어 기본값 같음). 정식 설치·재시작, DMG.
 78. **윈도우판 1단계 — 글로 묻기판** (사용자: "ㄱㄱ 화면 쪽도 만들어", 윈도우 PC 시험은 귀찮음·서명 안 삼): §8.15. 두뇌 `aide-core`(CoreServer, 시험 7개) + Electron 창 `desktop/`(시험 12개) + 윈도우 설치 파일 CI. 실제 윈도우에서 찾은 버그 셋(setvbuf 즉시 종료, 없는 .cmd 를 있다고 봄, 옛 유닉스 경로 시험이 윈도우 규칙을 탐) — 모두 윈도우에서 실패하는 걸 본 뒤 고침. 맥에서 실제 Claude 로 aide-core 시험(답 스트리밍, 껐다 켜도 대화 이어짐). 결과: 스위프트 373(맥·윈도우·리눅스), 진짜 윈도우에서 설치 파일(143MB)로 켜서 묻기 → "Claude를 찾을 수 없어요"(AI 없는 기계라 맞음) 창 사진 확인. 실수: `import Foundation` 빠진 시험을 한 번 올려 CI 가 헛돎. 맥 앱 동작은 그대로라 DMG 안 만듦.
 79. **윈도우판 2단계 — 화면 조작** (사용자: "ㄱㄱ 화면 조작도 윈도우로 옮겨"): §8.15. `aide-win.exe`(C#, UI 자동화, 도구 13개) + 세 AI 연결 + 윈도우 지시문 + 단축키 때 보던 창 기억(`desktop/target.js`, 시험 3개). 스위프트 시험 6개 추가(`WindowsToolsTests`, 먼저 실패 확인). 첫 CI: C# 문자열 붙이기 오류 1개 + 맥 지시문 시험 12개가 윈도우에서 실패 → 고침. 결과: 스위프트 379(맥·윈도우·리눅스), 창 쪽 15, 진짜 윈도우 e2e 18단계 모두 통과. 실수: 이번 작업 중 한동안 사용자에게 영어로 답함(사용자 지적). 맥 앱 동작은 그대로라 DMG 안 만듦.
-
+80. **윈도우판 3단계 1·2 — 루틴·예약·한 일·대화방·메인 창** (사용자: "맥이랑 똑같이 구현해" — 순서: ① 루틴·예약·한 일 ② 메인 창 ③ 말하기 ④ 그리기 ⑤ 호출어 ⑥ 확장·폰·도우미·업데이트·캐릭터): §8.15 '3단계'. 새 파일 `AideToolsMCP.swift`, 시험 `CoreAutomationTests`(14)·`CoreRoomsTests`(4)·`CoreConfigTests`(4) — 모두 먼저 실패 확인 후 구현. 창: `bridge.js`(시험), `ui/home.*`, `main.js` 다시 씀, `state.js` 에 turn·remind(시험). 결과: 스위프트 401(맥), 창 쪽 19. 맥 앱 동작은 그대로라 DMG 안 만듦. 미확인: 진짜 윈도우에서 메인 창을 눌러 보기(CI 는 찍기만), 예약이 실제 시각에 윈도우 알림으로 뜨는지(시험은 시각을 주입한 단위 시험), 실제 AI 가 aide-tools 로 루틴을 저장하는지(AI 로그인 필요).
