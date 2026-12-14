@@ -19,5 +19,9 @@ contextBridge.exposeInMainWorld('aide', {
   voiceShown: show => ipcRenderer.send('voice-shown', show),
   voiceMouse: inside => ipcRenderer.send('voice-mouse', inside),
   openChat: () => ipcRenderer.send('open-chat'),
+  // 그림 창
+  onDraw: f => ipcRenderer.on('draw', (_e, d) => f(d)),
+  drawClear: kind => ipcRenderer.send('draw-clear', kind),
+  drawMouse: inside => ipcRenderer.send('draw-mouse', inside),
   onSection: f => ipcRenderer.on('section', (_e, s) => f(s)),
 });

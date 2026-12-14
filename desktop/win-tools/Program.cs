@@ -23,6 +23,13 @@ namespace AideWin
                 return 0;
             }
 
+            // 그리기 find: 화면 글자 읽기
+            if (args.Length > 0 && args[0] == "--ocr")
+            {
+                int ex = args.Length > 1 && int.TryParse(args[1], out var p3) ? p3 : -1;
+                return Ocr.Run(ex, stdout);
+            }
+
             // 말하기 키 감시: aide-win.exe --keys <가상 키 코드> [제외할 pid]
             if (args.Length > 1 && args[0] == "--keys" && uint.TryParse(args[1], out var vk))
             {

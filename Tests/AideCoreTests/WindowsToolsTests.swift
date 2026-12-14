@@ -35,7 +35,6 @@ import Testing
             #expect(p.contains("win_read"))
             #expect(p.contains("win_set_value"))
             #expect(!p.contains("mac_read"))
-            #expect(!p.contains("<draw>"))      // 윈도우판엔 그리기가 아직 없다
             #expect(!p.contains("Finder"))
         }
         #expect(PromptBuilder.systemPrompt(lang: .ko, windows: false).contains("mac_read"))

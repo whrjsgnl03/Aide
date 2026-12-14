@@ -145,6 +145,13 @@ await step('--foreground (Aide 창이 단축키 때 쓰는 것)', async () => {
   console.log('     foreground:', out.trim());
   assert.ok(typeof info === 'object');
 });
+await step('--ocr 화면 글자 읽기 (그리기 find)', async () => {
+  const out = JSON.parse(execFileSync(exe, ['--ocr', '0'], { encoding: 'utf8' }));
+  const words = out.lines.flatMap(l => l.words.map(w => w.t));
+  console.log(`     ${out.lang} ${out.ms}ms 줄 ${out.lines.length}개:`, words.slice(0, 30).join(' '));
+  assert.ok(!out.error, out.error);
+  assert.ok(words.some(w => /Press|Toggle|Aide|Clicked/i.test(w)), '시험 창 글자를 못 읽음');
+});
 await step('win_apps launch notepad → 닫기', async () => {
   const { text } = await call('win_apps', { launch: 'notepad' });
   console.log('     ' + text.trim());

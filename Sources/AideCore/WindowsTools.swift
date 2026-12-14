@@ -11,6 +11,27 @@ public enum WindowsTools {
         return FileManager.default.fileExists(atPath: p) ? p : nil
     }
 
+    /// 그리기 find 용 화면 글자 읽기: aide-win.exe --ocr <창 프로그램 pid> (윈도우 OCR, Aide 자기 창 글자는 뺌). 윈도우가 아니면 nil.
+    public static var screenReader: ((@escaping ([ScreenTextLine]?) -> Void) -> Void)? {
+        guard let exe = helperPath else { return nil }
+        let shellPid = ProcessInfo.processInfo.environment["AIDE_SHELL_PID"] ?? "0"
+        return { done in
+            DispatchQueue.global().async {
+                let p = Process()
+                p.executableURL = URL(fileURLWithPath: exe)
+                p.arguments = ["--ocr", shellPid]
+                let out = Pipe()
+                p.standardOutput = out
+                p.standardError = FileHandle.nullDevice
+                p.standardInput = FileHandle.nullDevice
+                do { try p.run() } catch { return done(nil) }
+                let data = out.fileHandleForReading.readDataToEndOfFile()
+                p.waitUntilExit()
+                done(ScreenText.decode(String(decoding: data, as: UTF8.self)))
+            }
+        }
+    }
+
     /// 루틴·예약 도구 서버 = aide-core 자신(`--tools-mcp`). 맥은 aide-chrome 이 대신하므로 nil.
     public static var toolsServerPath: String? {
         #if os(macOS)

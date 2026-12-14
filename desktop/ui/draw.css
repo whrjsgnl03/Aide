@@ -1,0 +1,18 @@
+/* 그림 층 — 화면 위(투명, 클릭은 뒤로) / 칠판(720×440 어두운 판). 맥 Drawing.swift 와 같은 색·굵기 */
+html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; user-select: none;
+  font-family: "Segoe UI Variable Text", "Segoe UI", "Malgun Gothic", system-ui, sans-serif; }
+svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+body.board { background: rgba(14,14,20,.96); border: 1px solid rgba(255,255,255,.12); border-radius: 14px; box-sizing: border-box; }
+body.board svg { top: 34px; height: calc(100% - 34px); }
+.bar { position: absolute; top: 0; left: 0; right: 0; height: 34px; display: flex; align-items: center; gap: 8px; padding: 0 6px 0 12px;
+  -webkit-app-region: drag; color: rgba(236,234,242,.6); font-size: 12.5px; }
+.bar[hidden] { display: none; }
+.grip { width: 18px; height: 8px; background: repeating-linear-gradient(rgba(255,255,255,.3) 0 1.5px, transparent 1.5px 3.5px); }
+.title { flex: 1; }
+.close { -webkit-app-region: no-drag; border: 0; border-radius: 7px; background: rgba(255,255,255,.08); color: #eceaf2; font: inherit; font-size: 12.5px; padding: 4px 10px; cursor: pointer; }
+.close:hover { background: rgba(255,90,90,.25); }
+body.screen .bar { left: auto; right: 14px; top: 14px; width: auto; height: auto; padding: 0; -webkit-app-region: no-drag; }
+body.screen .grip, body.screen .title { display: none; }
+body.screen .close { background: rgba(14,14,20,.88); border: 1px solid rgba(255,255,255,.14); padding: 6px 12px; box-shadow: 0 6px 18px rgba(0,0,0,.4); }
+@keyframes pop { from { opacity: 0; transform: scale(.92); } }
+svg > g { animation: pop .18s ease-out; transform-box: fill-box; transform-origin: center; }

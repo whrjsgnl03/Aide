@@ -9,6 +9,7 @@ const { captureTarget } = require('./target');
 const { coreCommand } = require('./bridge');
 const { VoiceController } = require('./voicectl');
 const { KEYS } = require('./hold');
+const { DrawController, makeWindows } = require('./drawctl');
 
 const env = process.env;
 if (env.AIDE_USER_DATA) app.setPath('userData', env.AIDE_USER_DATA);   // 시험용: 설정·기록을 따로
@@ -24,7 +25,7 @@ const isWin = process.platform === 'win32';
 const TITLES = { claude: 'Claude', codex: 'Codex', agy: 'Antigravity' };
 const ICON = path.join(__dirname, 'assets', 'icon.png');
 
-let voice = null;
+let voice = null, draw = null, drawWins = null;
 let settings, core, tray, win, home, quitting = false, restarts = 0, lang = 'ko';
 let target = Promise.resolve(null);   // 빠른 창을 열 때 사용자가 보던 창
 const L = (ko, en) => (lang === 'ko' ? ko : en);
@@ -57,7 +58,7 @@ function winTools() {
 }
 
 function coreEnv() {
-  return { AIDE_PROVIDER: settings.get('provider'), AIDE_LANG: lang, ...(winTools() ? { AIDE_WIN_MCP: winTools() } : {}) };
+  return { AIDE_PROVIDER: settings.get('provider'), AIDE_LANG: lang, AIDE_SHELL_PID: String(process.pid), ...(winTools() ? { AIDE_WIN_MCP: winTools() } : {}) };
 }
 
 function startCore() {
@@ -76,6 +77,7 @@ function startCore() {
 function onCore(m) {
   broadcast('core', m);
   if (voice) voice.onCore(m);
+  if (draw) draw.onCore(m);
   if (m.t === 'rooms' && m.provider && m.provider !== settings.get('provider')) {
     // 방을 고르면 그 방의 AI 로 바뀐다 → 트레이·창 표시도
     settings.set('provider', m.provider);
@@ -91,7 +93,7 @@ function remind(m) {
 }
 
 function broadcast(ch, m) {
-  for (const w of [win, home, voice && voice.win]) if (w && !w.isDestroyed()) w.webContents.send(ch, m);
+  for (const w of [win, home, voice && voice.win, drawWins && drawWins.screen.win, drawWins && drawWins.board.win]) if (w && !w.isDestroyed()) w.webContents.send(ch, m);
 }
 
 const prefs = { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true };
@@ -229,6 +231,8 @@ ipcMain.on('send', (_e, m) => {
 ipcMain.on('hide', e => { if (win && e.sender === win.webContents) win.hide(); });
 ipcMain.on('home', (_e, section) => openHome(section));
 ipcMain.on('open-chat', () => show());
+ipcMain.on('draw-clear', (_e, kind) => draw && draw.clear(kind === 'board' ? 'board' : 'screen'));
+ipcMain.on('draw-mouse', (_e, inside) => drawWins && drawWins.screen.win.setIgnoreMouseEvents(!inside, { forward: true }));
 ipcMain.handle('info', () => info());
 ipcMain.handle('setting', (_e, k, v) => applySetting(k, v));
 
@@ -252,7 +256,10 @@ app.whenReady().then(() => {
     winTools: winTools(), sttDir: sttDir(), settings, core, broadcast, openChat: () => show(), L, lang: () => lang,
     prefs, log: d => process.stderr.write('[voice] ' + d),
   });
+  voice.onEsc = () => { if (!voice.busy && draw) draw.clearAll(); };   // 맥: 한가할 때 Esc 는 그림 지우기
   voice.start();
+  drawWins = makeWindows({ BrowserWindow, screen, path, prefs });
+  draw = new DrawController(drawWins);
   buildTray();
   if (!registerHotkey()) {
     win.webContents.once('did-finish-load', () => broadcast('core', { t: 'notice', text: L(`단축키 ${settings.get('hotkey')} 를 쓸 수 없어요 (다른 프로그램이 쓰는 중). 설정에서 바꿔 주세요.`, `Can't use ${settings.get('hotkey')} (taken by another app). Change it in Settings.`) }));
@@ -267,6 +274,7 @@ app.whenReady().then(() => {
  */
 function shellTest() {
   if (env.AIDE_SHELL_VOICE) return voiceTest();
+  if (env.AIDE_SHELL_DRAW) return drawTest();
   const target = env.AIDE_SHELL_HOME ? (openHome(env.AIDE_SHELL_HOME), home) : win;
   target.webContents.once('did-finish-load', async () => {
     if (target === win) show(false); else home.showInactive();
@@ -302,5 +310,19 @@ function voiceTest() {
       orig(v);
     };
     setTimeout(shot, 120000);
+  });
+}
+
+/** 그리기 시험 (CI): aide-core 가 보내는 것과 같은 그림 메시지로 칠판을 그려 찍는다 */
+function drawTest() {
+  drawWins.board.win.webContents.once('did-finish-load', () => {
+    setTimeout(() => onCore({ t: 'draw', target: 'board', clear: true, shapes: [
+      { type: 'box', rect: [60, 120, 150, 60], color: 'white' }, { type: 'text', at: [135, 150], text: 'Client', color: 'white' },
+      { type: 'box', rect: [510, 120, 150, 60], color: 'white' }, { type: 'text', at: [585, 150], text: 'Server', color: 'white' },
+      { type: 'arrow', from: [215, 220], to: [505, 220], color: 'yellow' }, { type: 'text', at: [360, 205], text: '① SYN', size: 16, color: 'yellow' },
+      { type: 'arrow', from: [505, 280], to: [215, 280], color: 'green' }, { type: 'text', at: [360, 265], text: '② SYN-ACK', size: 16, color: 'green' },
+      { type: 'number', at: [40, 40], n: 1, color: 'red' }, { type: 'highlight', rect: [300, 330, 120, 26], color: 'yellow' },
+    ] }), 500);
+    setTimeout(async () => { fs.writeFileSync(env.AIDE_SHELL_SHOT, (await drawWins.board.win.webContents.capturePage()).toPNG()); app.quit(); }, 1800);
   });
 }

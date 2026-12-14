@@ -93,6 +93,7 @@ class VoiceController {
         if (this.listening) { this.listening = false; this.send({ type: 'end' }); }
       } else if (s.type === 'esc') {
         this.send({ type: 'esc' });
+        if (this.onEsc) this.onEsc();
         if (this.busy) this.core.send({ t: 'stop' });
       }
     }

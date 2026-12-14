@@ -22,5 +22,7 @@
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <!-- 윈도우 기본 OCR(Windows.Media.Ocr) 같은 WinRT API 를 .NET Framework 에서 부르기 위한 참조 (실행 파일에 따로 들어가는 것 없음) -->
+    <PackageReference Include="Microsoft.Windows.SDK.Contracts" Version="10.0.28000.3231" />
   </ItemGroup>
 </Project>

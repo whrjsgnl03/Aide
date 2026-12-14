@@ -31,6 +31,7 @@ jobs:
         run: |
           dotnet build desktop/win-tools/AideWin.csproj -c Release -o desktop/win-tools/out --nologo
           Copy-Item desktop/win-tools/out/aide-win.exe, desktop/win-tools/out/aide-win.exe.config desktop/core-bin/
+          Get-ChildItem desktop/win-tools/out -Filter *.dll | ForEach-Object { Write-Host "aide-win dll: $($_.Name)"; Copy-Item $_.FullName desktop/core-bin/ }
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -123,6 +124,15 @@ jobs:
           Get-Content $env:AIDE_SHELL_HEARD
           Copy-Item $env:AIDE_SHELL_SHOT desktop/dist/
           if (-not ((Get-Content $env:AIDE_SHELL_HEARD -Raw) -match '"type":"heard"')) { throw "nothing heard" }
+      - name: 그림판 찍기 (aide-core 가 보내는 그림 메시지)
+        shell: pwsh
+        run: |
+          $env:AIDE_USER_DATA = "$env:RUNNER_TEMP\aide-ud"
+          $env:AIDE_SHELL_DRAW = "1"
+          $env:AIDE_SHELL_SHOT = "$env:RUNNER_TEMP\aide-board.png"
+          $p = Start-Process desktop/dist/win-unpacked/Aide.exe -PassThru
+          if (-not $p.WaitForExit(60000)) { $p.Kill(); throw "draw test did not finish" }
+          Copy-Item $env:AIDE_SHELL_SHOT desktop/dist/
       - name: 메인 창 찍기 (대화에서 묻기 · 설정)
         shell: pwsh
         run: |
@@ -145,3 +155,4 @@ jobs:
             desktop/dist/aide-window.png
             desktop/dist/aide-home-*.png
             desktop/dist/aide-voice.png
+            desktop/dist/aide-board.png

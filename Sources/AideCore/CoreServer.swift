@@ -24,6 +24,7 @@ public final class CoreServer {
     private let makeFor: (Provider) -> AgentBackend
     private let setProvider: (Provider) -> Void
     private let restoreSession: (String?, Provider) -> Void
+    private let readScreen: ((@escaping ([ScreenTextLine]?) -> Void) -> Void)?
 
     public init(makeBackend: @escaping () -> AgentBackend, store: ConversationStore,
                 provider: @escaping () -> Provider = { AideSettings.provider },
@@ -32,7 +33,9 @@ public final class CoreServer {
                 output: @escaping (String) -> Void, files: Files = Files(),
                 makeBackendFor: ((Provider) -> AgentBackend)? = nil,
                 setProvider: @escaping (Provider) -> Void = { AideSettings.provider = $0 },
-                restoreSession: @escaping (String?, Provider) -> Void = { AideSettings.setSession($0, for: $1) }) {
+                restoreSession: @escaping (String?, Provider) -> Void = { AideSettings.setSession($0, for: $1) },
+                readScreen: ((@escaping ([ScreenTextLine]?) -> Void) -> Void)? = WindowsTools.screenReader) {
+        self.readScreen = readScreen
         self.store = store
         self.files = files
         self.makeFor = makeBackendFor ?? { _ in makeBackend() }
@@ -49,6 +52,7 @@ public final class CoreServer {
         session.onAnswer = { [weak self] t in self?.change { $0.append(role: .assistant, text: t) } }
         session.routines = { Routines.load(files.routines) }
         session.onActions = { req, acts, ans in ActionLog.append(ActionRecord(request: req, actions: acts, answer: ans), to: files.actions) }
+        session.onDraw = { [weak self] c in self?.draw(c) }
         session.onNewConversation = { [weak self] in
             guard let self else { return }
             let p = self.provider()
@@ -201,6 +205,50 @@ public final class CoreServer {
         while spokenCount < sentences.count {
             emitRaw(["t": "speak", "id": id, "text": sentences[spokenCount]]); spokenCount += 1
         }
+    }
+
+    // MARK: 그리기 — 좌표가 정해진 도형은 바로, find 도형은 화면 글자를 읽은 뒤 (맥 Drawing + TextAnchor)
+    private var scan: (at: Date, lines: [ScreenTextLine]?)?
+    private var scanning = false
+    private var waitingAnchors: [(DrawTarget, [AnchoredShape])] = []
+
+    private func draw(_ c: DrawCommand) {
+        var anchors: [AnchoredShape] = []
+        let plain = c.shapes.compactMap { s -> [String: Any]? in
+            if case .anchored(let a) = s { anchors.append(a); return nil }
+            return s.json
+        }
+        if !plain.isEmpty || c.clear || anchors.isEmpty { emitDraw(c.target, clear: c.clear, plain) }
+        guard !anchors.isEmpty else { return }
+        if c.target == .board || readScreen == nil { return emitDraw(c.target, clear: false, place(anchors, nil)) }
+        if let s = scan, Date().timeIntervalSince(s.at) < 4 { return emitDraw(c.target, clear: false, place(anchors, s.lines)) }
+        waitingAnchors.append((c.target, anchors))
+        guard !scanning else { return }
+        scanning = true
+        readScreen? { [weak self] lines in
+            let finish = { @MainActor in
+                guard let self else { return }
+                self.scanning = false
+                self.scan = (Date(), lines)
+                let w = self.waitingAnchors; self.waitingAnchors = []
+                for (t, a) in w { self.emitDraw(t, clear: false, self.place(a, lines)) }
+            }
+            // 메인 스레드에서 바로 부르면 바로(시험), 뒤 스레드면 메인으로 넘김
+            if Thread.isMainThread { MainActor.assumeIsolated { finish() } } else { DispatchQueue.main.async { finish() } }
+        }
+    }
+
+    /// 글자를 찾으면 그 자리, 못 찾으면 AI 가 준 대략 위치(hint), 그것도 없으면 버림
+    private func place(_ anchors: [AnchoredShape], _ lines: [ScreenTextLine]?) -> [[String: Any]] {
+        anchors.compactMap { a in
+            if let lines, let r = ScreenText.find(a.find, hint: a.hint, in: lines) { return a.resolve(r).json }
+            return a.hint.flatMap { a.resolve(DRect($0.x - 40, $0.y - 10, 80, 20)).json }
+        }
+    }
+
+    private func emitDraw(_ target: DrawTarget, clear: Bool, _ shapes: [[String: Any]]) {
+        guard clear || !shapes.isEmpty else { return }
+        emitRaw(["t": "draw", "target": target.rawValue, "clear": clear, "shapes": shapes])
     }
 
     private func emitLists() {
