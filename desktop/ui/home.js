@@ -27,6 +27,9 @@
     stepVoice: ['말로 부르기', 'Talk to Aide'], micTest: ['마이크 시험', 'Test microphone'],
     stepWake: ['"하이 에이드"로 부르기', 'Call with "Hey Aide"'], optional: ['선택', 'optional'],
     setupDone: ['다 됐어요', 'Done'],
+    phone: ['폰 연결', 'Phone'], phoneSub: ['밖에서 안드로이드 폰으로 이 PC 의 Aide 에 시키기. 내용은 끝까지 암호화돼서 중계 서버도 못 봐요.', 'Use this PC\'s Aide from your Android phone while you\'re out. End-to-end encrypted — the relay can\'t read it.'],
+    phoneNew: ['폰 연결하기', 'Connect phone'], phoneAgain: ['새로 연결하기', 'Pair again'], phoneQr: ['QR 보기', 'Show QR'], phoneHide: ['QR 숨기기', 'Hide QR'], phoneUnpair: ['연결 끊기', 'Unpair'],
+    phoneApk: ['폰 앱은 aide-mauve.vercel.app 의 "폰 앱"에서 받아요. 앱에서 QR 을 찍으면 끝.', 'Get the phone app at aide-mauve.vercel.app (Phone app), then scan the QR.'],
     stepExt: ['브라우저 확장', 'Browser extension'], stepExtSub: ['Chrome·Edge 에서 웹페이지를 훨씬 빠르게 다뤄요 (마우스 안 움직임). 한 번만: 확장 페이지 열기 → 오른쪽 위 개발자 모드 켜기 → "압축해제된 확장 프로그램 로드" → 확장 폴더 고르기.', 'Much faster web pages in Chrome/Edge (no mouse). Once: open the extensions page → turn on Developer mode → "Load unpacked" → pick the extension folder.'],
     extFolder: ['확장 폴더 열기', 'Open extension folder'],
     voice: ['목소리', 'Voice'], speak: ['답 읽어 주기', 'Read answers aloud'], voiceName: ['목소리 고르기', 'Voice'], try: ['들어 보기', 'Preview'], login: ['컴퓨터 켤 때 실행', 'Start at login'], lang: ['언어', 'Language'],
@@ -306,6 +309,24 @@
     }
     renderSetup();
   };
+  // 폰 연결
+  let phone = { paired: false, phone: false };
+  function renderPhone() {
+    $('phonePair').textContent = phone.paired ? T('새로 연결하기', 'Pair again') : T('폰 연결하기', 'Connect phone');
+    $('phoneShowQr').hidden = !phone.paired; $('phoneUnpair').hidden = !phone.paired;
+    $('phoneShowQr').textContent = $('phoneQrBox').hidden ? T('QR 보기', 'Show QR') : T('QR 숨기기', 'Hide QR');
+    $('phoneState').textContent = !phone.paired ? T('아직 연결 안 함', 'Not paired yet') : phone.phone ? T('✓ 폰이 연결돼 있어요', '✓ Phone connected') : T('짝지어짐 · 폰 앱을 켜면 연결돼요', 'Paired · opens when the phone app is on');
+  }
+  function showQr(svg) { const b = $('phoneQrBox'); if (!svg) return; b.innerHTML = svg; b.hidden = false; renderPhone(); }
+  A.phone().then(p => { phone = p; renderPhone(); });
+  A.onPhone(p => { phone = { paired: p.paired, phone: p.phone }; if (p.qr) showQr(p.qr); renderPhone(); });
+  $('phonePair').onclick = () => {
+    if (phone.paired && !confirm(T('새로 연결하면 지금 폰은 다시 QR 을 찍어야 해요. 할까요?', 'The current phone will need to scan again. Continue?'))) return;
+    A.phonePair();
+  };
+  $('phoneShowQr').onclick = async () => { const b = $('phoneQrBox'); if (!b.hidden) { b.hidden = true; b.innerHTML = ''; return renderPhone(); } showQr(await A.phoneQr()); };
+  $('phoneUnpair').onclick = () => { if (confirm(T('폰 연결을 끊을까요?', 'Unpair the phone?'))) { $('phoneQrBox').hidden = true; $('phoneQrBox').innerHTML = ''; A.phoneUnpair(); } };
+
   $('extFolder').onclick = () => A.extOpen('folder');
   $('extChrome').onclick = () => A.extOpen('chrome');
   $('extEdge').onclick = () => A.extOpen('edge');

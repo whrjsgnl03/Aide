@@ -183,3 +183,6 @@ nav button.minor { margin-top: 10px; opacity: .75; font-size: 13px; }
 .steps .row { display: flex; gap: 8px; flex-wrap: wrap; }
 .extstate { font-size: 12.5px !important; color: var(--faint) !important; word-break: break-all; }
 #stepExt.done .extstate { color: #7fe3b4 !important; }
+.qr { margin-top: 14px; width: 220px; padding: 10px; background: #fff; border-radius: 12px; }
+.qr svg { display: block; width: 100%; height: auto; }
+#phonePanel .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }

@@ -20,6 +20,11 @@ contextBridge.exposeInMainWorld('aide', {
   voiceMouse: inside => ipcRenderer.send('voice-mouse', inside),
   openChat: () => ipcRenderer.send('open-chat'),
   // 그림 창
+  phone: () => ipcRenderer.invoke('phone'),
+  phonePair: () => ipcRenderer.invoke('phone-pair'),
+  phoneQr: () => ipcRenderer.invoke('phone-qr'),
+  phoneUnpair: () => ipcRenderer.invoke('phone-unpair'),
+  onPhone: f => ipcRenderer.on('phone', (_e, p) => f(p)),
   extOpen: what => ipcRenderer.send('ext-open', what),
   setupRun: (provider, action) => ipcRenderer.send('setup-run', provider, action),
   setupRecheck: () => ipcRenderer.invoke('setup-recheck'),

@@ -33,6 +33,7 @@ class CoreProcess extends EventEmitter {
     child.stderr.on('data', d => this.emit('log', d));
     child.on('error', e => this.emit('message', { t: 'error', id: '', message: 'core: ' + e.message }));
     child.on('exit', code => { if (this.child === child) this.child = null; this.emit('exit', code); });
+    this.emit('started');
   }
 
   send(msg) {

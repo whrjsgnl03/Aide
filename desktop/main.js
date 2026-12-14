@@ -1,5 +1,5 @@
 // Aide 윈도우·리눅스판 껍데기: 트레이 + 단축키 + 빠른 대화 창 + 메인 창. 두뇌는 aide-core(Swift) — core.js 로 붙는다.
-const { app, BrowserWindow, Tray, Menu, Notification, globalShortcut, ipcMain, nativeImage, screen, shell } = require('electron');
+const { app, BrowserWindow, Tray, Menu, Notification, globalShortcut, ipcMain, nativeImage, screen, shell, safeStorage, desktopCapturer, powerMonitor } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const crypto = require('node:crypto');
@@ -13,6 +13,7 @@ const { DrawController, makeWindows } = require('./drawctl');
 const { Updater } = require('./updater');
 const { refreshPath } = require('./envpath');
 const { ChromeHub } = require('./chromehub');
+const { RelayLink, PairStore } = require('./relay');
 const { supportDir, loadOrCreateToken, installExtension } = require('./extinstall');
 
 const env = process.env;
@@ -30,6 +31,7 @@ const TITLES = { claude: 'Claude', codex: 'Codex', agy: 'Antigravity' };
 const ICON = path.join(__dirname, 'assets', 'icon.png');
 
 let voice = null, draw = null, drawWins = null, updater = null, hub = null, extDir = null;
+let relay = null, pairs = null, phone = { paired: false, phone: false };
 let settings, core, tray, win, home, quitting = false, restarts = 0, lang = 'ko';
 let target = Promise.resolve(null);   // 빠른 창을 열 때 사용자가 보던 창
 const L = (ko, en) => (lang === 'ko' ? ko : en);
@@ -69,6 +71,8 @@ function startCore() {
   core = new CoreProcess({ command: coreCommandPath(), env: coreEnv() });
   core.on('message', onCore);
   core.on('log', d => process.stderr.write('[core] ' + d));
+  // 두뇌가 새로 켜질 때마다 짝 정보를 다시 넘긴다 (두뇌는 비밀을 디스크에 안 둔다)
+  core.on('started', () => { const qr = pairs && pairs.load(); if (qr) core.send({ t: 'remote', qr }); });
   core.on('exit', code => {
     if (quitting) return;
     broadcast('core', { t: 'notice', text: L(`두뇌(aide-core)가 멈췄어요 (${code}). 다시 켜는 중…`, `aide-core stopped (${code}). Restarting…`) });
@@ -79,6 +83,11 @@ function startCore() {
 }
 
 function onCore(m) {
+  // 폰 연결: 비밀·암호문은 창으로 안 보낸다
+  if (m.t.startsWith('relay')) { if (relay) relay.onCore(m); return; }
+  if (m.t === 'pairing') { if (pairs) pairs.save(m.qr); broadcast('phone', { ...phone, qr: qrSvg(m.qr) }); return; }
+  if (m.t === 'phoneShot') { phoneShot(m.id); return; }
+  if (m.t === 'remoteState') { phone = { paired: m.paired, phone: m.phone }; broadcast('phone', phone); return; }
   broadcast('core', m);
   if (voice) voice.onCore(m);
   if (draw) draw.onCore(m);
@@ -89,6 +98,28 @@ function onCore(m) {
   }
   if (m.t === 'remind') remind(m);
 }
+
+/** 폰이 화면을 달라고 함: 주 화면 JPEG (긴 변 2000px, 맥과 같음) */
+async function phoneShot(id) {
+  try {
+    const d = screen.getPrimaryDisplay(), k = Math.min(1, 2000 / Math.max(d.size.width * d.scaleFactor, d.size.height * d.scaleFactor));
+    const size = { width: Math.round(d.size.width * d.scaleFactor * k), height: Math.round(d.size.height * d.scaleFactor * k) };
+    const [src] = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: size });
+    const jpg = src.thumbnail.toJPEG(70);
+    core.send({ t: 'phoneFile', id, name: 'screen.jpg', mime: 'image/jpeg', b64: jpg.toString('base64') });
+  } catch (e) { process.stderr.write(`[phone] 화면 못 찍음: ${e.message}\n`); }
+}
+
+function qrSvg(text) {
+  const q = require('qrcode-generator'); const make = q.default || q;
+  const c = make(0, 'M'); c.addData(text); c.make();
+  return c.createSvgTag({ cellSize: 5, margin: 3, scalable: true });
+}
+
+ipcMain.handle('phone', () => phone);
+ipcMain.handle('phone-pair', () => { core.send({ t: 'pairNew' }); });
+ipcMain.handle('phone-qr', () => { const qr = pairs && pairs.load(); return qr ? qrSvg(qr) : null; });
+ipcMain.handle('phone-unpair', () => { if (pairs) pairs.clear(); core.send({ t: 'remote', qr: null }); });
 
 /** 예약 알림: 윈도우 알림 + 빠른 창을 포커스 없이 */
 function remind(m) {
@@ -316,6 +347,10 @@ app.whenReady().then(() => {
   drawWins = makeWindows({ BrowserWindow, screen, path, prefs });
   draw = new DrawController(drawWins);
   if (process.platform !== 'darwin') startBrowserHub();
+  pairs = new PairStore(path.join(app.getPath('userData'), 'remote-pairing.bin'), safeStorage);
+  relay = new RelayLink({ core, log: d => process.stderr.write('[phone] ' + d) });
+  powerMonitor.on('resume', () => relay.nudge());
+  { const qr = pairs.load(); if (qr) core.send({ t: 'remote', qr }); }
   if (app.isPackaged && isWin && !env.AIDE_SHELL_SHOT) {
     updater = new Updater({
       current: app.getVersion(), dir: path.join(app.getPath('userData'), 'update'), log: d => process.stderr.write('[update] ' + d),

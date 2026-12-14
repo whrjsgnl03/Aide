@@ -47,7 +47,14 @@ public final class CoreServer {
         weak var box: CoreServer?
         session = SessionController(makeBackend: makeBackend, speaker: SilentSpeaker(), speakAnswers: { false },
                                     saveSession: { id in saveSession(id); box?.change { $0.setSession(id) } })
-        session.onRemoteEvent = { [weak self] m in self?.emit(m); self?.speakFrom(m) }
+        session.onRemoteEvent = { [weak self] m in
+            guard let self else { return }
+            self.emit(m)
+            if let id = m.id, self.phoneTurns.contains(id) {
+                self.remote?.fromSession(m)   // 폰 턴: 폰으로, PC 에선 소리 없음 (맥과 같음)
+                if case .done = m { self.phoneTurns.remove(id) } else if case .error = m { self.phoneTurns.remove(id) }
+            } else { self.speakFrom(m) }
+        }
         session.onUserTurn = { [weak self] t in self?.change { $0.append(role: .user, text: t) } }
         session.onAnswer = { [weak self] t in self?.change { $0.append(role: .assistant, text: t) } }
         session.routines = { Routines.load(files.routines) }
@@ -85,6 +92,28 @@ public final class CoreServer {
             // 말로 물었으면 맥처럼 바로 짧은 대답 ("네, 볼게요")
             if obj["voice"] as? Bool == true, !text.trimmingCharacters(in: .whitespaces).isEmpty {
                 emitRaw(["t": "speak", "id": id, "text": Ack.phrase(ackCount), "ack": true]); ackCount += 1
+            }
+        case "remote":
+            // 창이 안전한 곳(윈도우 DPAPI)에 둔 짝 정보를 넘겨줌. null 이면 연결 끊기
+            setRemote((obj["qr"] as? String).flatMap(RemotePairing.init(qr:)))
+        case "pairNew":
+            // 새 비밀로 다시 짝짓기 — 창은 QR 을 보여 주고 저장한다
+            let relay = (obj["relay"] as? String).flatMap(URL.init(string:)) ?? URL(string: "wss://aide-relay.aide-remote.workers.dev")!
+            let p = RemotePairing.generate(relay: relay)
+            emitRaw(["t": "pairing", "qr": p.qr])
+            setRemote(p)
+        case "relayOpen":
+            remote?.opened(); emitRemoteState()
+        case "relayClosed":
+            remote?.closed()
+        case "relayIn":
+            if let b = obj["b64"] as? String, let d = Data(base64Encoded: b) { remote?.received(frame: d) }
+        case "relayText":
+            if let t = obj["text"] as? String { remote?.received(text: t) }
+        case "phoneFile":
+            if let id = obj["id"] as? String, let b = obj["b64"] as? String, let d = Data(base64Encoded: b) {
+                remote?.sendFile(id: id, name: obj["name"] as? String ?? "screen.jpg", mime: obj["mime"] as? String ?? "image/jpeg",
+                                 data: d, caption: obj["caption"] as? String)
             }
         case "wake":
             // "하이 에이드": 창이 받아 적은 말 → 맥과 같은 규칙. none(그냥 말) / wakeup(불렀음, 질문 기다림) / ask(질문 보냄)
@@ -267,6 +296,39 @@ public final class CoreServer {
     private func emitDraw(_ target: DrawTarget, clear: Bool, _ shapes: [[String: Any]]) {
         guard clear || !shapes.isEmpty else { return }
         emitRaw(["t": "draw", "target": target.rawValue, "clear": clear, "shapes": shapes])
+    }
+
+    // MARK: 폰 연결 (RemoteLink)
+    private var remote: RemoteLink?
+    private var phoneTurns: Set<String> = []
+
+    private func setRemote(_ p: RemotePairing?) {
+        if remote != nil { emitRaw(["t": "relayClose"]) }
+        remote = nil
+        guard let p else { emitRemoteState(); return }
+        let link = RemoteLink(pairing: p, out: { [weak self] o in
+            switch o {
+            case .frame(let d): self?.emitRaw(["t": "relayOut", "b64": d.base64EncodedString()])
+            case .text(let t): self?.emitRaw(["t": "relaySend", "text": t])
+            }
+        }, submit: { [weak self] id, text, spoken in
+            guard let self, self.session.submitRemote(id: id, text: text, spoken: spoken) else { return false }
+            self.phoneTurns.insert(id)
+            self.emitRaw(["t": "turn", "id": id, "text": text, "phone": true])
+            return true
+        }, history: { [weak self] in
+            (self?.store.current?.messages.suffix(50) ?? []).map {
+                .init(id: $0.id.uuidString, role: $0.role.rawValue, text: $0.text, date: Int64($0.date.timeIntervalSince1970 * 1000))
+            }
+        }, screenshot: { [weak self] id in self?.emitRaw(["t": "phoneShot", "id": id]) })
+        link.onChange = { [weak self] in self?.emitRemoteState() }
+        remote = link
+        emitRaw(["t": "relayConnect", "url": link.connectURL, "auth": link.authorization])
+        emitRemoteState()
+    }
+
+    private func emitRemoteState() {
+        emitRaw(["t": "remoteState", "paired": remote != nil, "phone": remote?.phoneOnline ?? false])
     }
 
     private func emitLists() {
