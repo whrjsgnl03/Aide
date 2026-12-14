@@ -4,9 +4,9 @@ import Testing
 
 @Suite struct AppLanguageTests {
     @Test func systemLanguageDecides() {
-        #expect(AppLanguage.system(["ko-KR", "en-US"]) == .ko)
-        #expect(AppLanguage.system(["en-US", "ko-KR"]) == .en)
-        #expect(AppLanguage.system(["ja-JP"]) == .en)
+        #expect(AppLanguage.system(["ko-KR", "en-US"], environment: [:]) == .ko)
+        #expect(AppLanguage.system(["en-US", "ko-KR"], environment: [:]) == .en)
+        #expect(AppLanguage.system(["ja-JP"], environment: [:]) == .en)
         #expect(AppLanguage.system([]) == .en)
     }
     @Test func localesAndTags() {

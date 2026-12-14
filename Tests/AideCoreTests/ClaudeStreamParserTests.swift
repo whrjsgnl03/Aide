@@ -4,7 +4,7 @@ import Testing
 
 func fixtureLines(_ name: String) -> [String] {
     let url = Bundle.module.url(forResource: "Fixtures/\(name)", withExtension: nil)!
-    return try! String(contentsOf: url, encoding: .utf8).split(separator: "\n").map(String.init)
+    return try! String(contentsOf: url, encoding: .utf8).split(whereSeparator: \.isNewline).map(String.init)   // CRLF 도
 }
 
 @Suite struct ClaudeStreamParserTests {

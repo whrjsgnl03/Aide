@@ -1,0 +1,2 @@
+# 시험 재료는 바이트까지 같아야 함 (윈도우 체크아웃이 CRLF 로 바꾸지 않게)
+Tests/AideCoreTests/Fixtures/** text eol=lf
