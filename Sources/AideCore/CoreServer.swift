@@ -86,6 +86,24 @@ public final class CoreServer {
             if obj["voice"] as? Bool == true, !text.trimmingCharacters(in: .whitespaces).isEmpty {
                 emitRaw(["t": "speak", "id": id, "text": Ack.phrase(ackCount), "ack": true]); ackCount += 1
             }
+        case "wake":
+            // "하이 에이드": 창이 받아 적은 말 → 맥과 같은 규칙. none(그냥 말) / wakeup(불렀음, 질문 기다림) / ask(질문 보냄)
+            let id = obj["id"] as? String ?? UUID().uuidString
+            let text = obj["text"] as? String ?? ""
+            var question: String?
+            if obj["awaiting"] as? Bool == true {
+                question = WakeWordMatcher.match(text)?.remainder ?? WakeWordMatcher.stripLooseWakePrefix(text) ?? text
+            } else if let m = WakeWordMatcher.match(text) {
+                question = m.remainder
+            }
+            let q = question?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            let result = question == nil ? "none" : q.isEmpty ? "wakeup" : "ask"
+            emitRaw(["t": "wake", "id": id, "result": result, "text": q])
+            guard result == "ask" else { break }
+            emitRaw(["t": "turn", "id": id, "text": q])
+            var ask: [String: Any] = ["t": "ask", "id": id, "text": q, "voice": true]
+            if let target = obj["target"] { ask["target"] = target }
+            if let d = try? JSONSerialization.data(withJSONObject: ask) { handle(line: String(decoding: d, as: UTF8.self)) }
         case "lists":
             emitLists()
         case "tool":

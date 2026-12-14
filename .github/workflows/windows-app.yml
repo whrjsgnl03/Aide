@@ -124,6 +124,20 @@ jobs:
           Get-Content $env:AIDE_SHELL_HEARD
           Copy-Item $env:AIDE_SHELL_SHOT desktop/dist/
           if (-not ((Get-Content $env:AIDE_SHELL_HEARD -Raw) -match '"type":"heard"')) { throw "nothing heard" }
+      - name: 하이 에이드 (가짜 마이크로 "하이 에이드, 메모장 열어 줘" → 상시 듣기 → 호출어 → 묻기)
+        shell: pwsh
+        run: |
+          $env:AIDE_USER_DATA = "$env:RUNNER_TEMP\aide-ud"
+          $env:AIDE_LANG = "ko"
+          $env:AIDE_SHELL_WAKE = "1"
+          $env:AIDE_FAKE_MIC = (Resolve-Path desktop/test/fixtures/ko-wake.wav).Path
+          $env:AIDE_SHELL_SHOT = "$env:RUNNER_TEMP\aide-wake.png"
+          $env:AIDE_SHELL_HEARD = "$env:RUNNER_TEMP\wake.json"
+          $p = Start-Process desktop/dist/win-unpacked/Aide.exe -PassThru
+          if (-not $p.WaitForExit(170000)) { $p.Kill(); throw "wake test did not finish" }
+          Get-Content $env:AIDE_SHELL_HEARD
+          Copy-Item $env:AIDE_SHELL_SHOT desktop/dist/
+          if (-not ((Get-Content $env:AIDE_SHELL_HEARD -Raw) -match '"result":"ask"')) { throw "wake word not detected" }
       - name: 그림판 찍기 (aide-core 가 보내는 그림 메시지)
         shell: pwsh
         run: |
@@ -156,3 +170,4 @@ jobs:
             desktop/dist/aide-home-*.png
             desktop/dist/aide-voice.png
             desktop/dist/aide-board.png
+            desktop/dist/aide-wake.png

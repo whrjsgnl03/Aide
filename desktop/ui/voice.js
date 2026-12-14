@@ -48,6 +48,53 @@
     return { wav: window.AideWav.encodeWav(all, 16000), peak: r.peak, seconds: n / 16000 };
   }
 
+  // ── "하이 에이드" 상시 듣기: 말 덩어리만 잘라 메인으로 (받아쓰기·호출어 판단은 메인·aide-core) ──
+  let wake = null, awaiting = false, awaitTimer = null, busy = false;
+  async function wakeOn() {
+    if (wake) return;
+    const w = wake = { seg: new window.SpeechSegmenter() };
+    try {
+      w.stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+      if (wake !== w) { w.stream.getTracks().forEach(t => t.stop()); return; }
+      w.ctx = new AudioContext({ sampleRate: 16000 });
+      const src = w.ctx.createMediaStreamSource(w.stream);
+      w.node = w.ctx.createScriptProcessor(2048, 1, 1);
+      w.node.onaudioprocess = e => {
+        // 말하기 키로 녹음 중·답하는 중·읽는 중엔 안 듣는다 (자기 목소리를 듣지 않게)
+        if (rec || busy || speaking || mode === 'transcribing' || mode === 'thinking') { w.seg.reset(); return; }
+        const d = new Float32Array(e.inputBuffer.getChannelData(0));
+        if (awaiting) { let s = 0; for (const x of d) s += x * x; level(Math.sqrt(s / d.length)); }
+        const seg = w.seg.feed(d);
+        if (!seg) return;
+        const wasAwaiting = awaiting;
+        if (awaiting) { awaiting = false; clearTimeout(awaitTimer); mode = 'transcribing'; render(); }
+        A.wakeAudio({ wav: window.AideWav.encodeWav(seg.samples, 16000), peak: seg.peak, seconds: seg.seconds, awaiting: wasAwaiting })
+          .finally(() => { if (wasAwaiting && mode === 'transcribing') hide(); });
+      };
+      src.connect(w.node); w.node.connect(w.ctx.destination);
+    } catch (e) { console.warn('wake mic', e); wake = null; }
+  }
+  function wakeOff() {
+    const w = wake; wake = null; awaiting = false;
+    if (!w) return;
+    try { w.node && w.node.disconnect(); } catch {}
+    w.stream && w.stream.getTracks().forEach(t => t.stop());
+    w.ctx && w.ctx.close();
+  }
+  function chime() {   // 맥 Tink 대신 짧은 두 음
+    try {
+      const c = new AudioContext(), g = c.createGain();
+      g.connect(c.destination); g.gain.value = 0.0001;
+      [[880, 0], [1320, 0.09]].forEach(([f, t]) => {
+        const o = c.createOscillator(); o.frequency.value = f; o.connect(g);
+        o.start(c.currentTime + t); o.stop(c.currentTime + t + 0.12);
+      });
+      g.gain.exponentialRampToValueAtTime(0.18, c.currentTime + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + 0.3);
+      setTimeout(() => c.close(), 600);
+    } catch {}
+  }
+
   // ── 그리기 ──
   let mode = 'idle', voiceId = null, answer = '', phase = null, isError = false, speaking = false;
   const bars = [...document.querySelectorAll('.bars i')];
@@ -107,15 +154,24 @@
         await new Promise(r => setTimeout(r, 300));                   // 말끝 잘림 방지 (맥 Ack.releaseTail)
         A.voiceAudio(finishRec() || { error: 'no recording' });
         break;
-      case 'heard': voiceId = v.id; $('q').textContent = v.text; answer = ''; phase = 'thinking'; mode = 'thinking'; render(); break;
+      case 'heard': if (v.wake) chime(); voiceId = v.id; $('q').textContent = v.text; answer = ''; phase = 'thinking'; mode = 'thinking'; render(); break;
       case 'quiet': hide(); break;                                     // 실수로 누른 것 — 조용히 닫음
       case 'notice': answer = v.text; isError = true; mode = 'notice'; render(); setTimeout(() => { if (mode === 'notice') hide(); }, 4000); break;
-      case 'esc': hush(); if (mode !== 'listening') hide(); break;
+      case 'esc': hush(); if (awaiting) { awaiting = false; clearTimeout(awaitTimer); hide(); } else if (mode !== 'listening') hide(); break;
       case 'mute': hush(); break;
+      case 'wake': v.on ? wakeOn() : wakeOff(); break;
+      case 'wakeup':                                                    // 불렀음 → 질문 기다림 (6초 말 없으면 조용히 닫음)
+        hush(); chime(); mode = 'listening'; answer = ''; isError = false; $('q').textContent = ''; render();
+        awaiting = true; clearTimeout(awaitTimer);
+        awaitTimer = setTimeout(() => { if (awaiting) { awaiting = false; if (mode === 'listening') hide(); } }, 6000);
+        if (wake) wake.seg.reset();
+        break;
     }
   });
 
   A.onCore(m => {
+    if (m.t === 'ask' || m.t === 'turn') busy = true;
+    if (m.t === 'done' || m.t === 'error' || m.t === 'busy') busy = false;
     if (m.t === 'speak') return speak(m.text, m.id);
     if (m.t === 'ask' && m.id !== current) hush();                     // 새 질문이면 읽던 것 멈춤
     if (!voiceId || m.id !== voiceId) return;

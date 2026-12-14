@@ -25,6 +25,8 @@ class VoiceController {
   start() {
     this.createWindow();
     ipcMain.handle('voice-audio', (_e, a) => this.onAudio(a));
+    ipcMain.handle('wake-audio', (_e, a) => this.onWakeAudio(a));
+    if (this.settings.get('wake')) this.setWake(true);
     ipcMain.on('voice-shown', (_e, show) => this.setShown(show));
     ipcMain.on('voice-mouse', (_e, inside) => this.win && this.win.setIgnoreMouseEvents(!inside, { forward: true }));
     if (this.winTools) this.watchKeys();
@@ -117,8 +119,31 @@ class VoiceController {
     this.core.send(this.fg ? { t: 'ask', id, text, voice: true, target: this.fg } : { t: 'ask', id, text, voice: true });
   }
 
+  // ── "하이 에이드" (맥 WakeWordListener 와 같은 흐름: 말 덩어리 → 받아쓰기 → aide-core 가 호출어 판단) ──
+  setWake(on) {
+    if (on && this.whisper) { this.whisper.setLang(this.lang()); this.whisper.start().catch(e => this.log(`whisper ${e.message}\n`)); }
+    this.send({ type: 'wake', on: !!(on && this.whisper) });
+  }
+
+  async onWakeAudio(a) {
+    if (!this.whisper || !a || a.error) return;
+    let text = '';
+    const t0 = Date.now();
+    try { text = await this.whisper.transcribe(Buffer.from(a.wav)); } catch (e) { this.log(`whisper ${e.message}\n`); }
+    this.log(`wake stt ${Date.now() - t0}ms ${a.seconds.toFixed(1)}s ${text ? 'text' : 'empty'}\n`);
+    if (!text) return;
+    const target = this.captureTarget ? await this.captureTarget() : null;
+    const m = { t: 'wake', id: crypto.randomUUID(), text, awaiting: !!a.awaiting };
+    if (target) m.target = target;
+    this.core.send(m);
+  }
+
   /** aide-core 메시지를 보고 바쁜지 기억 (Esc 로 멈추기) */
   onCore(m) {
+    if (m.t === 'wake') {
+      if (m.result === 'wakeup') { this.setShown(true); this.send({ type: 'wakeup' }); }
+      if (m.result === 'ask') { this.setShown(true); this.send({ type: 'heard', id: m.id, text: m.text, wake: true }); }
+    }
     if (m.t === 'ask' || m.t === 'turn') this.busy = true;
     if (m.t === 'done' || m.t === 'error' || m.t === 'busy') this.busy = false;
   }

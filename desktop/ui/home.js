@@ -20,6 +20,7 @@
     path: ['프로그램 경로', 'Program path'], apply: ['적용', 'Apply'], calling: ['부르는 법', 'Calling Aide'],
     hotkey: ['빠른 대화 단축키', 'Quick chat hotkey'],
     holdKey: ['길게 눌러 말하기', 'Hold to talk'], holdKeySub: ['0.4초 누른 채 말하고 떼기', 'Hold 0.4s, speak, release'],
+    wake: ['"하이 에이드"로 부르기', 'Call with "Hey Aide"'], wakeSub: ['켜 두면 마이크를 계속 듣다가 "하이 에이드"라고 부르면 답해요. 받아쓰기는 이 컴퓨터 안에서만 해요.', 'While on, the mic keeps listening and answers when you say "Hey Aide". Speech is transcribed on this computer only.'],
     voice: ['목소리', 'Voice'], speak: ['답 읽어 주기', 'Read answers aloud'], voiceName: ['목소리 고르기', 'Voice'], try: ['들어 보기', 'Preview'], login: ['컴퓨터 켤 때 실행', 'Start at login'], lang: ['언어', 'Language'],
   };
 
@@ -54,7 +55,7 @@
     $('aiName').textContent = TITLES[info.provider] || '';
     const KEYNAME = { Alt: ['왼쪽 Alt', 'Left Alt'], RightCtrl: ['오른쪽 Ctrl', 'Right Ctrl'], RightShift: ['오른쪽 Shift', 'Right Shift'], LeftCtrl: ['왼쪽 Ctrl', 'Left Ctrl'] };
     $('holdKey').innerHTML = (info.holdKeys || []).map(k => `<option value="${k}">${T(...(KEYNAME[k] || [k, k]))}</option>`).join('');
-    $('holdKey').value = info.holdKey; $('speak').checked = !!info.speak;
+    $('holdKey').value = info.holdKey; $('speak').checked = !!info.speak; $('wake').checked = !!info.wake; $('wake').disabled = !info.voiceAvailable;
     voices();
     $('voiceNote').hidden = info.voiceAvailable !== false || info.platform !== 'win32';
     $('voiceNote').textContent = T('말하기 재료(받아쓰기)가 없어요. 글로 묻기와 답 읽기만 돼요.', 'Speech files are missing — typing and reading aloud still work.');
@@ -214,6 +215,7 @@
   $('lang').onchange = e => setting('lang', e.target.value);
   $('holdKey').onchange = e => setting('holdKey', e.target.value);
   $('speak').onchange = e => setting('speak', e.target.checked);
+  $('wake').onchange = e => setting('wake', e.target.checked);
   $('voiceName').onchange = e => setting('voiceName', e.target.value);
   $('voiceTry').onclick = () => {
     speechSynthesis.cancel();

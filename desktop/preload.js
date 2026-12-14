@@ -20,6 +20,7 @@ contextBridge.exposeInMainWorld('aide', {
   voiceMouse: inside => ipcRenderer.send('voice-mouse', inside),
   openChat: () => ipcRenderer.send('open-chat'),
   // 그림 창
+  wakeAudio: a => ipcRenderer.invoke('wake-audio', a),
   onDraw: f => ipcRenderer.on('draw', (_e, d) => f(d)),
   drawClear: kind => ipcRenderer.send('draw-clear', kind),
   drawMouse: inside => ipcRenderer.send('draw-mouse', inside),

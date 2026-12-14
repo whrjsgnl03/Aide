@@ -162,7 +162,7 @@ function info() {
   return {
     lang, provider: settings.get('provider'), hotkey: settings.get('hotkey'), openAtLogin: settings.get('openAtLogin'),
     langSetting: settings.get('lang'), platform: process.platform, version: app.getVersion(),
-    speak: settings.get('speak'), voiceName: settings.get('voiceName'), holdKey: settings.get('holdKey'),
+    speak: settings.get('speak'), wake: settings.get('wake'), voiceName: settings.get('voiceName'), holdKey: settings.get('holdKey'),
     holdKeys: Object.keys(KEYS), voiceAvailable: !!(voice && voice.available),
     providers: PROVIDERS.map(id => ({ id, title: TITLES[id] })),
   };
@@ -200,6 +200,9 @@ function applySetting(k, v) {
     if (!settings.set(k, v)) return { ok: false };
     const next = pickLang();
     if (next !== lang) { lang = next; restarts = 0; core.restart(coreEnv()).then(() => { for (const t of ['hello', 'rooms', 'lists', 'config']) core.send({ t }); }); }
+  } else if (k === 'wake') {
+    if (!settings.set(k, v)) return { ok: false };
+    if (voice) voice.setWake(v);
   } else if (k === 'speak' || k === 'voiceName') {
     if (!settings.set(k, v)) return { ok: false };
     if (k === 'speak' && !v && voice) voice.send({ type: 'mute' });
@@ -255,6 +258,7 @@ app.whenReady().then(() => {
   voice = new VoiceController({
     winTools: winTools(), sttDir: sttDir(), settings, core, broadcast, openChat: () => show(), L, lang: () => lang,
     prefs, log: d => process.stderr.write('[voice] ' + d),
+    captureTarget: () => captureTarget({ command: winTools(), excludePid: process.pid }),
   });
   voice.onEsc = () => { if (!voice.busy && draw) draw.clearAll(); };   // 맥: 한가할 때 Esc 는 그림 지우기
   voice.start();
@@ -275,6 +279,7 @@ app.whenReady().then(() => {
 function shellTest() {
   if (env.AIDE_SHELL_VOICE) return voiceTest();
   if (env.AIDE_SHELL_DRAW) return drawTest();
+  if (env.AIDE_SHELL_WAKE) return wakeTest();
   const target = env.AIDE_SHELL_HOME ? (openHome(env.AIDE_SHELL_HOME), home) : win;
   target.webContents.once('did-finish-load', async () => {
     if (target === win) show(false); else home.showInactive();
@@ -324,5 +329,20 @@ function drawTest() {
       { type: 'number', at: [40, 40], n: 1, color: 'red' }, { type: 'highlight', rect: [300, 330, 120, 26], color: 'yellow' },
     ] }), 500);
     setTimeout(async () => { fs.writeFileSync(env.AIDE_SHELL_SHOT, (await drawWins.board.win.webContents.capturePage()).toPNG()); app.quit(); }, 1800);
+  });
+}
+
+/** "하이 에이드" 시험 (CI): 상시 듣기를 켜고 AIDE_FAKE_MIC 소리("하이 에이드, 메모장 열어 줘")를 흘려 → 질문이 가는지. 결과는 AIDE_SHELL_HEARD 에 */
+function wakeTest() {
+  voice.win.webContents.once('did-finish-load', () => {
+    const t0 = Date.now(), seen = [];
+    const done = async () => { fs.writeFileSync(env.AIDE_SHELL_HEARD || 'wake.json', JSON.stringify({ seen, ms: Date.now() - t0 })); fs.writeFileSync(env.AIDE_SHELL_SHOT, (await voice.win.webContents.capturePage()).toPNG()); app.quit(); };
+    core.on('message', m => {
+      if (m.t !== 'wake') return;
+      seen.push({ result: m.result, text: m.text, ms: Date.now() - t0 });
+      if (m.result === 'ask') setTimeout(done, 1500);
+    });
+    setTimeout(() => voice.setWake(true), 800);
+    setTimeout(done, 150000);
   });
 }
