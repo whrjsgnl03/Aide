@@ -24,7 +24,8 @@ let package = Package(
     dependencies: [.package(url: "https://github.com/apple/swift-crypto.git", "3.0.0"..<"5.0.0")],
     targets: [
         .target(name: "AideCore", dependencies: [.product(name: "Crypto", package: "swift-crypto")]),
-        .testTarget(name: "AideCoreTests", dependencies: ["AideCore"], resources: [.copy("Fixtures")])
+        .testTarget(name: "AideCoreTests", dependencies: ["AideCore", .product(name: "Crypto", package: "swift-crypto")],
+                    resources: [.copy("Fixtures")])
     ]
 )
 #endif
