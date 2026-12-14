@@ -59,7 +59,7 @@ import Testing
         r.server.handle(line: #"{"t":"ask","id":"q1","text":"길게"}"#)
         r.server.handle(line: #"{"t":"stop"}"#)
         #expect(r.b.interruptCount == 1)
-        #expect(r.messages().contains { if case .error(id: "q1", _) = $0 { return true }; return false })
+        #expect(r.messages().contains(.error(id: "q1", message: "멈췄어요.")))   // 윈도우에서 "맥에서" 라고 하지 않는다
     }
 
     @Test func newStartsFreshRoom() {

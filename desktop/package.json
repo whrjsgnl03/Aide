@@ -1,0 +1,27 @@
+{
+  "name": "aide-desktop",
+  "productName": "Aide",
+  "version": "0.1.0",
+  "description": "Aide for Windows / Linux — tray, hotkey and chat window around aide-core",
+  "main": "main.js",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.js",
+    "dist:win": "electron-builder --win nsis --x64"
+  },
+  "devDependencies": {
+    "electron": "45.7.0",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "app.aide.desktop",
+    "productName": "Aide",
+    "files": ["main.js", "core.js", "settings.js", "preload.js", "ui/**", "assets/**"],
+    "extraResources": [{ "from": "core-bin", "to": "core" }],
+    "win": { "icon": "assets/icon.png", "target": "nsis" },
+    "nsis": { "oneClick": true, "perMachine": false, "artifactName": "Aide-Setup-${version}.exe" },
+    "linux": { "icon": "assets/icon.png", "target": "AppImage", "category": "Utility" }
+  }
+}

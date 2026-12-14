@@ -40,12 +40,12 @@ import Testing
 
 @Suite struct ConnectionSetupTests {
     @Test func customPathWinsOverPath() {
-        let found = ExecutableLocator.find("claude", env: ["PATH": "/usr/bin"], home: "/Users/u", custom: "/opt/my/claude",
+        let found = ExecutableLocator.find("claude", env: ["PATH": "/usr/bin"], home: "/Users/u", custom: "/opt/my/claude", windows: false,
                                            isExecutable: { $0 == "/opt/my/claude" || $0 == "/Users/u/.local/bin/claude" })
         #expect(found == "/opt/my/claude")
     }
     @Test func brokenCustomPathFallsBack() {
-        let found = ExecutableLocator.find("claude", env: ["PATH": "/usr/bin"], home: "/Users/u", custom: "/gone/claude",
+        let found = ExecutableLocator.find("claude", env: ["PATH": "/usr/bin"], home: "/Users/u", custom: "/gone/claude", windows: false,
                                            isExecutable: { $0 == "/Users/u/.local/bin/claude" })
         #expect(found == "/Users/u/.local/bin/claude")
     }

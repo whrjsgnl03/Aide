@@ -1,0 +1,63 @@
+# 윈도우판 Aide: aide-core(Swift) + 창(Electron) → 설치 파일. 실제 윈도우에서 켜서 창을 찍어 확인한다.
+name: windows app
+on:
+  push:
+    branches: [main]
+    paths: ["desktop/**", "Sources/AideCore/**", "Sources/aide-core/**", "Package.swift", ".github/workflows/windows-app.yml"]
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: windows-latest
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: "false"   # 코드 서명 인증서 없음 (사용자 결정)
+    steps:
+      - uses: actions/checkout@v4
+      - uses: SwiftyLab/setup-swift@latest
+        with:
+          swift-version: "6.4"
+      - name: aide-core 빌드
+        run: swift build -c release --product aide-core -Xcc -D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH -Xcxx -D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH
+      - name: aide-core + Swift 런타임 DLL 모으기
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force desktop/core-bin | Out-Null
+          Copy-Item .build/release/aide-core.exe desktop/core-bin/
+          $rt = Split-Path (Get-Command swiftCore.dll -ErrorAction Stop).Source
+          Write-Host "Swift runtime: $rt"
+          Copy-Item "$rt/*.dll" desktop/core-bin/
+          Get-ChildItem desktop/core-bin | Measure-Object -Property Length -Sum | ForEach-Object { "core-bin: {0} files, {1:N1} MB" -f $_.Count, ($_.Sum/1MB) }
+      - name: 깨끗한 PATH 에서 aide-core 가 뜨는지 (DLL 빠짐 확인)
+        shell: pwsh
+        run: |
+          $env:PATH = "C:\Windows\system32;C:\Windows"
+          $out = '{"t":"hello"}' | & desktop/core-bin/aide-core.exe
+          Write-Host $out
+          if ($out -notmatch '"t":"history"') { throw "aide-core did not answer hello" }
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: 창 쪽 시험
+        working-directory: desktop
+        run: |
+          npm ci --no-audit --no-fund
+          npm test
+      - name: 설치 파일 만들기
+        working-directory: desktop
+        run: npx electron-builder --win nsis --x64 --publish never
+      - name: 실제로 켜서 질문해 보고 창 찍기 (CLI 가 없으니 "찾을 수 없어요" 가 나와야 함)
+        shell: pwsh
+        run: |
+          $env:AIDE_USER_DATA = "$env:RUNNER_TEMP\aide-ud"
+          $env:AIDE_SHELL_SHOT = "$env:RUNNER_TEMP\aide-window.png"
+          $env:AIDE_SHELL_ASK = "안녕"
+          $env:AIDE_LANG = "ko"
+          $p = Start-Process desktop/dist/win-unpacked/Aide.exe -PassThru
+          if (-not $p.WaitForExit(60000)) { $p.Kill(); throw "app did not finish" }
+          if (-not (Test-Path $env:AIDE_SHELL_SHOT)) { throw "no screenshot" }
+          Copy-Item $env:AIDE_SHELL_SHOT desktop/dist/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aide-windows
+          path: |
+            desktop/dist/Aide-Setup-*.exe
+            desktop/dist/aide-window.png

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
+<title>Aide</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="glow" aria-hidden="true"><i></i><i></i><i></i></div>
+<header>
+  <div class="mark" aria-hidden="true"></div>
+  <strong>Aide</strong>
+  <label class="who">
+    <select id="provider" aria-label="AI"></select>
+  </label>
+  <span class="grow"></span>
+  <button id="newBtn" class="icon" title=""><svg viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg></button>
+  <button id="closeBtn" class="icon" title=""><svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
+</header>
+<main id="log" aria-live="polite"></main>
+<div id="notice" hidden></div>
+<form id="form">
+  <textarea id="input" rows="1" autocomplete="off"></textarea>
+  <button id="sendBtn" type="submit" class="send" aria-label=""><svg viewBox="0 0 16 16"><path d="M8 13V3M3.5 7.5L8 3l4.5 4.5"/></svg></button>
+</form>
+<footer id="hint"></footer>
+<script src="state.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

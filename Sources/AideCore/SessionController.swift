@@ -265,7 +265,7 @@ public final class SessionController: ObservableObject {
         if !answerText.isEmpty { onAnswer?(answerText + L(" (중단됨)", " (stopped)")) }
         recordActions(answer: answerText + L(" (중단됨)", " (stopped)"))
         onTurnEnded?()
-        if let r = remoteTurnId { endRemote(.error(id: r, message: L("맥에서 멈췄어요.", "Stopped on the Mac."))) }
+        if let r = remoteTurnId { endRemote(.error(id: r, message: remoteFromPhone ? L("맥에서 멈췄어요.", "Stopped on the Mac.") : L("멈췄어요.", "Stopped."))) }
         turnInFlight = false
         ignoreUntilFinish += 1
         b.interrupt()

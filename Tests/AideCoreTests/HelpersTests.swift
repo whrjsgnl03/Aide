@@ -7,23 +7,23 @@ import Testing
                      "OPENAI_API_KEY": "x", "OPENAI_BASE_URL": "x", "GEMINI_API_KEY": "x", "GOOGLE_API_KEY": "x",
                      "GOOGLE_GEMINI_BASE_URL": "x", "MONOROUTER_KEY": "x", "LITELLM_MASTER_KEY": "x",
                      "CLAUDECODE": "1", "CLAUDE_CODE_ENTRYPOINT": "cli", "HOME": "/Users/u", "LANG": "ko_KR.UTF-8"]
-        let out = CleanEnvironment.make(from: input, home: "/Users/u")
+        let out = CleanEnvironment.make(from: input, home: "/Users/u", windows: false)
         #expect(Set(out.keys) == ["HOME", "LANG", "PATH"])
     }
     @Test func cleanEnvExtendsMinimalPath() {
-        let out = CleanEnvironment.make(from: ["PATH": "/usr/bin:/bin"], home: "/Users/u")
+        let out = CleanEnvironment.make(from: ["PATH": "/usr/bin:/bin"], home: "/Users/u", windows: false)
         let parts = out["PATH"]!.split(separator: ":").map(String.init)
         for p in ["/Users/u/.local/bin", "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"] {
             #expect(parts.contains(p))
         }
     }
     @Test func locatorFindsInLocalBin() {
-        let path = ExecutableLocator.find("claude", env: ["PATH": "/usr/bin"], home: "/Users/u",
+        let path = ExecutableLocator.find("claude", env: ["PATH": "/usr/bin"], home: "/Users/u", windows: false,
                                           isExecutable: { $0 == "/Users/u/.local/bin/claude" })
         #expect(path == "/Users/u/.local/bin/claude")
     }
     @Test func locatorReturnsNilWhenMissing() {
-        #expect(ExecutableLocator.find("claude", env: [:], home: "/Users/u", isExecutable: { _ in false }) == nil)
+        #expect(ExecutableLocator.find("claude", env: [:], home: "/Users/u", windows: false, isExecutable: { _ in false }) == nil)
     }
 }
 

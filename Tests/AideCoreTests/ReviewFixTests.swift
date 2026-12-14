@@ -35,12 +35,12 @@ import Testing
         let env = ["CLAUDE_CODE_SESSION_ID": "x", "CLAUDE_CODE_CHILD_SESSION": "1", "CLAUDE_CODE_MESSAGING_SOCKET": "s",
                    "CLAUDE_CODE_EXECPATH": "p", "CLAUDE_PID": "1", "CLAUDE_EFFORT": "high",
                    "CLAUDE_CODE_OAUTH_TOKEN": "keep", "HOME": "/Users/u"]
-        let out = CleanEnvironment.make(from: env, home: "/Users/u")
+        let out = CleanEnvironment.make(from: env, home: "/Users/u", windows: false)
         #expect(Set(out.keys) == ["CLAUDE_CODE_OAUTH_TOKEN", "HOME", "PATH"])
     }
     @Test func stripsCmuxVars() {
         // cmux 안에서 켜면 Aide 의 AI 가 cmux 알림으로 새어 나간다
-        let out = CleanEnvironment.make(from: ["CMUX_SOCKET_PATH": "/x", "CMUX_SURFACE_ID": "1", "HOME": "/Users/u"], home: "/Users/u")
+        let out = CleanEnvironment.make(from: ["CMUX_SOCKET_PATH": "/x", "CMUX_SURFACE_ID": "1", "HOME": "/Users/u"], home: "/Users/u", windows: false)
         #expect(Set(out.keys) == ["HOME", "PATH"])
     }
 }
