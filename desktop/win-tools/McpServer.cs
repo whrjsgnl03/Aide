@@ -279,7 +279,7 @@ namespace AideWin
             {
                 var step = steps[i] as Dictionary<string, object> ?? new Dictionary<string, object>();
                 string tool = step.Str("tool") ?? "";
-                if (tool == "win_batch") return ToolResult.Fail(sb + (i + 1) + ". win_batch 안에 win_batch 는 못 넣어요.");
+                if (tool == "win_batch") return ToolResult.Fail(sb.ToString() + (i + 1) + ". win_batch 안에 win_batch 는 못 넣어요.");
                 var r = Call(tool, step.Obj("args"));
                 sb.Append(i + 1).Append(". ").Append(tool).Append(": ").Append(r.Text).Append('\n');
                 if (r.IsError) { sb.Append("→ ").Append(i + 1).Append("단계에서 멈췄어요."); return ToolResult.Fail(sb.ToString()); }

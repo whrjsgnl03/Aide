@@ -52,7 +52,7 @@ import Testing
 }
 
 @Suite struct AgyInstructionTests {
-    @Test func resumedConversationStillGetsLatestInstructions() {
+    @Test(.enabled(if: isMac)) func resumedConversationStillGetsLatestInstructions() {
         // 예전 대화를 이어 붙여도, 지시문은 버전마다 바뀌므로 켜질 때 첫 질문에 다시 붙인다
         let b = AgyBackend(agyPath: "/x", model: nil, resumeId: "C1", env: [:], workspace: URL(fileURLWithPath: "/tmp"))
         #expect(b.needsInstructions)

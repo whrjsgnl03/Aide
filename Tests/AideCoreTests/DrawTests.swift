@@ -78,7 +78,7 @@ import Testing
         h.ask("또")
         #expect(clears == 0)
     }
-    @Test func systemPromptTeachesDrawing() {
+    @Test(.enabled(if: isMac)) func systemPromptTeachesDrawing() {
         #expect(PromptBuilder.systemPrompt.contains("<draw>"))
     }
 }

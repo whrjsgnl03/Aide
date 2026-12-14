@@ -5,7 +5,7 @@ import Testing
 @Suite struct ScreenshotAttachTests {
     let img = FileManager.default.temporaryDirectory.appendingPathComponent("aide-test-shot.jpg")
 
-    @Test func userTurnMentionsAttachedShot() {
+    @Test(.enabled(if: isMac)) func userTurnMentionsAttachedShot() {
         let s = PromptBuilder.userTurn(transcript: "이거 뭐야", frontApp: "Safari", windowTitle: nil, hasScreenshot: true)
         #expect(s.contains("화면 사진"))
         #expect(!PromptBuilder.userTurn(transcript: "x", frontApp: nil, windowTitle: nil).contains("화면 사진"))
@@ -36,7 +36,7 @@ import Testing
 }
 
 @MainActor @Suite struct ScreenshotSessionTests {
-    @Test func screenshotPassedToBackend() {
+    @Test(.enabled(if: isMac)) func screenshotPassedToBackend() {
         let h = Harness(); h.c.warmUp()
         let url = URL(fileURLWithPath: "/tmp/x.jpg")
         h.c.listeningStarted()

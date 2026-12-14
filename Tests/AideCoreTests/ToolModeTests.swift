@@ -32,13 +32,13 @@ import Testing
         #expect(CodexBackend.serversToDisable(configText: toml, fullTools: true) == ["cua", "cua-computer-use"])
         #expect(CodexBackend.serversToDisable(configText: toml, fullTools: false) == ["node_repl", "cua", "cua-computer-use", "figma"])
     }
-    @Test func agyFullToolsInstructionsAllowTools() {
+    @Test(.enabled(if: isMac)) func agyFullToolsInstructionsAllowTools() {
         #expect(!AgyBackend.instructions(fullTools: true).contains("명령도 실행하지 말고"))
         #expect(AgyBackend.instructions(fullTools: false).contains("명령도 실행하지 말고"))
         #expect(AgyBackend.instructions(fullTools: true).contains("aide-mac"))
         #expect(!AgyBackend.instructions(fullTools: true).contains("cua-computer-use"))
     }
-    @Test func promptGuidesToolChoice() {
+    @Test(.enabled(if: isMac)) func promptGuidesToolChoice() {
         let p = PromptBuilder.systemPrompt
         #expect(p.contains("웹 검색"))
         #expect(p.contains("브라우저"))

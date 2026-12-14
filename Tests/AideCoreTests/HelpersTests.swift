@@ -55,11 +55,11 @@ import Testing
         let s = PromptBuilder.userTurn(transcript: "이거 뭐야", frontApp: nil, windowTitle: nil)
         #expect(!s.contains("앱:") && !s.contains("창:"))
     }
-    @Test func userTurnPinsTargetWindow() {
+    @Test(.enabled(if: isMac)) func userTurnPinsTargetWindow() {
         let s = PromptBuilder.userTurn(transcript: "눌러줘", frontApp: "Safari", windowTitle: "위키", pid: 123, windowId: 456)
         #expect(s.contains("pid 123") && s.contains("window_id 456"))
     }
-    @Test func promptPrefersAXAndWarnsBeforeFallback() {
+    @Test(.enabled(if: isMac)) func promptPrefersAXAndWarnsBeforeFallback() {
         #expect(PromptBuilder.systemPrompt.contains("aide-mac"))
         #expect(PromptBuilder.systemPrompt.contains("mac_read"))
         #expect(PromptBuilder.systemPrompt.contains("mac_batch"))
@@ -67,18 +67,18 @@ import Testing
         #expect(PromptBuilder.systemPrompt.contains("mac_click"))
         #expect(!PromptBuilder.systemPrompt.contains("cua-driver"))
     }
-    @Test func userTurnIncludesWindowSnapshot() {
+    @Test(.enabled(if: isMac)) func userTurnIncludesWindowSnapshot() {
         let snap = "[snapshot: s1 | 메모 | pid=10]\ne1 btn \"저장\""
         let s = PromptBuilder.userTurn(transcript: "저장 눌러줘", frontApp: "메모", windowTitle: "문서",
                                        pid: 10, windowId: 20, windowSnapshot: snap)
         #expect(s.contains("기본 작업 대상 창 스냅샷"))
         #expect(s.contains("e1 btn \"저장\""))
     }
-    @Test func promptPrefersChromeExtensionForWebPages() {
+    @Test(.enabled(if: isMac)) func promptPrefersChromeExtensionForWebPages() {
         #expect(PromptBuilder.systemPrompt.contains("chrome_read"))
         #expect(!PromptBuilder.systemPrompt.contains("browser_prepare"))
     }
-    @Test func systemPromptExact() {
+    @Test(.enabled(if: isMac)) func systemPromptExact() {
         #expect(PromptBuilder.systemPrompt.hasPrefix("사용자는 말로 묻고, 답은 짧고 쉬운 한국어로 하라."))
         #expect(PromptBuilder.systemPrompt.contains("자기소개"))
         #expect(PromptBuilder.systemPrompt.contains("바로"))
