@@ -62,7 +62,7 @@ Aide는 사용자가 직접 만든 **macOS 메뉴바 음성 비서**다. "자비
 - AppKit + SwiftUI. `LSUIElement` 메뉴바 앱 (Dock 아이콘 없음).
 - 음성 인식: `SFSpeechRecognizer` ko-KR, 기기 내 인식. 오디오: `AVAudioEngine`(듣는 동안만 생성, 끝나면 버림).
 - 음성 출력(TTS): 맥 기본 목소리 / OpenAI TTS / **Gemini TTS(스트리밍)** / 로컬 Supertonic.
-- 테스트: **swift-testing** (`import Testing`, `@Test`, `#expect`). 현재 **401개 테스트, 90개 스위트** (맥·윈도우·리눅스 CI).
+- 테스트: **swift-testing** (`import Testing`, `@Test`, `#expect`). 현재 **422개 테스트, 95개 스위트** (맥·윈도우·리눅스 CI).
 - 서명: 로그인 키체인의 자체 서명 인증서 **"Aide Self Sign"** → 다시 빌드해도 macOS 권한(손쉬운 사용·마이크 등)이 유지된다.
 
 ---
@@ -439,7 +439,16 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
   - CLI 를 못 찾을 때 문구: 맥 밖에선 "Aide 설정 › AI 에서 프로그램 경로"(`BackendFactory.notFoundMessage`).
   - 창(`desktop/`): 빠른 대화 창(`ui/index.html`, Alt+Space) + **메인 창**(`ui/home.html|js|css`: 대화방 목록·대화 / 루틴·예약 폼 / 한 일 타임라인·되돌리기 부탁 / 설정 AI·모델·생각 수준·도구·경로·단축키·로그인 때 켜기·언어). 트레이 › Aide 열기·설정, 트레이 두 번 클릭, 처음 켤 때 메인 창. 두 창이 같은 대화를 받는다(`broadcast`). 예약 알림은 윈도우 알림 + 빠른 창(포커스 없이). 창→두뇌 명령은 `bridge.js` 가 아는 것만 통과(시험 있음). 시험 훅 `AIDE_SHELL_HOME=chat|auto|activity|settings` 이면 메인 창을 찍음(CI 가 세 장).
   - 모양 확인: 이 맥엔 Electron 이 없어 headless Chrome + 가짜 `window.aide` 로 네 화면을 찍어 봄.
-- 남은 것: 진짜 AI 로그인된 윈도우에서 대화·조작(사용자 PC 필요 — AI 가 도구를 잘 고르는지 미확인), 말하기, 그리기, 자동 업데이트, 리눅스(AT-SPI).
+- **3단계 나머지 (2026-12-14, 맥과 같게)** — 창 쪽 시험 `cd desktop && npm test`(55개).
+  - **말하기**: whisper.cpp `whisper-server.exe`(릴리스 b5907, `ggml-small-q5_1` → `ggml-model.bin`)를 127.0.0.1 에 계속 켜 두고 POST `/inference`(`stt.js`, `-bs 1 -bo 1 -nt -fa`). 마이크는 창의 `getUserMedia` + 16kHz `AudioContext`, 읽기는 `speechSynthesis`. 말하기 키 감시는 `aide-win.exe --keys`(AI 가 보낸 입력은 `dwExtraInfo` 0x41494445 라 무시). CI 가짜 마이크 `AIDE_FAKE_MIC`(Chromium fake-device).
+  - **그리기**: 두뇌가 `<draw>` 를 읽어 `{"t":"draw",target,clear,shapes}` 로 보냄. `find` 는 `aide-win.exe --ocr <Aide pid>`(Windows.Media.Ocr, Aide 창 안 글자 뺌, `Microsoft.Windows.SDK.Contracts`) → `ScreenText.find`(앞부분 다시 찾기·hint 가까운 것), 한 답 안 4초 재사용. 창: `drawctl.js`(투명 클릭 통과 화면층 + 720×474 그림판), Esc 로 지움. 지시문 `windowsDrawingGuide`.
+  - **하이 에이드**: 창 `ui/segmenter.js`(적응형 소음 바닥 VAD, 0.85초 프리롤, 0.8초 침묵 끝) → whisper → 두뇌 `wake`(WakeWordMatcher) → `none|wakeup|ask`. 설정 `wake` 기본 꺼짐.
+  - **자동 업데이트**: `updater.js` — GitHub Release 의 `Aide-Setup-<버전>.exe`, 크기 + sha256(GitHub `digest`) 확인, 끝낼 때 `/S` 조용히 설치 후 다시 켬. 설치본·윈도우에서만. CI 는 `VERSION` 을 package.json 버전으로.
+  - **처음 설정 도우미**: 메인 창 `시작하기` — CLI 설치(공식 PowerShell 설치 명령을 보이는 창에서)·로그인·다시 확인(`envpath.js` 가 레지스트리 PATH 를 다시 읽고 두뇌 재시작), 마이크 시험, 하이 에이드, 브라우저 확장.
+  - **캐릭터**: 음성 창 눈이 마우스를 봄(`gaze`), 올리면 `^ ^`, 누르면 물결.
+  - **브라우저 확장(Chrome·Edge)**: 맥과 같은 확장(`Resources/ChromeExtension`)을 `%APPDATA%\Aide\ChromeExtension` 에 깔고(`extinstall.js`, `config.js` 에 포트·토큰·지문) 창이 127.0.0.1:47821 허브(`chromehub.js`, 작은 WebSocket 서버 + AI 용 POST `/call`)를 엶. 두뇌 `--tools-mcp` 가 `chrome_*` 도구를 내놓고 허브로 넘김(`BrowserHub.swift`). 토큰 `%APPDATA%\Aide\chrome-token`. 맥에선 허브를 안 켬(47821 은 맥 Aide 것).
+  - **폰 연결**: 규칙은 두뇌 `RemoteLink`(맥 RemoteBridge 에서 네트워크만 뺀 것 — 암호·되풀이 막기·outbox·busy·푸시), WebSocket 은 창 `wsclient.js`(Authorization 머리) + `relay.js`(다시 붙기·핑). 짝 정보는 `safeStorage`(윈도우 DPAPI)로 `remote-pairing.bin`, 두뇌가 켜질 때마다 넘김. 비밀·암호문은 화면 창으로 안 보냄. 폰이 화면을 달라면 `desktopCapturer`. 설정 › 폰 연결(QR). 이 맥에서 배포된 중계 + 가짜 폰으로 화면 300KB·질문→답 확인.
+- 남은 것: 진짜 AI 로그인된 윈도우에서 대화·조작·그리기(사용자 PC 필요), 리눅스(AT-SPI).
 
 ### 8.14 폰 원격 — 안드로이드 앱 + 중계 서버 (2026-12-12~)
 - **왜**: 밖에서 집 맥의 Aide 를 폰으로 부리기. 설계 `docs/superpowers/specs/2026-12-11-aide-mobile-remote-design.md`, 계획 `docs/superpowers/plans/2026-12-11-aide-mobile-remote.md`. 원칙: 끝까지 암호화, QR 한 번, 로그인 없음.
@@ -872,3 +881,4 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
 78. **윈도우판 1단계 — 글로 묻기판** (사용자: "ㄱㄱ 화면 쪽도 만들어", 윈도우 PC 시험은 귀찮음·서명 안 삼): §8.15. 두뇌 `aide-core`(CoreServer, 시험 7개) + Electron 창 `desktop/`(시험 12개) + 윈도우 설치 파일 CI. 실제 윈도우에서 찾은 버그 셋(setvbuf 즉시 종료, 없는 .cmd 를 있다고 봄, 옛 유닉스 경로 시험이 윈도우 규칙을 탐) — 모두 윈도우에서 실패하는 걸 본 뒤 고침. 맥에서 실제 Claude 로 aide-core 시험(답 스트리밍, 껐다 켜도 대화 이어짐). 결과: 스위프트 373(맥·윈도우·리눅스), 진짜 윈도우에서 설치 파일(143MB)로 켜서 묻기 → "Claude를 찾을 수 없어요"(AI 없는 기계라 맞음) 창 사진 확인. 실수: `import Foundation` 빠진 시험을 한 번 올려 CI 가 헛돎. 맥 앱 동작은 그대로라 DMG 안 만듦.
 79. **윈도우판 2단계 — 화면 조작** (사용자: "ㄱㄱ 화면 조작도 윈도우로 옮겨"): §8.15. `aide-win.exe`(C#, UI 자동화, 도구 13개) + 세 AI 연결 + 윈도우 지시문 + 단축키 때 보던 창 기억(`desktop/target.js`, 시험 3개). 스위프트 시험 6개 추가(`WindowsToolsTests`, 먼저 실패 확인). 첫 CI: C# 문자열 붙이기 오류 1개 + 맥 지시문 시험 12개가 윈도우에서 실패 → 고침. 결과: 스위프트 379(맥·윈도우·리눅스), 창 쪽 15, 진짜 윈도우 e2e 18단계 모두 통과. 실수: 이번 작업 중 한동안 사용자에게 영어로 답함(사용자 지적). 맥 앱 동작은 그대로라 DMG 안 만듦.
 80. **윈도우판 3단계 1·2 — 루틴·예약·한 일·대화방·메인 창** (사용자: "맥이랑 똑같이 구현해" — 순서: ① 루틴·예약·한 일 ② 메인 창 ③ 말하기 ④ 그리기 ⑤ 호출어 ⑥ 확장·폰·도우미·업데이트·캐릭터): §8.15 '3단계'. 새 파일 `AideToolsMCP.swift`, 시험 `CoreAutomationTests`(14)·`CoreRoomsTests`(4)·`CoreConfigTests`(4) — 모두 먼저 실패 확인 후 구현. 창: `bridge.js`(시험), `ui/home.*`, `main.js` 다시 씀, `state.js` 에 turn·remind(시험). 결과: 스위프트 401(맥), 창 쪽 19. 맥 앱 동작은 그대로라 DMG 안 만듦. 미확인: 진짜 윈도우에서 메인 창을 눌러 보기(CI 는 찍기만), 예약이 실제 시각에 윈도우 알림으로 뜨는지(시험은 시각을 주입한 단위 시험), 실제 AI 가 aide-tools 로 루틴을 저장하는지(AI 로그인 필요).
+81. **윈도우판 3단계 나머지 — 말하기·그리기·하이 에이드·업데이트·설정 도우미·캐릭터·브라우저 확장·폰 연결** (사용자: "그냥 묻지 말고 다 해"): §8.15 '3단계 나머지'. 모두 시험 먼저 실패 확인 후 구현. 스위프트 422(CoreDraw 6, CoreWake 3, BrowserBridge 4, CoreRemote 5 등), 창 쪽 55. CI 에서 겪은 것: ① whisper 첫 결과가 '메모짱'(작은 모델) → 시험이 받아들이게 + 빠른 옵션 ② `Ocr.cs` 에서 `Native.RECT`(RECT 는 바깥에 있음)로 C# 빌드 실패 → 고침. 확인: 폰 연결은 이 맥에서 진짜 중계로 끝까지(화면 sha 일치, 첫 글자 1.7초). 미확인: 진짜 윈도우 마이크·사람 목소리 호출어, OCR 이 실제 화면에서 맞게 찾는지(CI 는 시험 창), 업데이트 끝까지(윈도우 Release 자산이 아직 없음 — Release 는 시킬 때만), 설치 버튼, 확장을 실제 Chrome/Edge 에 로드, 실제 안드로이드 폰 ↔ 윈도우. 맥 앱 동작은 그대로라 DMG 안 만듦.
