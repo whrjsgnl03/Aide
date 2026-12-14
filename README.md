@@ -11,6 +11,7 @@
   <a href="https://github.com/whrjsgnl03/Aide/releases/latest/download/Aide.dmg"><img src="https://img.shields.io/github/v/release/whrjsgnl03/Aide?label=Aide.dmg%20%EB%8B%A4%EC%9A%B4%EB%A1%9C%EB%93%9C&style=for-the-badge&color=7d63e8&logo=apple&logoColor=white" alt="Aide.dmg 다운로드"></a>
   <a href="https://aide-mauve.vercel.app"><img src="https://img.shields.io/badge/%EC%9B%B9%EC%82%AC%EC%9D%B4%ED%8A%B8-%EB%B0%94%EB%A1%9C%EA%B0%80%EA%B8%B0-18181b?style=for-the-badge&logo=vercel&logoColor=white" alt="웹사이트"></a>
   <a href="https://aide-mauve.vercel.app/#android"><img src="https://img.shields.io/github/v/release/whrjsgnl03/Aide?label=%EC%95%88%EB%93%9C%EB%A1%9C%EC%9D%B4%EB%93%9C%20APK&style=for-the-badge&color=3ddc84&logo=android&logoColor=white" alt="안드로이드 APK"></a>
+  <a href="https://aide-mauve.vercel.app/#windows"><img src="https://img.shields.io/badge/Windows-%EB%B2%A0%ED%83%80%20%EB%B0%9B%EA%B8%B0-0078d4?style=for-the-badge&logo=windows&logoColor=white" alt="Windows 베타"></a>
 </p>
 
 <p>
@@ -102,6 +103,7 @@
 2. **Aide**를 **Applications** 폴더로 끌어다 놓고 실행합니다.
 3. 처음 뜨는 **설정 도우미**에서 단계별 버튼만 순서대로 누르면 끝납니다.
 4. *(선택)* 폰으로도 쓰려면 [`Aide-android-<버전>.apk`](https://aide-mauve.vercel.app/#android)를 안드로이드 폰에 설치하고, 맥 Aide › 설정 › **폰 연결**의 QR 을 찍어요. → [밖에서는 폰으로](#밖에서는-폰으로-안드로이드)
+5. *(베타)* **윈도우 10/11** 에서도 쓸 수 있어요 — [`Aide-Windows-Beta-<버전>.exe`](https://aide-mauve.vercel.app/#windows) 를 받아 실행하면 시작하기 화면이 도와줘요. 서명이 없어 처음엔 “Windows의 PC 보호” 창에서 **추가 정보 → 실행**. 말하기는 왼쪽 Alt 길게, 글로 묻기는 Alt+Space.
 
 > [!NOTE]
 > 개인 개발자가 자체 서명한 앱이라 아직 Apple 공증 전입니다. 처음 실행할 때 macOS가 막으면 **시스템 설정 › 개인정보 보호 및 보안**에서 **그래도 열기**를 한 번 눌러 주세요.

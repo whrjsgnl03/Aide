@@ -11,6 +11,7 @@ A voice assistant in your macOS menu bar — powered by the AI subscription you 
   <a href="https://github.com/whrjsgnl03/Aide/releases/latest/download/Aide.dmg"><img src="https://img.shields.io/github/v/release/whrjsgnl03/Aide?label=Download%20Aide.dmg&style=for-the-badge&color=7d63e8&logo=apple&logoColor=white" alt="Download Aide.dmg"></a>
   <a href="https://aide-mauve.vercel.app"><img src="https://img.shields.io/badge/Website-Live-18181b?style=for-the-badge&logo=vercel&logoColor=white" alt="Website"></a>
   <a href="https://aide-mauve.vercel.app/#android"><img src="https://img.shields.io/github/v/release/whrjsgnl03/Aide?label=Android%20APK&style=for-the-badge&color=3ddc84&logo=android&logoColor=white" alt="Android APK"></a>
+  <a href="https://aide-mauve.vercel.app/#windows"><img src="https://img.shields.io/badge/Windows-beta-0078d4?style=for-the-badge&logo=windows&logoColor=white" alt="Windows beta"></a>
 </p>
 
 <p>
@@ -102,6 +103,7 @@ It runs directly on your existing **Claude Code**, **OpenAI Codex**, or **Google
 2. Drag **Aide** into your **Applications** folder and launch it.
 3. Follow the built-in **Setup Guide** — one button per step with live status checks.
 4. *(Optional)* To use it from your phone, install [`Aide-android-<version>.apk`](https://aide-mauve.vercel.app/#android) on an Android phone and scan the QR in Aide › Settings › **Phone**. → [From your phone](#from-your-phone-android)
+5. *(Beta)* **Windows 10/11** works too — download [`Aide-Windows-Beta-<version>.exe`](https://aide-mauve.vercel.app/#windows) and run it; Get started walks you through. It isn't signed, so click **More info → Run anyway** the first time. Hold left Alt to talk, Alt+Space to type.
 
 > [!NOTE]
 > Because Aide is self-signed and not yet notarized by Apple, macOS blocks the very first launch. Open **System Settings › Privacy & Security**, scroll down, and click **Open Anyway**.

@@ -263,6 +263,10 @@
   ol.steps b { display: block; font-size: 17px; }
   #android .cta { margin-top: 36px; padding-left: 50px; }   /* 3단계 글과 붙지 않게, 단계 글 줄에 맞춤 */
   @media (max-width: 860px) { #android .cta { padding-left: 0; } }
+  #windows .cta { margin-top: 36px; padding-left: 50px; }
+  @media (max-width: 860px) { #windows .cta { padding-left: 0; } }
+  .hero .download.win { background: rgba(255,255,255,.06); box-shadow: inset 0 1px 0 rgba(255,255,255,.25); }   /* 맥 버튼보다 한 단계 낮게 */
+  .download.win svg { width: 18px; height: 18px; }
   ol.steps span { color: var(--soft); font-size: 15.5px; line-height: 1.6; }
   .shot { width: 100%; height: auto; border-radius: 16px; display: block; }
   .shotframe { padding: 10px; border-radius: 24px; }
@@ -674,6 +678,7 @@
     <div class="navlinks" id="navlinks">
       <a href="#story" data-t="nav.do">할 수 있는 일</a>
       <a href="#install" data-t="nav.install">설치</a>
+      <a href="#windows" data-t="nav.win">Windows</a>
       <a href="#phone" data-t="nav.phone">폰 앱</a>
       <a href="#faq" data-t="nav.faq">자주 묻는 질문</a>
       <a href="https://github.com/whrjsgnl03/Aide">GitHub</a>
@@ -692,9 +697,13 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 19h16"/></svg>
           <span><span data-t="dl.label">Mac용 다운로드</span> <span class="meta dlmeta"></span></span>
         </a>
+        <a class="download glass win" id="winexe" href="https://github.com/whrjsgnl03/Aide/releases/latest">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 5.5 10.5 4.4v7.1H3zm8.5-1.2L21 3v8.5h-9.5zM3 12.5h7.5v7.1L3 18.5zm8.5 0H21V21l-9.5-1.3z"/></svg>
+          <span><span data-t="w.dl">Windows 베타</span> <span class="meta winmeta"></span></span>
+        </a>
         <a class="ghost" href="#story" data-t="hero.source">작동 모습 보기 ↓</a>
       </div>
-      <p class="fine" data-t="hero.fine">무료 · 오픈소스(MIT) · 애플 실리콘 맥 · macOS 14 이상</p>
+      <p class="fine" data-t="hero.fine">무료 · 오픈소스(MIT) · 애플 실리콘 맥 · macOS 14 이상 · Windows 10/11 베타</p>
     </div>
     <div class="stage">
       <div class="try glass" id="try">
@@ -815,6 +824,32 @@
   </div>
 </div></section>
 
+<section id="windows"><div class="glass panel install">
+  <div>
+    <h2 data-t="w.title">Windows 에서도 (베타)</h2>
+    <p class="sub" data-t="w.sub">맥판과 같은 두뇌를 그대로 옮겼어요. 말하기·하이 에이드·화면 조작·그리기·루틴과 예약·브라우저 확장·폰 연결까지 있어요. 아직 베타라 거친 곳이 있을 수 있어요.</p>
+    <ol class="steps">
+      <li><div><b data-t="w.1t">설치 파일 받기</b><span data-t="w.1p">아래 버튼으로 Aide-Windows-Beta.exe 를 받아 실행해요. 서명이 없어서 “Windows의 PC 보호” 창이 뜨면 추가 정보 → 실행.</span></div></li>
+      <li><div><b data-t="w.2t">시작하기 따라가기</b><span data-t="w.2p">처음 켜면 시작하기 화면이 떠요. AI 하나를 설치 → 로그인하고, 마이크를 시험해요.</span></div></li>
+      <li><div><b data-t="w.3t">왼쪽 Alt 누르고 말하기</b><span data-t="w.3p">0.4초 누른 채 말하고 떼면 답해요. 글로 물을 땐 Alt+Space.</span></div></li>
+    </ol>
+    <div class="cta">
+      <a class="download glass win" id="winexe2" href="https://github.com/whrjsgnl03/Aide/releases/latest">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 5.5 10.5 4.4v7.1H3zm8.5-1.2L21 3v8.5h-9.5zM3 12.5h7.5v7.1L3 18.5zm8.5 0H21V21l-9.5-1.3z"/></svg>
+          <span><span data-t="w.dl2">Windows 베타 받기</span> <span class="meta winmeta"></span></span>
+        </a>
+    </div>
+  </div>
+  <div>
+    <ul class="plain">
+      <li data-t="w.n1"><b>Windows 10/11 (64비트)</b>. 받아쓰기 모델이 들어 있어서 설치 파일이 커요(약 400MB).</li>
+      <li data-t="w.n2"><b>받아쓰기는 PC 안에서</b> — 목소리를 인터넷으로 보내지 않아요(whisper.cpp).</li>
+      <li data-t="w.n3"><b>Chrome·Edge 확장은 선택</b> — 시작하기 4단계에서 한 번만 불러오면 웹페이지를 훨씬 빠르게 다뤄요.</li>
+      <li data-t="w.n4"><b>새 버전은 자동으로</b> — 받아 뒀다가 Aide 를 끌 때 조용히 설치해요. 리눅스판은 아직이에요.</li>
+    </ul>
+  </div>
+</div></section>
+
 <section id="need"><div class="glass panel twocol">
   <div>
     <h2 data-t="n.title">필요한 것</h2>
@@ -897,8 +932,16 @@ const EN = {
   "nav.do": "What it does", "nav.install": "Install", "nav.phone": "Phone app", "nav.faq": "FAQ",
   "hero.title": "Talk.<br><span class=\"shine\">Your Mac does it.</span>",
   "hero.lede": "Hold ⌥ and talk. Aide sees your screen, answers, and clicks and types for you — a voice assistant for Mac that runs on the AI subscription you already have.",
-  "dl.label": "Download for Mac", "hero.source": "See it in action ↓", "hero.scroll": "Scroll to see how it works",
-  "hero.fine": "Free · Open source (MIT) · Apple Silicon Mac · macOS 14+",
+  "dl.label": "Download for Mac", "nav.win": "Windows", "w.dl": "Windows beta", "w.dl2": "Get the Windows beta",
+  "w.title": "On Windows too (beta)", "w.sub": "The same brain as the Mac app, moved over: talking, “Hi Aide”, screen control, drawing, routines and schedules, the browser extension and the phone app. It's a beta, so expect rough edges.",
+  "w.1t": "Get the installer", "w.1p": "Download Aide-Windows-Beta.exe below and run it. It isn't signed yet, so if “Windows protected your PC” appears, click More info → Run anyway.",
+  "w.2t": "Follow Get started", "w.2p": "Get started opens on first launch. Install and sign in to one AI, then test your mic.",
+  "w.3t": "Hold left Alt and talk", "w.3p": "Hold it for 0.4s, talk, let go. To type instead, press Alt+Space.",
+  "w.n1": "<b>Windows 10/11 (64-bit)</b>. The speech model is built in, so the installer is big (about 400 MB).",
+  "w.n2": "<b>Speech stays on your PC</b> — your voice isn't sent to the internet (whisper.cpp).",
+  "w.n3": "<b>Chrome/Edge extension is optional</b> — load it once in Get started, step 4, for much faster web pages.",
+  "w.n4": "<b>Updates itself</b> — downloads new versions and installs them quietly when you quit Aide. No Linux version yet.", "hero.source": "See it in action ↓", "hero.scroll": "Scroll to see how it works",
+  "hero.fine": "Free · Open source (MIT) · Apple Silicon Mac · macOS 14+ · Windows 10/11 beta",
   "call.title": "Three ways to call it", "call.sub": "Call it right where you are, in any app. No switching windows.",
   "call.hold": "hold", "call.1t": "Hold and talk", "call.1p": "Hold Option, speak, let go — your question is sent.",
   "call.2t": "Type instead", "call.2p": "Opens the chat window. Press again to close.",
@@ -1024,6 +1067,12 @@ fetch("https://api.github.com/repos/whrjsgnl03/Aide/releases?per_page=10", { hea
     release = asset ? { url: asset.browser_download_url, version: j.tag_name.replace(/^v/, ""),
                         size: Math.round(asset.size / 1e6) + " MB" } : null;
     showRelease();
+    // 윈도우: 같은 Release 에 붙은 Aide-Windows(-Beta)-<버전>.exe (없으면 Releases 페이지로)
+    const exe = j && (j.assets || []).find(a => /^Aide-Windows(-Beta)?-[\d.]+\.exe$/.test(a.name));
+    if (exe) document.querySelectorAll("#winexe, #winexe2").forEach(el => {
+      el.href = exe.browser_download_url; el.setAttribute("download", exe.name);
+      el.querySelector(".winmeta").textContent = `· v${exe.name.replace(/^Aide-Windows(-Beta)?-|\.exe$/g, "")} · ${Math.round(exe.size / 1e6)} MB`;
+    });
     // 안드로이드 앱: 최신 정식 Release 에 붙은 Aide-android-<버전>.apk (없으면 Releases 페이지로)
     const apk = j && (j.assets || []).find(a => /^Aide-android-[\d.]+\.apk$/.test(a.name));
     const el = document.getElementById("apk");

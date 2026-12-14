@@ -125,6 +125,11 @@
   }
 
   // #android ("밖에서는 폰으로 시켜요") — 같은 방식의 글래스 패널 등장
+  const winPanel = document.querySelector("#windows .panel");
+  if (winPanel) {
+    addReveal(winPanel, { dy: 72, scale: 0.92, span: 0.36, startAt: 0.90 });
+    winPanel.querySelectorAll("h2, .sub, li, .cta").forEach((el, i) => addReveal(el, { dy: 14, stagger: i * 18 + 24, span: 0.26, startAt: 0.88 }));
+  }
   const androidPanel = document.querySelector("#android .panel");
   if (androidPanel) {
     addReveal(androidPanel, { dy: 72, scale: 0.92, span: 0.36, startAt: 0.90 });

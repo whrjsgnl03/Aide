@@ -131,6 +131,10 @@
         number($(".hero h1"), 1); await sleep(250); number(first(".hero .dl"), 2); await sleep(250); number($(".hero .fine"), 3);
         return T("① ⌥ 누르고 말하면 화면을 보고 대신 해 줘요. ② 무료·오픈소스이고, 쓰던 AI 구독으로 돌아가요. ③ 애플 실리콘 맥이면 설치 2분이에요.",
                  "① Hold ⌥ and talk — it sees your screen and does it for you. ② Free and open source, on the AI subscription you already have. ③ Apple Silicon Mac, two-minute setup."); } },
+    { k: ["윈도우", "윈도", "windows", "exe", "pc"], async run() {
+        const b = $("#winexe2") || $("#windows"); await go($("#windows"), "start"); if (b) { await point(b); draw(b); }
+        return T("윈도우 10/11 베타가 있어요. 이 버튼으로 받아서 실행하면 시작하기 화면이 도와줘요.",
+                 "There's a Windows 10/11 beta. Get it with this button — Get started walks you through the rest."); } },
     { k: ["폰", "휴대폰", "핸드폰", "안드로이드", "갤럭시", "apk", "android", "phone", "mobile", "밖에서", "원격", "remote"], async run() {
         if (window.aidePhone) {   // 폰 앱 애니메이션 첫 장면으로
           scrollTo({ top: window.aidePhone.top(0), behavior: reduce ? "auto" : "smooth" }); await settle();
