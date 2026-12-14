@@ -16,9 +16,9 @@ jobs:
           Get-Process | Where-Object { $_.ProcessName -match 'Aide|aide' } | Format-Table Id,ProcessName,MainWindowTitle -AutoSize | Out-String | Write-Host
           Get-Process | Where-Object { $_.ProcessName -match 'Aide' } | Stop-Process -Force -ErrorAction SilentlyContinue
           Start-Sleep 2
-          $app = "$env:LOCALAPPDATA\Programs\Aide\Aide.exe"
-          Write-Host "exists: $(Test-Path $app)"
-          Get-ChildItem "$env:LOCALAPPDATA\Programs\Aide" | Format-Table Name,Length | Out-String | Write-Host
+          $app = (Get-ChildItem "$env:LOCALAPPDATA\Programs","$env:ProgramFiles" -Recurse -Filter Aide.exe -ErrorAction SilentlyContinue | Select-Object -First 1).FullName
+          Write-Host "app: $app"
+          Get-ChildItem (Split-Path $app) | Format-Table Name,Length | Out-String | Write-Host
           $p = Start-Process $app -PassThru -RedirectStandardError "$env:RUNNER_TEMP\err.txt" -RedirectStandardOutput "$env:RUNNER_TEMP\out.txt"
           Start-Sleep 25
           Write-Host "main alive: $(-not $p.HasExited) exit: $(if ($p.HasExited) { $p.ExitCode })"
