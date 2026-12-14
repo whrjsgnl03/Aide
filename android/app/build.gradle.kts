@@ -41,8 +41,8 @@ android {
         applicationId = "app.aide.mobile"
         minSdk = 29
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "1.4.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         for (k in listOf("FCM_PROJECT_ID", "FCM_SENDER_ID", "FCM_APP_ID", "FCM_API_KEY"))
             buildConfigField("String", k, "\"${fcm[k] ?: ""}\"")
