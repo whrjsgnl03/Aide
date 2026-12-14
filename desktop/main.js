@@ -1,5 +1,5 @@
 // Aide 윈도우·리눅스판 껍데기: 트레이 + 단축키 + 빠른 대화 창 + 메인 창. 두뇌는 aide-core(Swift) — core.js 로 붙는다.
-const { app, BrowserWindow, Tray, Menu, Notification, globalShortcut, ipcMain, nativeImage, screen } = require('electron');
+const { app, BrowserWindow, Tray, Menu, Notification, globalShortcut, ipcMain, nativeImage, screen, shell } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const crypto = require('node:crypto');
@@ -12,6 +12,8 @@ const { KEYS } = require('./hold');
 const { DrawController, makeWindows } = require('./drawctl');
 const { Updater } = require('./updater');
 const { refreshPath } = require('./envpath');
+const { ChromeHub } = require('./chromehub');
+const { supportDir, loadOrCreateToken, installExtension } = require('./extinstall');
 
 const env = process.env;
 if (env.AIDE_USER_DATA) app.setPath('userData', env.AIDE_USER_DATA);   // 시험용: 설정·기록을 따로
@@ -27,7 +29,7 @@ const isWin = process.platform === 'win32';
 const TITLES = { claude: 'Claude', codex: 'Codex', agy: 'Antigravity' };
 const ICON = path.join(__dirname, 'assets', 'icon.png');
 
-let voice = null, draw = null, drawWins = null, updater = null;
+let voice = null, draw = null, drawWins = null, updater = null, hub = null, extDir = null;
 let settings, core, tray, win, home, quitting = false, restarts = 0, lang = 'ko';
 let target = Promise.resolve(null);   // 빠른 창을 열 때 사용자가 보던 창
 const L = (ko, en) => (lang === 'ko' ? ko : en);
@@ -166,6 +168,7 @@ function info() {
     langSetting: settings.get('lang'), platform: process.platform, version: app.getVersion(),
     speak: settings.get('speak'), wake: settings.get('wake'), voiceName: settings.get('voiceName'), holdKey: settings.get('holdKey'),
     holdKeys: Object.keys(KEYS), voiceAvailable: !!(voice && voice.available),
+    extConnected: hub ? hub.connected : 0, extDir,
     providers: PROVIDERS.map(id => ({ id, title: TITLES[id] })),
   };
 }
@@ -241,6 +244,25 @@ ipcMain.on('hide', e => { if (win && e.sender === win.webContents) win.hide(); }
 ipcMain.on('home', (_e, section) => openHome(section));
 ipcMain.on('open-chat', () => show());
 
+/** 브라우저 확장: 확장 파일 깔기 + 127.0.0.1:47821 허브 (맥 Aide 와 같은 포트·토큰 파일 이름) */
+function startBrowserHub() {
+  try {
+    const src = app.isPackaged ? path.join(process.resourcesPath, 'extension') : path.join(__dirname, '..', 'Resources', 'ChromeExtension');
+    const token = loadOrCreateToken(path.join(supportDir(), 'chrome-token'));
+    extDir = path.join(supportDir(), 'ChromeExtension');
+    const build = installExtension(src, extDir, 47821, token);
+    hub = new ChromeHub({ port: 47821, token, build, log: d => process.stderr.write('[ext] ' + d) });
+    hub.onChange = () => broadcast('info', info());
+    hub.start().catch(e => { process.stderr.write(`[ext] hub ${e.message}\n`); hub = null; });
+  } catch (e) { process.stderr.write(`[ext] ${e.message}\n`); }
+}
+ipcMain.on('ext-open', (_e, what) => {
+  if (what === 'folder' && extDir) return shell.openPath(extDir);
+  if (!isWin) return;
+  const target = what === 'edge' ? ['msedge', 'edge://extensions'] : ['chrome', 'chrome://extensions'];
+  require('node:child_process').spawn('cmd.exe', ['/c', 'start', '', ...target], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+});
+
 // 시작하기: AI 프로그램 설치·로그인을 사용자가 보는 PowerShell 창에서 (공식 설치 명령, 2026-12 확인). 명령은 여기서만 정한다.
 const SETUP = {
   claude: { install: 'irm https://claude.ai/install.ps1 | iex', login: 'claude' },
@@ -272,6 +294,7 @@ app.on('before-quit', () => { quitting = true; });
 app.on('will-quit', async e => {
   globalShortcut.unregisterAll();
   if (voice) voice.stop();
+  if (hub) hub.stop();
   if (updater && updater.ready && !env.AIDE_SHELL_SHOT) updater.install(process.execPath);   // 끌 때 조용히 설치 → 다시 켜짐
   if (core && core.child) { e.preventDefault(); await core.stop(); app.exit(0); }
 });
@@ -292,6 +315,7 @@ app.whenReady().then(() => {
   voice.start();
   drawWins = makeWindows({ BrowserWindow, screen, path, prefs });
   draw = new DrawController(drawWins);
+  if (process.platform !== 'darwin') startBrowserHub();
   if (app.isPackaged && isWin && !env.AIDE_SHELL_SHOT) {
     updater = new Updater({
       current: app.getVersion(), dir: path.join(app.getPath('userData'), 'update'), log: d => process.stderr.write('[update] ' + d),

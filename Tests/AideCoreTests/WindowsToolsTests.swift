@@ -34,6 +34,7 @@ import Testing
             let p = PromptBuilder.systemPrompt(lang: lang, windows: true)
             #expect(p.contains("win_read"))
             #expect(p.contains("win_set_value"))
+            #expect(p.contains("chrome_read"))   // 웹페이지는 브라우저 확장 먼저
             #expect(!p.contains("mac_read"))
             #expect(!p.contains("Finder"))
         }

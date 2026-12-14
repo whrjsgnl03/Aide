@@ -180,3 +180,6 @@ nav button.minor { margin-top: 10px; opacity: .75; font-size: 13px; }
 .mictest small { color: var(--faint); }
 .setup-foot { display: flex; align-items: center; gap: 14px; padding-top: 16px; border-top: 1px solid var(--line); }
 .setup-foot small { color: var(--faint); }
+.steps .row { display: flex; gap: 8px; flex-wrap: wrap; }
+.extstate { font-size: 12.5px !important; color: var(--faint) !important; word-break: break-all; }
+#stepExt.done .extstate { color: #7fe3b4 !important; }

@@ -20,6 +20,7 @@ contextBridge.exposeInMainWorld('aide', {
   voiceMouse: inside => ipcRenderer.send('voice-mouse', inside),
   openChat: () => ipcRenderer.send('open-chat'),
   // 그림 창
+  extOpen: what => ipcRenderer.send('ext-open', what),
   setupRun: (provider, action) => ipcRenderer.send('setup-run', provider, action),
   setupRecheck: () => ipcRenderer.invoke('setup-recheck'),
   onGaze: f => ipcRenderer.on('gaze', (_e, p) => f(p)),

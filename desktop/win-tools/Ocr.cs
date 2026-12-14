@@ -72,9 +72,9 @@ namespace AideWin
             }
         }
 
-        static List<Native.RECT> OwnRects(int pid)
+        static List<RECT> OwnRects(int pid)
         {
-            var list = new List<Native.RECT>();
+            var list = new List<RECT>();
             if (pid <= 0) return list;
             Native.EnumWindows((h, _) =>
             {

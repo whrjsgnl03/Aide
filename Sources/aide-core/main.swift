@@ -8,7 +8,7 @@ import AideCore
 // AI CLI 가 띄우는 루틴·예약 도구 서버 (MCP). 파일만 고치고 바로 끝난다.
 if CommandLine.arguments.dropFirst().first == "--tools-mcp" {
     while let line = readLine(strippingNewline: true) {
-        if let reply = AideToolsMCP.handle(line: line) { print(reply); fflush(stdout) }
+        if let reply = AideToolsMCP.handle(line: line, chrome: BrowserHub.call) { print(reply); fflush(stdout) }
     }
     exit(0)
 }

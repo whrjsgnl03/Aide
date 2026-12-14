@@ -18,8 +18,8 @@
   "build": {
     "appId": "app.aide.desktop",
     "productName": "Aide",
-    "files": ["main.js", "core.js", "settings.js", "target.js", "bridge.js", "voicectl.js", "drawctl.js", "updater.js", "hold.js", "stt.js", "preload.js", "ui/**", "assets/**"],
-    "extraResources": [{ "from": "core-bin", "to": "core" }, { "from": "stt-bin", "to": "stt" }],
+    "files": ["main.js", "core.js", "settings.js", "target.js", "bridge.js", "voicectl.js", "drawctl.js", "updater.js", "envpath.js", "chromehub.js", "extinstall.js", "hold.js", "stt.js", "preload.js", "ui/**", "assets/**"],
+    "extraResources": [{ "from": "core-bin", "to": "core" }, { "from": "stt-bin", "to": "stt" }, { "from": "../Resources/ChromeExtension", "to": "extension" }],
     "win": { "icon": "assets/icon.png", "target": "nsis" },
     "nsis": { "oneClick": true, "perMachine": false, "artifactName": "Aide-Setup-${version}.exe" },
     "linux": { "icon": "assets/icon.png", "target": "AppImage", "category": "Utility" }

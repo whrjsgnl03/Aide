@@ -27,6 +27,8 @@
     stepVoice: ['말로 부르기', 'Talk to Aide'], micTest: ['마이크 시험', 'Test microphone'],
     stepWake: ['"하이 에이드"로 부르기', 'Call with "Hey Aide"'], optional: ['선택', 'optional'],
     setupDone: ['다 됐어요', 'Done'],
+    stepExt: ['브라우저 확장', 'Browser extension'], stepExtSub: ['Chrome·Edge 에서 웹페이지를 훨씬 빠르게 다뤄요 (마우스 안 움직임). 한 번만: 확장 페이지 열기 → 오른쪽 위 개발자 모드 켜기 → "압축해제된 확장 프로그램 로드" → 확장 폴더 고르기.', 'Much faster web pages in Chrome/Edge (no mouse). Once: open the extensions page → turn on Developer mode → "Load unpacked" → pick the extension folder.'],
+    extFolder: ['확장 폴더 열기', 'Open extension folder'],
     voice: ['목소리', 'Voice'], speak: ['답 읽어 주기', 'Read answers aloud'], voiceName: ['목소리 고르기', 'Voice'], try: ['들어 보기', 'Preview'], login: ['컴퓨터 켤 때 실행', 'Start at login'], lang: ['언어', 'Language'],
   };
 
@@ -274,6 +276,8 @@
     $('wake2').checked = !!info.wake; $('wake2').disabled = !info.voiceAvailable;
     const KEY = { Alt: ['왼쪽 Alt', 'left Alt'], RightCtrl: ['오른쪽 Ctrl', 'right Ctrl'], RightShift: ['오른쪽 Shift', 'right Shift'], LeftCtrl: ['왼쪽 Ctrl', 'left Ctrl'] }[info.holdKey] || ['Alt', 'Alt'];
     $('stepVoiceSub').textContent = T(`${KEY[0]} 키를 0.4초 누른 채 말하고 떼면 답해요. 글로 물을 땐 ${info.hotkey}.`, `Hold ${KEY[1]} for 0.4s, speak, release. To type instead: ${info.hotkey}.`);
+    $('stepExt').classList.toggle('done', info.extConnected > 0);
+    $('extState').textContent = info.extConnected > 0 ? T(`✓ 연결됨 (브라우저 ${info.extConnected}개)`, `✓ Connected (${info.extConnected} browser${info.extConnected > 1 ? 's' : ''})`) : (info.extDir ? T(`폴더: ${info.extDir}`, `Folder: ${info.extDir}`) : '');
     $('setupHint').textContent = aiOk ? '' : T('AI 하나는 연결해야 답할 수 있어요.', 'Connect one AI so Aide can answer.');
   }
   $('cliList').onclick = e => { const b = e.target.closest('button[data-run]'); if (b) A.setupRun(b.dataset.p, b.dataset.run); };
@@ -302,6 +306,9 @@
     }
     renderSetup();
   };
+  $('extFolder').onclick = () => A.extOpen('folder');
+  $('extChrome').onclick = () => A.extOpen('chrome');
+  $('extEdge').onclick = () => A.extOpen('edge');
   $('setupDone').onclick = () => { setting('setupDone', true); go('chat'); };
 
   A.onSection(go);
