@@ -29,11 +29,18 @@ public enum BrowserHub {
         return .init(text: o["text"] as? String ?? "", isError: !(o["ok"] as? Bool ?? false))
     }
 
+    /// 허브 주소·토큰 파일. 시험 때만 AIDE_CHROME_PORT / AIDE_CHROME_TOKEN_FILE 로 바꿈 (맥에서 진짜 Aide 의 47821 과 안 겹치게)
+    public static func endpoint(env: [String: String] = ProcessInfo.processInfo.environment) -> (port: UInt16, tokenFile: URL) {
+        (env["AIDE_CHROME_PORT"].flatMap(UInt16.init) ?? ChromeBridgeConfig.port(dev: false),
+         env["AIDE_CHROME_TOKEN_FILE"].map { URL(fileURLWithPath: $0) } ?? ChromeBridgeConfig.tokenURL(dev: false))
+    }
+
     /// 실제로 보내기 (MCP 서버는 한 번에 하나씩 처리하므로 기다려도 됨 — 메인 런루프를 돌리지 않는 세마포어)
     public static func call(_ tool: String, _ args: [String: Any]) -> ChromeMCP.CallResult {
-        guard let token = try? String(contentsOf: ChromeBridgeConfig.tokenURL(dev: false), encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines),
+        let e = endpoint()
+        guard let token = try? String(contentsOf: e.tokenFile, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines),
               !token.isEmpty,
-              let req = request(port: ChromeBridgeConfig.port(dev: false), token: token, tool: tool, args: args) else { return offline() }
+              let req = request(port: e.port, token: token, tool: tool, args: args) else { return offline() }
         let done = DispatchSemaphore(value: 0)
         var out = offline()
         URLSession.shared.dataTask(with: req) { data, resp, _ in

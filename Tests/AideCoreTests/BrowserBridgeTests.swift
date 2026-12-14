@@ -39,3 +39,16 @@ import Testing
         #expect(off.isError && off.text.contains("확장"))
     }
 }
+
+@Suite struct BrowserHubEndpointTests {
+    @Test func defaultsToTheAidePortAndTokenFile() {
+        let e = BrowserHub.endpoint(env: [:])
+        #expect(e.port == 47821)
+        #expect(e.tokenFile == ChromeBridgeConfig.tokenURL(dev: false))
+    }
+    @Test func testsCanPointElsewhere() {
+        let e = BrowserHub.endpoint(env: ["AIDE_CHROME_PORT": "47900", "AIDE_CHROME_TOKEN_FILE": "/tmp/x/token"])
+        #expect(e.port == 47900)
+        #expect(e.tokenFile.path == "/tmp/x/token")
+    }
+}
