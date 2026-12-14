@@ -105,3 +105,12 @@ import Testing
         #expect(ReadingTime.seconds(for: String(repeating: "가", count: 2000)) == 30)
     }
 }
+
+@Suite struct RealLocatorTests {
+    /// 실제 파일 시스템: 없는 프로그램은 못 찾아야 한다 (윈도우에서 없는 파일을 '실행 가능'으로 봐서 엉뚱한 오류가 난 적 있음)
+    @Test func missingProgramIsNotFound() {
+        let found = ExecutableLocator.find("aide-no-such-cli-7f3a", env: ProcessInfo.processInfo.environment,
+                                           home: FileManager.default.homeDirectoryForCurrentUser.path)
+        #expect(found == nil)
+    }
+}
