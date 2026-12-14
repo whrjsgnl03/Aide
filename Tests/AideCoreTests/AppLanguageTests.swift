@@ -7,7 +7,7 @@ import Testing
         #expect(AppLanguage.system(["ko-KR", "en-US"], environment: [:]) == .ko)
         #expect(AppLanguage.system(["en-US", "ko-KR"], environment: [:]) == .en)
         #expect(AppLanguage.system(["ja-JP"], environment: [:]) == .en)
-        #expect(AppLanguage.system([]) == .en)
+        #expect(AppLanguage.system([], environment: [:]) == .en)
     }
     @Test func localesAndTags() {
         #expect(AppLanguage.ko.speechLocale == "ko-KR" && AppLanguage.en.speechLocale == "en-US")
