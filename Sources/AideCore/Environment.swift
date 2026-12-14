@@ -41,10 +41,20 @@ public enum CleanEnvironment {
 }
 
 public enum ExecutableLocator {
+    /// 윈도우의 isExecutableFile 은 확장자만 보고 없는 .cmd 도 true 라서(실제 CI 에서 확인) 파일이 진짜 있는지 본다
+    public static func runnable(_ path: String) -> Bool {
+        #if os(Windows)
+        var dir: ObjCBool = false
+        return FileManager.default.fileExists(atPath: path, isDirectory: &dir) && !dir.boolValue
+        #else
+        return FileManager.default.isExecutableFile(atPath: path)
+        #endif
+    }
+
     /// custom: 사용자가 메뉴에서 직접 지정한 경로 (있고 실행 가능하면 우선)
     public static func find(_ name: String, env: [String: String], home: String, custom: String? = nil,
                             windows: Bool = Platform.isWindows,
-                            isExecutable: (String) -> Bool = { FileManager.default.isExecutableFile(atPath: $0) }) -> String? {
+                            isExecutable: (String) -> Bool = ExecutableLocator.runnable) -> String? {
         if let custom, isExecutable(custom) { return custom }
         let clean = CleanEnvironment.make(from: env, home: home, windows: windows)
         if windows {
