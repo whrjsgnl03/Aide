@@ -44,21 +44,21 @@ jobs:
         uses: actions/cache@v4
         with:
           path: desktop/stt-bin
-          key: stt-whisper-b5907-small-q5_1
+          key: stt-whisper-b5907-blas-small-q8_0
       - name: 받아쓰기 재료 받기 (whisper-server + 모델)
         shell: pwsh
         run: |
           if (-not (Test-Path desktop/stt-bin/ggml-model.bin)) {
             New-Item -ItemType Directory -Force desktop/stt-bin | Out-Null
-            gh release download b5907 -R ggml-org/whisper.cpp -p whisper-bin-x64.zip -D $env:RUNNER_TEMP
-            Expand-Archive "$env:RUNNER_TEMP/whisper-bin-x64.zip" "$env:RUNNER_TEMP/wb" -Force
+            gh release download b5907 -R ggml-org/whisper.cpp -p whisper-blas-bin-x64.zip -D $env:RUNNER_TEMP   # BLAS판: 같은 CPU 에서 약 2배 빠름 (test/stt-bench.mjs)
+            Expand-Archive "$env:RUNNER_TEMP/whisper-blas-bin-x64.zip" "$env:RUNNER_TEMP/wb" -Force
             Get-ChildItem -Recurse "$env:RUNNER_TEMP/wb" | Select-Object -ExpandProperty FullName
             $srv = Get-ChildItem -Recurse "$env:RUNNER_TEMP/wb" -Filter whisper-server.exe | Select-Object -First 1
             if (-not $srv) { throw "no whisper-server.exe" }
             Copy-Item $srv.FullName desktop/stt-bin/
             Copy-Item "$($srv.DirectoryName)/*.dll" desktop/stt-bin/
             Get-ChildItem -Recurse "$env:RUNNER_TEMP/wb" -Filter LICENSE* | Select-Object -First 1 | ForEach-Object { Copy-Item $_.FullName desktop/stt-bin/LICENSE-whisper.cpp.txt }
-            Invoke-WebRequest https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q5_1.bin -OutFile desktop/stt-bin/ggml-model.bin
+            Invoke-WebRequest https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q8_0.bin -OutFile desktop/stt-bin/ggml-model.bin
           }
           Get-ChildItem desktop/stt-bin | ForEach-Object { "{0}  {1:N1} MB" -f $_.Name, ($_.Length/1MB) }
         env:

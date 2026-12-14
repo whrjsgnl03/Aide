@@ -25,7 +25,45 @@ function freePort() {
 }
 
 // 빔 검색 대신 한 번에(greedy), 시각 표시 없이 — 짧은 말은 이게 훨씬 빠름
-const FAST = ['-bs', '1', '-bo', '1', '-nt', '-fa'];
+// -ac 768 = 오디오 15.36초 창 (기본 30초의 절반 → 인코더가 약 2배 빠름). 긴 녹음은 splitWav 로 나눠 보낸다.
+// CI 비교(test/stt-bench.mjs, 2026-12-14): BLAS판 + small-q8_0 + 이 옵션 = 한 문장 0.6초 (예전 일반판 q5_1 3.3초), 받아쓴 글은 같음
+const FAST = ['-bs', '1', '-bo', '1', '-nt', '-fa', '-ac', '768'];
+const MAX_CLIP = 14.5;   // 초 — 15.36초 창 안에 여유 있게
+
+/** 16비트 모노 WAV → MAX_CLIP 초를 넘지 않는 WAV 조각들 (뒤쪽 4초 안에서 가장 조용한 0.3초 가운데를 자름) */
+function splitWav(buf) {
+  const rate = buf.readUInt32LE(24);
+  let off = 12, data = null;
+  while (off + 8 <= buf.length) {
+    const id = buf.toString('ascii', off, off + 4), size = buf.readUInt32LE(off + 4);
+    if (id === 'data') { data = buf.subarray(off + 8, Math.min(buf.length, off + 8 + size)); break; }
+    off += 8 + size + (size & 1);
+  }
+  if (!data) return [buf];
+  const n = data.length >> 1, max = Math.floor(MAX_CLIP * rate);
+  if (n <= max) return [buf];
+  const at = i => data.readInt16LE(i * 2);
+  const out = [];
+  let start = 0;
+  while (n - start > max) {
+    const win = Math.floor(0.3 * rate), from = start + max - Math.floor(4 * rate), to = start + max - win;
+    let best = to, bestE = Infinity;
+    for (let w = to; w >= from; w -= Math.floor(rate / 50)) {   // 뒤에서부터 — 확실히(20%) 더 조용해야 앞으로 옮김
+      let e = 0; for (let i = w; i < w + win; i += 4) e += Math.abs(at(i));
+      if (e < bestE * 0.8 || bestE === Infinity) { bestE = e; best = w; }
+    }
+    const cut = best + (win >> 1);
+    out.push([start, cut]); start = cut;
+  }
+  out.push([start, n]);
+  return out.map(([a, b]) => {
+    const h = Buffer.alloc(44); buf.copy(h, 0, 0, 36);
+    const len = (b - a) * 2;
+    h.writeUInt32LE(36 + len, 4); h.write('data', 36, 'ascii'); h.writeUInt32LE(len, 40);
+    h.writeUInt16LE(1, 20);
+    return Buffer.concat([h, data.subarray(a * 2, b * 2)]);
+  });
+}
 
 class Whisper {
   /** exe+model 이면 직접 띄우고, url 이면 이미 떠 있는 서버(시험용) */
@@ -57,6 +95,13 @@ class Whisper {
   }
 
   async transcribe(wav) {
+    const parts = splitWav(Buffer.from(wav));
+    const texts = [];
+    for (const p of parts) { const t = await this.transcribeOne(p); if (t) texts.push(t); }
+    return texts.join(' ');
+  }
+
+  async transcribeOne(wav) {
     await this.start();
     const form = new FormData();
     form.append('file', new Blob([wav], { type: 'audio/wav' }), 'voice.wav');
@@ -72,4 +117,4 @@ class Whisper {
   stop() { if (this.child) this.child.kill(); this.child = null; this.ready = null; }
 }
 
-module.exports = { Whisper, cleanText, FAST };
+module.exports = { Whisper, cleanText, FAST, splitWav, MAX_CLIP };
