@@ -196,7 +196,7 @@ function setProvider(p) {
 function info() {
   return {
     lang, provider: settings.get('provider'), hotkey: settings.get('hotkey'), openAtLogin: settings.get('openAtLogin'),
-    langSetting: settings.get('lang'), platform: process.platform, version: app.getVersion(),
+    langSetting: settings.get('lang'), platform: process.platform, version: app.getVersion() + ' Beta',
     speak: settings.get('speak'), wake: settings.get('wake'), voiceName: settings.get('voiceName'), holdKey: settings.get('holdKey'),
     holdKeys: Object.keys(KEYS), voiceAvailable: !!(voice && voice.available),
     extConnected: hub ? hub.connected : 0, extDir,
@@ -218,7 +218,7 @@ function buildTray() {
     { label: L('새 대화', 'New conversation'), click: () => core.send({ t: 'new' }) },
     { type: 'separator' },
     ...(updater && updater.ready ? [{ label: L(`⬆︎ 새 버전 설치 (${updater.ready.version})`, `⬆︎ Install update (${updater.ready.version})`), click: () => app.quit() }, { type: 'separator' }] : []),
-    { label: `Aide ${app.getVersion()}`, enabled: false },
+    { label: `Aide ${app.getVersion()} Beta`, enabled: false },
     { label: L('끝내기', 'Quit'), click: () => app.quit() },
   ]));
 }

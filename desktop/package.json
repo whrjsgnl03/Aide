@@ -57,7 +57,7 @@
     "nsis": {
       "oneClick": true,
       "perMachine": false,
-      "artifactName": "Aide-Setup-${version}.exe"
+      "artifactName": "Aide-Windows-Beta-${version}.exe"
     },
     "linux": {
       "icon": "assets/icon.png",

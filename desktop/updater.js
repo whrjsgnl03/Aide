@@ -1,5 +1,5 @@
 // 윈도우 자동 업데이트 (맥 Updater 와 같은 생각): 켠 뒤 15초, 그 뒤 하루 한 번 GitHub 최신 Release 를 보고
-// 새 버전의 Aide-Setup-<버전>.exe 를 받아 둔다 → 트레이에 "새 버전 설치" + 알림. 앱을 끌 때(또는 누르면) 조용히 설치하고 다시 켠다.
+// 새 버전의 Aide-Windows-Beta-<버전>.exe (베타가 끝나면 Aide-Windows-<버전>.exe) 를 받아 둔다 → 트레이에 "새 버전 설치" + 알림. 앱을 끌 때(또는 누르면) 조용히 설치하고 다시 켠다.
 // 서명 인증서가 없어서 서명 확인 대신 GitHub 이 주는 sha256 으로 확인한다.
 const crypto = require('node:crypto');
 const fs = require('node:fs');
@@ -28,7 +28,8 @@ function newer(a, b) {
 function pickUpdate(rel, current) {
   if (!rel || rel.draft || rel.prerelease || !newer(rel.tag_name, current)) return null;
   const version = parts(rel.tag_name).join('.');
-  const a = (rel.assets || []).find(x => x.name === `Aide-Setup-${version}.exe`);
+  const names = [`Aide-Windows-Beta-${version}.exe`, `Aide-Windows-${version}.exe`];
+  const a = (rel.assets || []).find(x => names.includes(x.name));
   if (!a) return null;
   const summary = String(rel.body || '').split('\n').map(l => l.replace(/^[#>*\-\s]+/, '').trim()).find(Boolean) || '';
   return { version, name: a.name, url: a.browser_download_url, size: a.size, sha256: (a.digest || '').replace(/^sha256:/, '') || null, page: rel.html_url, summary };

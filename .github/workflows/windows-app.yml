@@ -168,7 +168,7 @@ jobs:
         with:
           name: aide-windows
           path: |
-            desktop/dist/Aide-Setup-*.exe
+            desktop/dist/Aide-Windows-Beta-*.exe
             desktop/dist/aide-window.png
             desktop/dist/aide-home-*.png
             desktop/dist/aide-voice.png
