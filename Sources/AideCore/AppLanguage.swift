@@ -13,9 +13,12 @@ public enum AppLanguage: String, CaseIterable, Sendable {
         set { UserDefaults.standard.set(newValue?.rawValue, forKey: key) }
     }
 
-    /// 맥 언어가 한국어면 한국어, 아니면 English
-    public static func system(_ preferred: [String] = Locale.preferredLanguages) -> AppLanguage {
-        (preferred.first ?? "").hasPrefix("ko") ? .ko : .en
+    /// 맥 언어가 한국어면 한국어, 아니면 English.
+    /// 환경변수 `AIDE_LANG=ko|en` 이 있으면 그걸 따른다 (윈도우·리눅스 실행·CI 시험에서 OS 언어와 상관없이 고정).
+    public static func system(_ preferred: [String] = Locale.preferredLanguages,
+                              environment: [String: String] = ProcessInfo.processInfo.environment) -> AppLanguage {
+        if let forced = environment["AIDE_LANG"].flatMap(AppLanguage.init(rawValue:)) { return forced }
+        return (preferred.first ?? "").hasPrefix("ko") ? .ko : .en
     }
 
     public static var current: AppLanguage { chosen ?? system() }

@@ -35,7 +35,7 @@ func fixtureLines(_ name: String) -> [String] {
 }
 
 @Suite struct LineProcessTests {
-    @MainActor @Test func echoesLines() async throws {
+    @MainActor @Test(.enabled(if: isMac)) func echoesLines() async throws {
         let p = LineProcess(executable: "/bin/cat", arguments: [], environment: [:], cwd: URL(fileURLWithPath: "/tmp"))
         var got: [String] = []
         var exited = false

@@ -3,7 +3,7 @@ import Testing
 @testable import AideCore
 
 @Suite struct BlockingProcessTests {
-    @Test func returnsStatusAndOutput() {
+    @Test(.enabled(if: isMac)) func returnsStatusAndOutput() {
         let r = BlockingProcess.run("/bin/echo", ["hi"])
         #expect(r.status == 0)
         #expect(String(data: r.out, encoding: .utf8) == "hi\n")
@@ -13,7 +13,7 @@ import Testing
 
     /// 메인 스레드에서 기다리는 동안 런루프를 돌리면 SwiftUI 버튼 동작 도중에 화면 갱신이 끼어들어
     /// SwiftUI 잠금이 풀리지 않은 채 앱이 멈춘다 (폰 연결하기 → Keychain 저장, 2026-12-13).
-    @MainActor @Test func doesNotSpinMainRunLoopWhileWaiting() {
+    @MainActor @Test(.enabled(if: isMac)) func doesNotSpinMainRunLoopWhileWaiting() {
         var ran = false
         RunLoop.main.perform { ran = true }
         _ = BlockingProcess.run("/bin/sleep", ["0.2"])

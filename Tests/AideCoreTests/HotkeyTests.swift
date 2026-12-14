@@ -88,6 +88,14 @@ private let LALT: UInt = 0x20, RALT: UInt = 0x40, LCMD: UInt = 0x08, RCMD: UInt 
     }
 }
 
+@Suite struct AppLanguageEnvTests {
+    @Test func envForcesLanguage() {
+        #expect(AppLanguage.system(["en-US"], environment: ["AIDE_LANG": "ko"]) == .ko)
+        #expect(AppLanguage.system(["ko-KR"], environment: ["AIDE_LANG": "en"]) == .en)
+        #expect(AppLanguage.system(["ko-KR"], environment: ["AIDE_LANG": "fr"]) == .ko)
+    }
+}
+
 @Suite struct AidePathsTests {
     @Test func supportFolderPerOS() {
         let p = AidePaths.support(environment: ["APPDATA": "C:/Users/me/AppData/Roaming", "XDG_DATA_HOME": "/tmp/xdg"]).path

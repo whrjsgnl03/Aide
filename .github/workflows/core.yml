@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths: ["Sources/AideCore/**", "Tests/AideCoreTests/**", "Package.swift", ".github/workflows/core.yml"]
   workflow_dispatch:
+env:
+  AIDE_LANG: ko   # 시험 글귀가 한국어 기준
 jobs:
   linux:
     runs-on: ubuntu-latest
@@ -22,4 +24,4 @@ jobs:
           swift-version: "6.4"
       # 최신 MSVC STL 이 더 새 Clang 을 요구함 — 버전 확인만 끈다
       - run: swift build --build-tests -Xcc -D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH -Xcxx -D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH
-      - run: swift test -Xcc -D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH -Xcxx -D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH
+      - run: swift test --no-parallel -Xcc -D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH -Xcxx -D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH
