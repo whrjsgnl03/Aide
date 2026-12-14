@@ -9,6 +9,11 @@ ROOT=$(pwd)
 KDIR="$HOME/.aide-android"
 export JAVA_HOME="${JAVA_HOME:-/Applications/Android Studio.app/Contents/jbr/Contents/Home}"
 SDK="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
+export ANDROID_HOME="$SDK"   # local.properties 가 없는 작업 폴더에서도 빌드되게
+# 푸시 알림 설정(git 에 안 넣음). 없으면 알림 없는 APK 가 나오니 멈춘다.
+if [ ! -f android/app/google-services.json ]; then
+  echo "android/app/google-services.json 이 없어요 (Firebase 콘솔에서 받기, git 에 안 넣음). 없으면 푸시 알림이 안 되는 APK 가 나와서 멈춰요."; exit 1
+fi
 
 if [ ! -f "$KDIR/keystore.properties" ]; then
   echo "서명 키가 없어서 새로 만들어요: $KDIR/aide.jks"
