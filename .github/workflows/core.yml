@@ -6,16 +6,20 @@ on:
     paths: ["Sources/AideCore/**", "Tests/AideCoreTests/**", "Package.swift", ".github/workflows/core.yml"]
   workflow_dispatch:
 jobs:
-  test:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-latest, ubuntu-latest]
-    runs-on: ${{ matrix.os }}
+  linux:
+    runs-on: ubuntu-latest
+    container: swift:6.3-noble     # 공식 이미지 (호스트에 툴체인을 깔면 libxml2 버전이 안 맞음)
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift build --build-tests
+      - run: swift test
+  windows:
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
       - uses: SwiftyLab/setup-swift@latest
         with:
-          swift-version: "6.3"
-      - run: swift build --build-tests
-      - run: swift test
+          swift-version: "6.4"
+      # 최신 MSVC STL 이 더 새 Clang 을 요구함 — 버전 확인만 끈다
+      - run: swift build --build-tests -Xcc -D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH -Xcxx -D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH
+      - run: swift test -Xcc -D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH -Xcxx -D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH
