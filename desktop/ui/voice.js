@@ -191,6 +191,13 @@
   }
   $('closeBtn').onclick = e => { e.stopPropagation(); hush(); hide(); A.voiceMouse(false); };
   $('bubble').onclick = () => A.openChat();
-  $('buddy').onclick = () => A.openChat();
+  $('buddy').onclick = () => { const b = $('buddy'); b.classList.remove('tap'); void b.offsetWidth; b.classList.add('tap'); setTimeout(() => A.openChat(), 120); };
+  // 눈이 마우스를 본다 (메인이 보이는 동안만 커서 위치를 보냄 — 창 안 좌표)
+  A.onGaze(p => {
+    const r = $('buddy').getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    const dx = p.x - cx, dy = p.y - cy, d = Math.hypot(dx, dy) || 1, k = Math.min(1, d / 260);
+    document.documentElement.style.setProperty('--gx', (dx / d * 3.5 * k).toFixed(2) + 'px');
+    document.documentElement.style.setProperty('--gy', (dy / d * 2.5 * k).toFixed(2) + 'px');
+  });
   speechSynthesis.getVoices();   // 목소리 목록 미리 불러오기
 })();

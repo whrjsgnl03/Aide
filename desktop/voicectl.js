@@ -55,6 +55,15 @@ class VoiceController {
     if (!this.win) return;
     if (show && !this.win.isVisible()) { this.place(); this.win.showInactive(); }
     if (!show && this.win.isVisible()) this.win.hide();
+    // 보이는 동안만 커서 위치를 보내 눈이 따라보게 (숨기면 멈춤 — 맥처럼 안 보일 땐 일 안 함)
+    clearInterval(this.gazeTimer);
+    if (show) this.gazeTimer = setInterval(() => {
+      if (!this.win || this.win.isDestroyed() || !this.win.isVisible()) return clearInterval(this.gazeTimer);
+      const c = screen.getCursorScreenPoint(), b = this.win.getBounds();
+      if (c.x === this.lastGaze?.x && c.y === this.lastGaze?.y) return;
+      this.lastGaze = c;
+      this.win.webContents.send('gaze', { x: c.x - b.x, y: c.y - b.y });
+    }, 66);
   }
   send(v) { if (this.win && !this.win.isDestroyed()) this.win.webContents.send('voice', v); }
 

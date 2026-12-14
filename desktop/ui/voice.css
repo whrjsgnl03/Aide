@@ -38,3 +38,10 @@ html, body { margin: 0; height: 100%; background: transparent; overflow: hidden;
 @keyframes look { from { transform: translateX(-2px); } to { transform: translateX(2px); } }
 .listening .buddy { box-shadow: 0 6px 26px rgba(79,214,200,.45); }
 @media (prefers-reduced-motion: reduce) { .buddy, .buddy::before, .eyes i { animation: none; } }
+/* 맥 AideCompanion 처럼: 마우스를 보는 눈(--gx/--gy, 메인이 커서 위치를 알려 줌), 올리면 ^ ^ 웃음, 누르면 파동 */
+.eyes { translate: var(--gx, 0px) var(--gy, 0px); transition: transform .2s, translate .25s ease-out; }
+.buddy:hover .eyes i { width: 11px; height: 7px; background: none; border: 2.5px solid #f4f2fa; border-bottom: 0; border-radius: 8px 8px 0 0; animation: none; }
+.buddy:hover { box-shadow: 0 6px 26px rgba(255,122,184,.4); }
+.buddy .ring { position: absolute; inset: 0; border-radius: 20px; border: 2px solid var(--teal); opacity: 0; pointer-events: none; }
+.buddy.tap .ring { animation: ring .55s ease-out; }
+@keyframes ring { from { opacity: .8; transform: scale(1); } to { opacity: 0; transform: scale(1.5); } }

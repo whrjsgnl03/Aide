@@ -22,6 +22,7 @@ contextBridge.exposeInMainWorld('aide', {
   // 그림 창
   setupRun: (provider, action) => ipcRenderer.send('setup-run', provider, action),
   setupRecheck: () => ipcRenderer.invoke('setup-recheck'),
+  onGaze: f => ipcRenderer.on('gaze', (_e, p) => f(p)),
   wakeAudio: a => ipcRenderer.invoke('wake-audio', a),
   onDraw: f => ipcRenderer.on('draw', (_e, d) => f(d)),
   drawClear: kind => ipcRenderer.send('draw-clear', kind),
