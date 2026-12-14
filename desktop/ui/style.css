@@ -40,6 +40,7 @@ header strong { font-weight: 600; letter-spacing: .2px; }
 button { font: inherit; color: inherit; -webkit-app-region: no-drag; cursor: pointer; }
 .icon { width: 28px; height: 28px; border: 0; border-radius: 6px; background: transparent; display: grid; place-items: center; color: var(--soft); }
 .icon:hover { background: var(--glass); color: var(--fg); }
+#muteBtn .off { display: none; } #muteBtn.muted .off { display: inline; } #muteBtn.muted .on { display: none; } #muteBtn.muted { color: #ffb86b; }
 .icon svg, .send svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 
 main { flex: 1; overflow-y: auto; padding: 16px 16px 8px; display: flex; flex-direction: column; gap: 14px; }

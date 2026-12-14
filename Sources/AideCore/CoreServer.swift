@@ -44,7 +44,7 @@ public final class CoreServer {
         weak var box: CoreServer?
         session = SessionController(makeBackend: makeBackend, speaker: SilentSpeaker(), speakAnswers: { false },
                                     saveSession: { id in saveSession(id); box?.change { $0.setSession(id) } })
-        session.onRemoteEvent = { [weak self] m in self?.emit(m) }
+        session.onRemoteEvent = { [weak self] m in self?.emit(m); self?.speakFrom(m) }
         session.onUserTurn = { [weak self] t in self?.change { $0.append(role: .user, text: t) } }
         session.onAnswer = { [weak self] t in self?.change { $0.append(role: .assistant, text: t) } }
         session.routines = { Routines.load(files.routines) }
@@ -77,7 +77,11 @@ public final class CoreServer {
             let hwnd = (target["hwnd"] as? NSNumber)?.intValue
             if !session.submitRemote(id: id, text: text, spoken: false, fromPhone: false,
                                      frontApp: target["app"] as? String, windowTitle: target["title"] as? String,
-                                     pid: pid, windowId: hwnd) { emit(.busy(id: id)) }
+                                     pid: pid, windowId: hwnd) { emit(.busy(id: id)); break }
+            // 말로 물었으면 맥처럼 바로 짧은 대답 ("네, 볼게요")
+            if obj["voice"] as? Bool == true, !text.trimmingCharacters(in: .whitespaces).isEmpty {
+                emitRaw(["t": "speak", "id": id, "text": Ack.phrase(ackCount), "ack": true]); ackCount += 1
+            }
         case "lists":
             emitLists()
         case "tool":
@@ -179,6 +183,24 @@ public final class CoreServer {
         change { s in if let r = s.latestRoom(for: p) { s.select(r.id) } else { s.newRoom(provider: p) } }
         use(p, session: store.current?.sessionId)
         emit(.history(messages: history())); emitRooms()
+    }
+
+    // MARK: 읽기 — 맥 SessionController.speakNew 와 같은 문장 나누기 (창이 OS 목소리로 읽음)
+    private var spokenId = "", spokenCount = 0, ackCount = 0
+
+    private func speakFrom(_ m: RemoteMessage) {
+        let id: String, sentences: [String]
+        switch m {
+        case .delta(let i, let text): id = i; sentences = SpokenText.completeSentences(text)
+        case .done(let i, let text): id = i; sentences = SpokenText.allSentences(text)
+        default: return
+        }
+        if id != spokenId { spokenId = id; spokenCount = 0 }
+        // 답이 새 메시지로 바뀌어 짧아지면 처음부터 (맥: messageStarted 때 spokenCount = 0)
+        if sentences.count < spokenCount { spokenCount = 0 }
+        while spokenCount < sentences.count {
+            emitRaw(["t": "speak", "id": id, "text": sentences[spokenCount]]); spokenCount += 1
+        }
     }
 
     private func emitLists() {

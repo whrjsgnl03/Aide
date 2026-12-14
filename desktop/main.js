@@ -7,15 +7,24 @@ const { CoreProcess } = require('./core');
 const { Settings, PROVIDERS } = require('./settings');
 const { captureTarget } = require('./target');
 const { coreCommand } = require('./bridge');
+const { VoiceController } = require('./voicectl');
+const { KEYS } = require('./hold');
 
 const env = process.env;
 if (env.AIDE_USER_DATA) app.setPath('userData', env.AIDE_USER_DATA);   // 시험용: 설정·기록을 따로
 if (!app.requestSingleInstanceLock()) { app.quit(); return; }
+// 시험용: 마이크 대신 WAV 파일을 소리로 넣는다 (CI 에 마이크가 없어서)
+if (env.AIDE_FAKE_MIC) {
+  app.commandLine.appendSwitch('use-fake-device-for-media-stream');
+  app.commandLine.appendSwitch('use-fake-ui-for-media-stream');
+  app.commandLine.appendSwitch('use-file-for-fake-audio-capture', env.AIDE_FAKE_MIC);
+}
 
 const isWin = process.platform === 'win32';
 const TITLES = { claude: 'Claude', codex: 'Codex', agy: 'Antigravity' };
 const ICON = path.join(__dirname, 'assets', 'icon.png');
 
+let voice = null;
 let settings, core, tray, win, home, quitting = false, restarts = 0, lang = 'ko';
 let target = Promise.resolve(null);   // 빠른 창을 열 때 사용자가 보던 창
 const L = (ko, en) => (lang === 'ko' ? ko : en);
@@ -32,6 +41,12 @@ function pickLang() {
 function coreCommandPath() {
   if (app.isPackaged) return path.join(process.resourcesPath, 'core', isWin ? 'aide-core.exe' : 'aide-core');
   return env.AIDE_CORE || path.join(__dirname, '..', '.build', 'debug', isWin ? 'aide-core.exe' : 'aide-core');
+}
+
+/** 받아쓰기 재료 (whisper-server.exe + ggml-model.bin) */
+function sttDir() {
+  if (app.isPackaged) return path.join(process.resourcesPath, 'stt');
+  return env.AIDE_STT_DIR || path.join(__dirname, 'stt');
 }
 
 /** 화면 조작 도구 aide-win.exe (윈도우만, aide-core 옆) */
@@ -60,6 +75,7 @@ function startCore() {
 
 function onCore(m) {
   broadcast('core', m);
+  if (voice) voice.onCore(m);
   if (m.t === 'rooms' && m.provider && m.provider !== settings.get('provider')) {
     // 방을 고르면 그 방의 AI 로 바뀐다 → 트레이·창 표시도
     settings.set('provider', m.provider);
@@ -75,7 +91,7 @@ function remind(m) {
 }
 
 function broadcast(ch, m) {
-  for (const w of [win, home]) if (w && !w.isDestroyed()) w.webContents.send(ch, m);
+  for (const w of [win, home, voice && voice.win]) if (w && !w.isDestroyed()) w.webContents.send(ch, m);
 }
 
 const prefs = { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true };
@@ -144,6 +160,8 @@ function info() {
   return {
     lang, provider: settings.get('provider'), hotkey: settings.get('hotkey'), openAtLogin: settings.get('openAtLogin'),
     langSetting: settings.get('lang'), platform: process.platform, version: app.getVersion(),
+    speak: settings.get('speak'), voiceName: settings.get('voiceName'), holdKey: settings.get('holdKey'),
+    holdKeys: Object.keys(KEYS), voiceAvailable: !!(voice && voice.available),
     providers: PROVIDERS.map(id => ({ id, title: TITLES[id] })),
   };
 }
@@ -180,6 +198,12 @@ function applySetting(k, v) {
     if (!settings.set(k, v)) return { ok: false };
     const next = pickLang();
     if (next !== lang) { lang = next; restarts = 0; core.restart(coreEnv()).then(() => { for (const t of ['hello', 'rooms', 'lists', 'config']) core.send({ t }); }); }
+  } else if (k === 'speak' || k === 'voiceName') {
+    if (!settings.set(k, v)) return { ok: false };
+    if (k === 'speak' && !v && voice) voice.send({ type: 'mute' });
+  } else if (k === 'holdKey') {
+    if (!settings.set(k, v)) return { ok: false };
+    if (voice) voice.restartKeys();
   } else return { ok: false };
   buildTray(); broadcast('info', info());
   return { ok: true };
@@ -204,6 +228,7 @@ ipcMain.on('send', (_e, m) => {
 });
 ipcMain.on('hide', e => { if (win && e.sender === win.webContents) win.hide(); });
 ipcMain.on('home', (_e, section) => openHome(section));
+ipcMain.on('open-chat', () => show());
 ipcMain.handle('info', () => info());
 ipcMain.handle('setting', (_e, k, v) => applySetting(k, v));
 
@@ -212,6 +237,7 @@ app.on('window-all-closed', e => e.preventDefault());
 app.on('before-quit', () => { quitting = true; });
 app.on('will-quit', async e => {
   globalShortcut.unregisterAll();
+  if (voice) voice.stop();
   if (core && core.child) { e.preventDefault(); await core.stop(); app.exit(0); }
 });
 
@@ -222,6 +248,11 @@ app.whenReady().then(() => {
   lang = pickLang();
   startCore();
   createWindow();
+  voice = new VoiceController({
+    winTools: winTools(), sttDir: sttDir(), settings, core, broadcast, openChat: () => show(), L, lang: () => lang,
+    prefs, log: d => process.stderr.write('[voice] ' + d),
+  });
+  voice.start();
   buildTray();
   if (!registerHotkey()) {
     win.webContents.once('did-finish-load', () => broadcast('core', { t: 'notice', text: L(`단축키 ${settings.get('hotkey')} 를 쓸 수 없어요 (다른 프로그램이 쓰는 중). 설정에서 바꿔 주세요.`, `Can't use ${settings.get('hotkey')} (taken by another app). Change it in Settings.`) }));
@@ -235,6 +266,7 @@ app.whenReady().then(() => {
  * 창을 포커스 없이 띄우고 (질문하고 답이 끝나면) 찍고 끝낸다. HOME 이면 메인 창을 찍는다.
  */
 function shellTest() {
+  if (env.AIDE_SHELL_VOICE) return voiceTest();
   const target = env.AIDE_SHELL_HOME ? (openHome(env.AIDE_SHELL_HOME), home) : win;
   target.webContents.once('did-finish-load', async () => {
     if (target === win) show(false); else home.showInactive();
@@ -243,5 +275,32 @@ function shellTest() {
     core.on('message', m => { if (m.t === 'done' || m.t === 'error') setTimeout(shot, 600); });
     setTimeout(() => target.webContents.executeJavaScript(`window.__ask(${JSON.stringify(env.AIDE_SHELL_ASK)})`), 900);
     setTimeout(shot, 90000);
+  });
+}
+
+/**
+ * 말하기 끝까지 시험 (CI): 말하기 키를 누른 것처럼 → AIDE_FAKE_MIC 소리를 녹음 → whisper → aide-core 에 묻기 → 음성 창 찍기.
+ * 받아 적은 글은 AIDE_SHELL_HEARD 파일에.
+ */
+function voiceTest() {
+  voice.win.webContents.once('did-finish-load', () => {
+    const t0 = Date.now();
+    const fake = e => voice.handle(e.e === 'deadline' ? voice.detector.deadline(Date.now()) : voice.detector.feed(e, Date.now()));
+    setTimeout(() => fake({ e: 'down', fg: null }), 1500);
+    setTimeout(() => fake({ e: 'up' }), 1500 + 3600);
+    const shot = async () => { fs.writeFileSync(env.AIDE_SHELL_SHOT, (await voice.win.webContents.capturePage()).toPNG()); app.quit(); };
+    core.on('message', m => {
+      if (m.t === 'ask' || (m.t !== 'error' && m.t !== 'done')) return;
+      setTimeout(shot, 800);
+    });
+    const orig = voice.send.bind(voice);
+    voice.send = v => {
+      if (v.type === 'heard' || v.type === 'notice' || v.type === 'quiet') {
+        fs.writeFileSync(env.AIDE_SHELL_HEARD || 'heard.txt', JSON.stringify({ ...v, ms: Date.now() - t0 }));
+        if (v.type !== 'heard') setTimeout(shot, 600);
+      }
+      orig(v);
+    };
+    setTimeout(shot, 120000);
   });
 }

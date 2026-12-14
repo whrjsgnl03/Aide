@@ -13,5 +13,11 @@ contextBridge.exposeInMainWorld('aide', {
   onCore: f => ipcRenderer.on('core', (_e, m) => f(m)),
   onInfo: f => ipcRenderer.on('info', (_e, m) => f(m)),
   onFocus: f => ipcRenderer.on('focus-input', () => f()),
+  // 음성 창
+  onVoice: f => ipcRenderer.on('voice', (_e, v) => f(v)),
+  voiceAudio: a => ipcRenderer.invoke('voice-audio', a),
+  voiceShown: show => ipcRenderer.send('voice-shown', show),
+  voiceMouse: inside => ipcRenderer.send('voice-mouse', inside),
+  openChat: () => ipcRenderer.send('open-chat'),
   onSection: f => ipcRenderer.on('section', (_e, s) => f(s)),
 });

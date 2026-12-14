@@ -18,7 +18,9 @@
     save: ['저장', 'Save'], add: ['예약', 'Add'], model: ['모델', 'Model'], effort: ['생각 수준', 'Thinking'],
     tools: ['내 다른 도구도 쓰기', 'Use my other tools'], toolsSub: ['끄면 Aide 도구만 써서 더 빨라요', 'Off = only Aide tools, faster'],
     path: ['프로그램 경로', 'Program path'], apply: ['적용', 'Apply'], calling: ['부르는 법', 'Calling Aide'],
-    hotkey: ['빠른 대화 단축키', 'Quick chat hotkey'], login: ['컴퓨터 켤 때 실행', 'Start at login'], lang: ['언어', 'Language'],
+    hotkey: ['빠른 대화 단축키', 'Quick chat hotkey'],
+    holdKey: ['길게 눌러 말하기', 'Hold to talk'], holdKeySub: ['0.4초 누른 채 말하고 떼기', 'Hold 0.4s, speak, release'],
+    voice: ['목소리', 'Voice'], speak: ['답 읽어 주기', 'Read answers aloud'], voiceName: ['목소리 고르기', 'Voice'], try: ['들어 보기', 'Preview'], login: ['컴퓨터 켤 때 실행', 'Start at login'], lang: ['언어', 'Language'],
   };
 
   // ── 화면 이동 ──
@@ -50,6 +52,12 @@
     $('lang').options[0].text = T('시스템 따르기', 'Follow system');
     $('hotkeyHint').textContent = T(`빠른 대화 ${info.hotkey}`, `Quick chat ${info.hotkey}`);
     $('aiName').textContent = TITLES[info.provider] || '';
+    const KEYNAME = { Alt: ['왼쪽 Alt', 'Left Alt'], RightCtrl: ['오른쪽 Ctrl', 'Right Ctrl'], RightShift: ['오른쪽 Shift', 'Right Shift'], LeftCtrl: ['왼쪽 Ctrl', 'Left Ctrl'] };
+    $('holdKey').innerHTML = (info.holdKeys || []).map(k => `<option value="${k}">${T(...(KEYNAME[k] || [k, k]))}</option>`).join('');
+    $('holdKey').value = info.holdKey; $('speak').checked = !!info.speak;
+    voices();
+    $('voiceNote').hidden = info.voiceAvailable !== false || info.platform !== 'win32';
+    $('voiceNote').textContent = T('말하기 재료(받아쓰기)가 없어요. 글로 묻기와 답 읽기만 돼요.', 'Speech files are missing — typing and reading aloud still work.');
     $('hotkey').value = info.hotkey; $('openAtLogin').checked = !!info.openAtLogin; $('lang').value = info.langSetting || 'auto';
     $('ver').textContent = `Aide ${info.version || ''} · ${info.platform === 'win32' ? 'Windows' : info.platform || ''}`;
     renderAll();
@@ -204,6 +212,22 @@
   $('hotkeySave').onclick = () => setting('hotkey', $('hotkey').value, $('hotkeyNote'));
   $('openAtLogin').onchange = e => setting('openAtLogin', e.target.checked);
   $('lang').onchange = e => setting('lang', e.target.value);
+  $('holdKey').onchange = e => setting('holdKey', e.target.value);
+  $('speak').onchange = e => setting('speak', e.target.checked);
+  $('voiceName').onchange = e => setting('voiceName', e.target.value);
+  $('voiceTry').onclick = () => {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(T('안녕하세요, 저는 Aide 예요. 이 목소리로 읽어 드릴게요.', "Hi, I'm Aide. I'll read answers in this voice."));
+    const v = speechSynthesis.getVoices().find(x => x.name === $('voiceName').value); if (v) { u.voice = v; u.lang = v.lang; }
+    speechSynthesis.speak(u);
+  };
+  // OS 목소리 목록 (윈도우: 설정 › 시간 및 언어 › 음성 에서 더 받을 수 있음)
+  function voices() {
+    const vs = speechSynthesis.getVoices().filter(v => v.lang.toLowerCase().startsWith(info.lang)), all = vs.length ? vs : speechSynthesis.getVoices();
+    $('voiceName').innerHTML = `<option value="">${T('기본 목소리', 'Default voice')}</option>` + all.map(v => `<option value="${esc(v.name)}">${esc(v.name)}</option>`).join('');
+    $('voiceName').value = info.voiceName || '';
+  }
+  speechSynthesis.onvoiceschanged = () => voices();
 
   function renderAll() { renderChat(); renderRooms(); renderAuto(); renderActivity(); renderSettings(); }
 

@@ -23,6 +23,13 @@ namespace AideWin
                 return 0;
             }
 
+            // 말하기 키 감시: aide-win.exe --keys <가상 키 코드> [제외할 pid]
+            if (args.Length > 1 && args[0] == "--keys" && uint.TryParse(args[1], out var vk))
+            {
+                int ex = args.Length > 2 && int.TryParse(args[2], out var p2) ? p2 : -1;
+                return Keys.Run(vk, ex, stdout);
+            }
+
             var stdin = new StreamReader(Console.OpenStandardInput(), utf8);
             var server = new McpServer();
             string line;

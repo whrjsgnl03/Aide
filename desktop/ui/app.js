@@ -13,6 +13,8 @@
     $('provider').innerHTML = info.providers.map(p => `<option value="${p.id}">${p.title}</option>`).join('');
     $('provider').value = info.provider;
     $('newBtn').title = T('새 대화', 'New conversation');
+    $('muteBtn').title = info.speak ? T('답 읽기 끄기', 'Mute answers') : T('답 읽기 켜기', 'Read answers aloud');
+    $('muteBtn').classList.toggle('muted', !info.speak);
     $('closeBtn').title = T('닫기 (Esc)', 'Close (Esc)');
     $('input').placeholder = T('무엇이든 물어보세요', 'Ask anything');
     $('hint').innerHTML = T(`<kbd>${info.hotkey}</kbd> 열고 닫기 · <kbd>Enter</kbd> 보내기 · <kbd>Shift+Enter</kbd> 줄바꿈`,
@@ -72,6 +74,7 @@
   });
   $('newBtn').onclick = () => { window.aide.newChat(); $('input').focus(); };
   $('closeBtn').onclick = () => window.aide.hide();
+  $('muteBtn').onclick = () => window.aide.setting('speak', !info.speak);
   $('provider').onchange = e => window.aide.setProvider(e.target.value);
 
   window.aide.onCore(dispatch);

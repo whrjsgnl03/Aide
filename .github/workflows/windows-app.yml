@@ -36,6 +36,34 @@ jobs:
           node-version: 24
       - name: aide-win 을 진짜 창에 써 보기 (읽기·입력·누르기·클립보드·사진·메모장)
         run: node desktop/win-tools/test/e2e.mjs desktop/core-bin/aide-win.exe
+      - name: 말하기 키 감시 (aide-win --keys)
+        run: node desktop/win-tools/test/keys-e2e.mjs desktop/core-bin/aide-win.exe
+      # 받아쓰기: whisper.cpp (MIT) 윈도우 빌드 + 한국어 되는 small 모델 (MIT). 버전 고정.
+      - name: 받아쓰기 재료 캐시
+        uses: actions/cache@v4
+        with:
+          path: desktop/stt-bin
+          key: stt-whisper-b5907-small-q5_1
+      - name: 받아쓰기 재료 받기 (whisper-server + 모델)
+        shell: pwsh
+        run: |
+          if (-not (Test-Path desktop/stt-bin/ggml-model.bin)) {
+            New-Item -ItemType Directory -Force desktop/stt-bin | Out-Null
+            gh release download b5907 -R ggml-org/whisper.cpp -p whisper-bin-x64.zip -D $env:RUNNER_TEMP
+            Expand-Archive "$env:RUNNER_TEMP/whisper-bin-x64.zip" "$env:RUNNER_TEMP/wb" -Force
+            Get-ChildItem -Recurse "$env:RUNNER_TEMP/wb" | Select-Object -ExpandProperty FullName
+            $srv = Get-ChildItem -Recurse "$env:RUNNER_TEMP/wb" -Filter whisper-server.exe | Select-Object -First 1
+            if (-not $srv) { throw "no whisper-server.exe" }
+            Copy-Item $srv.FullName desktop/stt-bin/
+            Copy-Item "$($srv.DirectoryName)/*.dll" desktop/stt-bin/
+            Get-ChildItem -Recurse "$env:RUNNER_TEMP/wb" -Filter LICENSE* | Select-Object -First 1 | ForEach-Object { Copy-Item $_.FullName desktop/stt-bin/LICENSE-whisper.cpp.txt }
+            Invoke-WebRequest https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q5_1.bin -OutFile desktop/stt-bin/ggml-model.bin
+          }
+          Get-ChildItem desktop/stt-bin | ForEach-Object { "{0}  {1:N1} MB" -f $_.Name, ($_.Length/1MB) }
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: 한국어 받아쓰기 시험 (진짜 whisper)
+        run: node desktop/test/stt-e2e.mjs desktop/stt-bin
       - name: 깨끗한 PATH 에서 aide-core 가 뜨는지 (DLL 빠짐 확인)
         shell: pwsh
         run: |
@@ -81,6 +109,20 @@ jobs:
           if (-not $p.WaitForExit(60000)) { $p.Kill(); throw "app did not finish" }
           if (-not (Test-Path $env:AIDE_SHELL_SHOT)) { throw "no screenshot" }
           Copy-Item $env:AIDE_SHELL_SHOT desktop/dist/
+      - name: 말하기 끝까지 (가짜 마이크로 한국어 → 받아쓰기 → 묻기 → 음성 창 찍기)
+        shell: pwsh
+        run: |
+          $env:AIDE_USER_DATA = "$env:RUNNER_TEMP\aide-ud"
+          $env:AIDE_LANG = "ko"
+          $env:AIDE_SHELL_VOICE = "1"
+          $env:AIDE_FAKE_MIC = (Resolve-Path desktop/test/fixtures/ko-memo.wav).Path
+          $env:AIDE_SHELL_SHOT = "$env:RUNNER_TEMP\aide-voice.png"
+          $env:AIDE_SHELL_HEARD = "$env:RUNNER_TEMP\heard.json"
+          $p = Start-Process desktop/dist/win-unpacked/Aide.exe -PassThru
+          if (-not $p.WaitForExit(150000)) { $p.Kill(); throw "voice test did not finish" }
+          Get-Content $env:AIDE_SHELL_HEARD
+          Copy-Item $env:AIDE_SHELL_SHOT desktop/dist/
+          if (-not ((Get-Content $env:AIDE_SHELL_HEARD -Raw) -match '"type":"heard"')) { throw "nothing heard" }
       - name: 메인 창 찍기 (대화에서 묻기 · 설정)
         shell: pwsh
         run: |
@@ -102,3 +144,4 @@ jobs:
             desktop/dist/Aide-Setup-*.exe
             desktop/dist/aide-window.png
             desktop/dist/aide-home-*.png
+            desktop/dist/aide-voice.png

@@ -1,0 +1,40 @@
+/* 음성 창 — 맥 말풍선(BubblePanel + AideCompanion)과 같은 생김새: 화면 아래 가운데, 어두운 유리 캐릭터 + 말풍선 */
+:root { --fg: #eceaf2; --soft: rgba(236,234,242,.74); --faint: rgba(236,234,242,.5); --teal: #4fd6c8; --violet: #9b7bff; --pink: #ff7ab8; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; user-select: none;
+  font: 14px/1.5 "Segoe UI Variable Text", "Segoe UI", "Malgun Gothic", system-ui, sans-serif; color: var(--fg);
+  word-break: keep-all; overflow-wrap: anywhere; }
+.wrap { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 10px; padding: 10px 10px 14px; }
+.wrap[hidden], .bubble[hidden] { display: none; }
+.bubble { position: relative; max-width: 440px; min-width: 180px; max-height: 260px; overflow-y: auto; padding: 11px 34px 12px 15px;
+  background: rgba(14,14,20,.9); border: 1px solid rgba(255,255,255,.1); border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,.45); cursor: pointer; }
+.bubble::-webkit-scrollbar { width: 6px; } .bubble::-webkit-scrollbar-thumb { background: rgba(255,255,255,.12); border-radius: 3px; }
+.q { color: var(--faint); font-size: 12.5px; margin-bottom: 3px; }
+.q:empty { display: none; }
+.a { white-space: pre-wrap; }
+.a .phase { color: var(--faint); }
+.a.error { color: #ff9b9b; }
+.x { position: absolute; top: 6px; right: 6px; width: 22px; height: 22px; border: 0; border-radius: 6px; background: transparent; color: var(--faint); font-size: 16px; line-height: 1; cursor: pointer; }
+.x:hover { background: rgba(255,255,255,.08); color: var(--fg); }
+.buddy { position: relative; width: 64px; height: 64px; border: 0; padding: 0; border-radius: 20px; cursor: pointer; flex: none;
+  background: radial-gradient(120% 90% at 30% 20%, #23232c, #0d0d12); box-shadow: 0 6px 22px rgba(155,123,255,.3);
+  animation: float 4.5s ease-in-out infinite; }
+.buddy::before { content: ""; position: absolute; inset: -2px; border-radius: 22px; padding: 2px;
+  background: conic-gradient(from var(--a, 0deg), var(--teal), var(--violet), var(--pink), var(--teal));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+  animation: turn 7s linear infinite; }
+@property --a { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+@keyframes turn { to { --a: 360deg; } }
+@keyframes float { 50% { transform: translateY(-3px); } }
+.eyes { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 13px; transition: transform .2s; }
+.eyes i { width: 7px; height: 13px; border-radius: 4px; background: #f4f2fa; animation: blink 5.2s infinite; }
+@keyframes blink { 0%, 93%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.12); } }
+.bars { position: absolute; left: 0; right: 0; bottom: 11px; display: none; justify-content: center; align-items: flex-end; gap: 3px; height: 14px; }
+.bars i { width: 4px; height: 3px; border-radius: 2px; background: linear-gradient(var(--pink), var(--teal)); }
+.listening .bars, .speaking .bars { display: flex; }
+.listening .eyes, .speaking .eyes { transform: translateY(-6px); }
+.busy .buddy::before { animation-duration: 1.4s; }
+.busy .eyes i { animation: look 1.2s ease-in-out infinite alternate; }
+@keyframes look { from { transform: translateX(-2px); } to { transform: translateX(2px); } }
+.listening .buddy { box-shadow: 0 6px 26px rgba(79,214,200,.45); }
+@media (prefers-reduced-motion: reduce) { .buddy, .buddy::before, .eyes i { animation: none; } }

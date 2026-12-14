@@ -93,8 +93,16 @@
         <div class="row"><input id="hotkey" spellcheck="false"><button class="btn ghost" id="hotkeySave" data-t="apply"></button></div></div>
       <small class="formnote" id="hotkeyNote" hidden></small>
       <div class="field"><label data-t="login"></label><label class="switch"><input type="checkbox" id="openAtLogin"><span></span></label></div>
+      <div class="field"><label data-t="holdKey"></label><select id="holdKey"></select><small data-t="holdKeySub"></small></div>
       <div class="field"><label data-t="lang"></label>
         <select id="lang"><option value="auto"></option><option value="ko">한국어</option><option value="en">English</option></select></div>
+    </div>
+    <div class="glass panel">
+      <h2 data-t="voice"></h2>
+      <div class="field"><label data-t="speak"></label><label class="switch"><input type="checkbox" id="speak"><span></span></label></div>
+      <div class="field"><label data-t="voiceName"></label><select id="voiceName"></select>
+        <button class="btn ghost" id="voiceTry" data-t="try"></button></div>
+      <small class="formnote" id="voiceNote" hidden></small>
     </div>
     <p class="ver" id="ver"></p>
   </section>

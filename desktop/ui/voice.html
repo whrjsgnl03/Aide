@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; media-src 'self' blob: mediastream:">
+<title>Aide voice</title>
+<link rel="stylesheet" href="voice.css">
+</head>
+<body>
+<div class="wrap" id="wrap" hidden>
+  <div class="bubble" id="bubble" hidden>
+    <button class="x" id="closeBtn" aria-label="">×</button>
+    <div class="q" id="q"></div>
+    <div class="a" id="a"></div>
+  </div>
+  <button class="buddy" id="buddy" aria-label="Aide">
+    <span class="eyes"><i></i><i></i></span>
+    <span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+  </button>
+</div>
+<script src="state.js"></script>
+<script src="wav.js"></script>
+<script src="voice.js"></script>
+</body>
+</html>
