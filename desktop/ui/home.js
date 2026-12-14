@@ -1,0 +1,231 @@
+// 메인 창: 대화 · 루틴·예약 · 한 일 · 설정. 대화 상태는 state.js(시험됨), 목록·설정은 aide-core 가 보내는 그대로 그린다.
+(() => {
+  const $ = id => document.getElementById(id);
+  const S = window.AideState;
+  const A = window.aide;
+  let state = S.initial(), info = { lang: 'ko', providers: [], hotkey: 'Alt+Space' };
+  let rooms = { rooms: [], current: null }, lists = { routines: [], schedules: [], actions: [] }, config = null;
+  const T = (ko, en) => (info.lang === 'ko' ? ko : en);
+  const esc = t => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const PHASE = { thinking: ['생각하는 중', 'Thinking'], looking: ['보는 중', 'Looking'], working: ['하는 중', 'Working'] };
+  const TITLES = { claude: 'Claude', codex: 'Codex', agy: 'Antigravity' };
+  const BLURB = { claude: ['Anthropic', 'Anthropic'], codex: ['OpenAI', 'OpenAI'], agy: ['Google Gemini', 'Google Gemini'] };
+
+  const WORDS = {
+    routines: ['루틴', 'Routines'], routinesSub: ['이름 하나로 자주 시키는 일. 대화에서 "아침 정리 해 줘"라고만 해도 돼요.', 'Name a task you repeat. Then just say "run morning cleanup".'],
+    schedules: ['예약', 'Schedules'], schedulesSub: ['정한 시각에 알려 주거나 대신 해요. Aide 가 켜져 있을 때만 돌아요.', 'Remind you or do something at a set time. Runs while Aide is open.'],
+    activity: ['한 일', 'Activity'], activitySub: ['AI 가 컴퓨터에서 바꾼 것. 되돌리기는 AI 에게 할 수 있는 만큼 되돌려 달라고 부탁해요.', 'What the AI changed on this computer. Undo asks the AI to reverse it as far as it can.'],
+    save: ['저장', 'Save'], add: ['예약', 'Add'], model: ['모델', 'Model'], effort: ['생각 수준', 'Thinking'],
+    tools: ['내 다른 도구도 쓰기', 'Use my other tools'], toolsSub: ['끄면 Aide 도구만 써서 더 빨라요', 'Off = only Aide tools, faster'],
+    path: ['프로그램 경로', 'Program path'], apply: ['적용', 'Apply'], calling: ['부르는 법', 'Calling Aide'],
+    hotkey: ['빠른 대화 단축키', 'Quick chat hotkey'], login: ['컴퓨터 켤 때 실행', 'Start at login'], lang: ['언어', 'Language'],
+  };
+
+  // ── 화면 이동 ──
+  const SECS = ['chat', 'auto', 'activity', 'settings'];
+  function go(sec) {
+    if (!SECS.includes(sec)) sec = 'chat';
+    for (const s of SECS) $('sec-' + s).classList.toggle('on', s === sec);
+    for (const b of $('nav').children) b.classList.toggle('on', b.dataset.sec === sec);
+    if (sec === 'chat') $('input').focus();
+    if (sec === 'auto' || sec === 'activity') A.send({ t: 'lists' });
+    if (sec === 'settings') A.send({ t: 'config' });
+  }
+  $('nav').onclick = e => { const b = e.target.closest('button'); if (b) go(b.dataset.sec); };
+
+  // ── 글자 ──
+  function words() {
+    document.documentElement.lang = info.lang;
+    const nav = { chat: ['대화', 'Chat'], auto: ['루틴·예약', 'Routines'], activity: ['한 일', 'Activity'], settings: ['설정', 'Settings'] };
+    for (const b of $('nav').children) b.textContent = T(...nav[b.dataset.sec]);
+    for (const el of document.querySelectorAll('[data-t]')) el.textContent = T(...WORDS[el.dataset.t]);
+    $('newRoom').textContent = T('+ 새 대화', '+ New chat');
+    $('input').placeholder = T('무엇이든 물어보세요 · Enter 보내기', 'Ask anything · Enter to send');
+    $('rName').placeholder = T('이름 (예: 아침 정리)', 'Name (e.g. morning cleanup)');
+    $('rRequest').placeholder = T('시킬 일을 자세히', 'What to do, in detail');
+    $('sText').placeholder = T('알릴 말 / 시킬 일', 'Reminder text / task');
+    const kinds = $('sKind').options; kinds[0].text = T('알림', 'Remind'); kinds[1].text = T('대신 하기', 'Do task');
+    const reps = $('sRepeat').options;
+    [['한 번', 'Once'], ['매일', 'Every day'], ['평일', 'Weekdays'], ['매주', 'Weekly']].forEach((w, i) => { reps[i].text = T(...w); });
+    $('lang').options[0].text = T('시스템 따르기', 'Follow system');
+    $('hotkeyHint').textContent = T(`빠른 대화 ${info.hotkey}`, `Quick chat ${info.hotkey}`);
+    $('aiName').textContent = TITLES[info.provider] || '';
+    $('hotkey').value = info.hotkey; $('openAtLogin').checked = !!info.openAtLogin; $('lang').value = info.langSetting || 'auto';
+    $('ver').textContent = `Aide ${info.version || ''} · ${info.platform === 'win32' ? 'Windows' : info.platform || ''}`;
+    renderAll();
+  }
+
+  // ── 대화 ──
+  function renderChat() {
+    const log = $('log');
+    const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
+    if (!state.messages.length) {
+      log.innerHTML = `<div class="empty"><b>${T('무엇을 도와드릴까요?', 'What can I do for you?')}</b>${
+        T('질문하거나 일을 맡겨 보세요. 대화는 이 컴퓨터에 저장돼요.', 'Ask a question or hand off a task. Chats stay on this computer.')}</div>`;
+    } else {
+      log.innerHTML = state.messages.map(m => {
+        if (m.role === 'remind') return `<div class="msg remind">⏰ ${esc(m.text)}${m.late ? T(' (늦은 알림)', ' (late)') : ''}</div>`;
+        if (m.role === 'assistant' && !m.text && m.phase) {
+          const p = PHASE[m.phase] || PHASE.working;
+          return `<div class="msg assistant"><span class="phase"><span class="dots"><i></i><i></i><i></i></span>${T(p[0], p[1])}</span></div>`;
+        }
+        return `<div class="msg ${m.role}">${S.renderText(m.text)}${m.note ? `<div class="note">${S.renderText(m.note)}</div>` : ''}</div>`;
+      }).join('');
+    }
+    if (atBottom || state.busyId) log.scrollTop = log.scrollHeight;
+    const busy = !!state.busyId;
+    $('sendBtn').classList.toggle('stop', busy);
+    $('sendBtn').setAttribute('aria-label', busy ? T('멈추기', 'Stop') : T('보내기', 'Send'));
+    $('sendBtn').disabled = !busy && !$('input').value.trim();
+    $('buddy').classList.toggle('busy', busy);
+    $('status').textContent = busy ? T('일하는 중', 'Working') : T('기다리는 중', 'Ready');
+    const n = state.notice === 'busy' ? T('아직 답하는 중이에요. 멈춘 뒤 다시 보내 주세요.', 'Still answering. Stop it first, then send again.') : state.notice;
+    $('notice').hidden = !n; $('notice').textContent = n || '';
+  }
+
+  function ago(ms) {
+    const d = (Date.now() - ms) / 1000;
+    if (d < 60) return T('방금', 'just now');
+    if (d < 3600) return T(`${Math.floor(d / 60)}분 전`, `${Math.floor(d / 60)}m ago`);
+    if (d < 86400) return T(`${Math.floor(d / 3600)}시간 전`, `${Math.floor(d / 3600)}h ago`);
+    return new Date(ms).toLocaleDateString(info.lang === 'ko' ? 'ko-KR' : 'en-US', { month: 'short', day: 'numeric' });
+  }
+
+  function renderRooms() {
+    $('roomList').innerHTML = rooms.rooms.map(r => `
+      <li data-id="${esc(r.id)}" class="${r.id === rooms.current ? 'on' : ''}">
+        <span class="t">${esc(r.title || T('새 대화', 'New chat'))}</span>
+        <span class="m">${TITLES[r.provider] || r.provider} · ${ago(r.updated)}</span>
+        <button class="x" title="${T('지우기', 'Delete')}" aria-label="${T('지우기', 'Delete')}">×</button>
+      </li>`).join('') || `<li class="m" style="cursor:default">${T('아직 대화가 없어요', 'No chats yet')}</li>`;
+  }
+  $('roomList').onclick = e => {
+    const li = e.target.closest('li[data-id]'); if (!li) return;
+    if (e.target.closest('.x')) {
+      if (confirm(T('이 대화를 지울까요?', 'Delete this chat?'))) A.send({ t: 'delete', id: li.dataset.id });
+    } else if (li.dataset.id !== rooms.current) A.send({ t: 'room', id: li.dataset.id });
+  };
+  $('newRoom').onclick = () => { A.newChat(); go('chat'); };
+
+  async function ask(text) {
+    text = text.trim();
+    if (!text || state.busyId) return;
+    await A.ask(text);
+  }
+  window.__ask = ask;
+  function autosize() { const i = $('input'); i.style.height = 'auto'; i.style.height = Math.min(i.scrollHeight, 200) + 'px'; renderChat(); }
+  $('form').addEventListener('submit', e => {
+    e.preventDefault();
+    if (state.busyId) return A.stop();
+    const v = $('input').value; $('input').value = ''; autosize(); ask(v);
+  });
+  $('input').addEventListener('input', autosize);
+  $('input').addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('form').requestSubmit(); }
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && state.busyId) A.stop(); });
+
+  // 다른 곳에서 일이 시작되면(루틴 실행·되돌리기) 대화 화면으로
+  function runAndShow(cmd) { A.send({ ...cmd, id: crypto.randomUUID() }); go('chat'); }
+
+  // ── 루틴·예약 ──
+  function renderAuto() {
+    $('routineList').innerHTML = lists.routines.map(r => `
+      <li><div class="what"><b>${esc(r.name)}</b><span>${esc(r.request)}</span></div>
+        <button class="btn ghost" data-run="${esc(r.name)}">${T('실행', 'Run')}</button>
+        <button class="btn danger" data-del="${esc(r.name)}">${T('지우기', 'Delete')}</button></li>`).join('')
+      || `<li class="none">${T('아직 없어요. 아래에서 만들거나, 대화에서 "방금 한 거 루틴으로 저장해"라고 해 보세요.', 'None yet. Add one below, or say "save what you just did as a routine".')}</li>`;
+    $('scheduleList').innerHTML = lists.schedules.map(s => `
+      <li><div class="what"><b><span class="kind">${s.kind === 'task' ? T('대신 하기', 'Task') : T('알림', 'Remind')}</span>${esc(s.text)}</b><span>${esc(s.when)}</span></div>
+        <button class="btn danger" data-cancel="${esc(s.id)}">${T('취소', 'Cancel')}</button></li>`).join('')
+      || `<li class="none">${T('예약한 게 없어요.', 'Nothing scheduled.')}</li>`;
+  }
+  $('routineList').onclick = e => {
+    const run = e.target.closest('[data-run]'), del = e.target.closest('[data-del]');
+    if (run) runAndShow({ t: 'run', routine: run.dataset.run });
+    if (del && confirm(T(`"${del.dataset.del}" 루틴을 지울까요?`, `Delete routine "${del.dataset.del}"?`)))
+      A.send({ t: 'tool', name: 'aide_routine', args: { action: 'delete', name: del.dataset.del } });
+  };
+  $('scheduleList').onclick = e => {
+    const c = e.target.closest('[data-cancel]');
+    if (c) A.send({ t: 'tool', name: 'aide_schedule', args: { action: 'cancel', id: c.dataset.cancel } });
+  };
+  $('routineForm').onsubmit = e => {
+    e.preventDefault();
+    A.send({ t: 'tool', name: 'aide_routine', args: { action: 'save', name: $('rName').value.trim(), request: $('rRequest').value.trim() } });
+    $('rName').value = ''; $('rRequest').value = '';
+  };
+  $('scheduleForm').onsubmit = e => {
+    e.preventDefault();
+    // "HH:MM" = 오늘, 지났으면 내일 (aide_schedule 규칙)
+    A.send({ t: 'tool', name: 'aide_schedule', args: { action: 'add', kind: $('sKind').value, text: $('sText').value.trim(), at: $('sTime').value, repeat: $('sRepeat').value } });
+    $('sText').value = '';
+  };
+
+  // ── 한 일 ──
+  function renderActivity() {
+    $('actionList').innerHTML = lists.actions.map(a => `
+      <li><time>${new Date(a.date).toLocaleString(info.lang === 'ko' ? 'ko-KR' : 'en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</time>
+        <div class="req">${esc(a.request)}</div>
+        <ul>${a.actions.slice(0, 6).map(x => `<li>${esc(x)}</li>`).join('')}${a.actions.length > 6 ? `<li>… ${a.actions.length - 6}${T('개 더', ' more')}</li>` : ''}</ul>
+        <button class="btn ghost" data-undo="${esc(a.id)}">${T('되돌리기 부탁', 'Ask to undo')}</button></li>`).join('')
+      || `<li class="empty"><span class="none">${T('AI 가 컴퓨터에서 무언가를 바꾸면 여기에 남아요.', 'When the AI changes something on this computer, it shows up here.')}</span></li>`;
+  }
+  $('actionList').onclick = e => { const u = e.target.closest('[data-undo]'); if (u) runAndShow({ t: 'run', undo: u.dataset.undo }); };
+
+  // ── 설정 ──
+  function renderSettings() {
+    $('providerChoices').innerHTML = info.providers.map(p => `
+      <button data-p="${p.id}" class="${p.id === info.provider ? 'on' : ''}"><b>${p.title}</b><small>${T(...BLURB[p.id])}</small></button>`).join('');
+    if (!config) return;
+    const models = config.models || [];
+    $('model').innerHTML = models.length ? models.map(m => `<option value="${esc(m.id)}">${esc(m.label)}</option>`).join('')
+                                         : `<option value="">${T('CLI 기본값', 'CLI default')}</option>`;
+    $('model').disabled = !models.length;
+    $('model').value = config.model || '';
+    $('effort').innerHTML = (config.efforts || []).map(e => `<option value="${e}">${e}</option>`).join('');
+    $('effort').value = config.effort;
+    $('fullTools').checked = !!config.fullTools;
+    if (document.activeElement !== $('path')) $('path').value = config.path || '';
+    $('path').placeholder = T('비우면 자동으로 찾아요', 'Leave empty to find it automatically');
+    $('found').textContent = config.found ? T(`찾음: ${config.found}`, `Found: ${config.found}`)
+                                          : T(`${TITLES[config.provider]} 를 못 찾았어요. 설치·로그인했는지 확인하거나 경로를 넣어 주세요.`, `Couldn't find ${TITLES[config.provider]}. Install and sign in, or enter its path.`);
+    $('found').style.color = config.found ? '' : '#ffd28a';
+  }
+  $('providerChoices').onclick = e => { const b = e.target.closest('[data-p]'); if (b && b.dataset.p !== info.provider) A.setProvider(b.dataset.p); };
+  $('model').onchange = e => A.send({ t: 'set', key: 'model', value: e.target.value });
+  $('effort').onchange = e => A.send({ t: 'set', key: 'effort', value: e.target.value });
+  $('fullTools').onchange = e => A.send({ t: 'set', key: 'fullTools', value: e.target.checked });
+  $('pathSave').onclick = () => A.send({ t: 'set', key: 'path', value: $('path').value });
+  async function setting(k, v, note) {
+    const r = await A.setting(k, v);
+    if (note) { note.hidden = r.ok; note.textContent = r.message || ''; }
+  }
+  $('hotkeySave').onclick = () => setting('hotkey', $('hotkey').value, $('hotkeyNote'));
+  $('openAtLogin').onchange = e => setting('openAtLogin', e.target.checked);
+  $('lang').onchange = e => setting('lang', e.target.value);
+
+  function renderAll() { renderChat(); renderRooms(); renderAuto(); renderActivity(); renderSettings(); }
+
+  // ── aide-core 메시지 ──
+  let noteTimer;
+  A.onCore(m => {
+    switch (m.t) {
+      case 'rooms': rooms = m; renderRooms(); return;
+      case 'lists': lists = m; renderAuto(); renderActivity(); return;
+      case 'config': config = m; renderSettings(); return;
+      case 'toolResult':
+        $('autoNote').hidden = !m.isError; $('autoNote').textContent = m.isError ? m.text : '';
+        clearTimeout(noteTimer); if (m.isError) noteTimer = setTimeout(() => { $('autoNote').hidden = true; }, 6000);
+        return;
+    }
+    state = S.reduce(state, m);
+    renderChat();
+    if (m.t === 'done' || m.t === 'error') A.send({ t: 'lists' });   // 한 일이 새로 생겼을 수 있음
+    if (m.t === 'ask' || m.t === 'done' || m.t === 'history') A.send({ t: 'rooms' });
+  });
+  A.onInfo(i => { const changed = i.provider !== info.provider; info = i; words(); if (changed) A.send({ t: 'config' }); });
+  A.onSection(go);
+
+  A.info().then(i => { info = i; words(); go(new URLSearchParams(location.search).get('section') || 'chat'); });
+})();

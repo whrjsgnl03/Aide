@@ -81,9 +81,24 @@ jobs:
           if (-not $p.WaitForExit(60000)) { $p.Kill(); throw "app did not finish" }
           if (-not (Test-Path $env:AIDE_SHELL_SHOT)) { throw "no screenshot" }
           Copy-Item $env:AIDE_SHELL_SHOT desktop/dist/
+      - name: 메인 창 찍기 (대화에서 묻기 · 설정)
+        shell: pwsh
+        run: |
+          $env:AIDE_USER_DATA = "$env:RUNNER_TEMP\aide-ud"
+          $env:AIDE_LANG = "ko"
+          foreach ($s in @("chat", "settings", "auto")) {
+            $env:AIDE_SHELL_HOME = $s
+            $env:AIDE_SHELL_SHOT = "$env:RUNNER_TEMP\aide-home-$s.png"
+            $env:AIDE_SHELL_ASK = $(if ($s -eq "chat") { "안녕" } else { "" })
+            $p = Start-Process desktop/dist/win-unpacked/Aide.exe -PassThru
+            if (-not $p.WaitForExit(60000)) { $p.Kill(); throw "app did not finish ($s)" }
+            if (-not (Test-Path $env:AIDE_SHELL_SHOT)) { throw "no screenshot ($s)" }
+            Copy-Item $env:AIDE_SHELL_SHOT desktop/dist/
+          }
       - uses: actions/upload-artifact@v4
         with:
           name: aide-windows
           path: |
             desktop/dist/Aide-Setup-*.exe
             desktop/dist/aide-window.png
+            desktop/dist/aide-home-*.png

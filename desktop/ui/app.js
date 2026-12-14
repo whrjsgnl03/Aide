@@ -28,6 +28,7 @@
         T('질문하거나 일을 맡겨 보세요. 대화는 이 컴퓨터에 저장돼요.', 'Ask a question or hand off a task. Chats stay on this computer.')}</div>`;
     } else {
       log.innerHTML = state.messages.map(m => {
+        if (m.role === 'remind') return `<div class="msg remind">⏰ ${S.renderText(m.text)}</div>`;
         if (m.role === 'assistant' && !m.text && m.phase) {
           const p = PHASE[m.phase] || PHASE.working;
           return `<div class="msg assistant"><span class="phase"><span class="dots"><i></i><i></i><i></i></span>${T(p[0], p[1])}</span></div>`;
@@ -50,8 +51,7 @@
   async function ask(text) {
     text = text.trim();
     if (!text || state.busyId) return;
-    const id = await window.aide.ask(text);
-    dispatch({ t: 'ask', id, text });
+    await window.aide.ask(text);   // 질문 줄은 메인 프로세스가 모든 창에 보낸다 ({t:'ask'})
   }
   window.__ask = ask;   // 시험 훅 (main.js shellTest)
 
@@ -70,7 +70,7 @@
     if (e.key !== 'Escape') return;
     if (state.busyId) window.aide.stop(); else window.aide.hide();
   });
-  $('newBtn').onclick = () => { window.aide.newChat(); dispatch({ t: 'clear' }); $('input').focus(); };
+  $('newBtn').onclick = () => { window.aide.newChat(); $('input').focus(); };
   $('closeBtn').onclick = () => window.aide.hide();
   $('provider').onchange = e => window.aide.setProvider(e.target.value);
 

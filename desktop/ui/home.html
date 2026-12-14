@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
+<title>Aide</title>
+<link rel="stylesheet" href="home.css">
+</head>
+<body>
+<div class="aurora" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+<div class="titlebar" aria-hidden="true"></div>
+
+<aside class="side">
+  <div class="brand">
+    <div class="buddy" id="buddy" aria-hidden="true"><span class="eyes"><i></i><i></i></span></div>
+    <div><b>Aide</b><small id="status"></small></div>
+  </div>
+  <nav id="nav">
+    <button data-sec="chat"></button>
+    <button data-sec="auto"></button>
+    <button data-sec="activity"></button>
+    <button data-sec="settings"></button>
+  </nav>
+  <div class="side-foot"><span id="aiName"></span><small id="hotkeyHint"></small></div>
+</aside>
+
+<main>
+  <!-- 대화 -->
+  <section class="sec" id="sec-chat">
+    <div class="rooms glass">
+      <button class="newroom" id="newRoom"></button>
+      <ul id="roomList"></ul>
+    </div>
+    <div class="chat glass">
+      <div id="log" class="log" aria-live="polite"></div>
+      <div id="notice" class="notice" hidden></div>
+      <form id="form" class="composer">
+        <textarea id="input" rows="1" autocomplete="off"></textarea>
+        <button id="sendBtn" type="submit" class="send"><svg viewBox="0 0 16 16"><path d="M8 13V3M3.5 7.5L8 3l4.5 4.5"/></svg></button>
+      </form>
+    </div>
+  </section>
+
+  <!-- 루틴·예약 -->
+  <section class="sec scroll" id="sec-auto">
+    <div class="glass panel">
+      <h2 data-t="routines"></h2><p class="sub" data-t="routinesSub"></p>
+      <ul class="rows" id="routineList"></ul>
+      <form class="inline" id="routineForm">
+        <input id="rName" maxlength="40" required>
+        <input id="rRequest" class="wide" required>
+        <button class="btn" data-t="save"></button>
+      </form>
+    </div>
+    <div class="glass panel">
+      <h2 data-t="schedules"></h2><p class="sub" data-t="schedulesSub"></p>
+      <ul class="rows" id="scheduleList"></ul>
+      <form class="inline" id="scheduleForm">
+        <select id="sKind"><option value="remind"></option><option value="task"></option></select>
+        <input id="sText" class="wide" required>
+        <input id="sTime" type="time" required>
+        <select id="sRepeat"><option value="none"></option><option value="daily"></option><option value="weekdays"></option><option value="weekly"></option></select>
+        <button class="btn" data-t="add"></button>
+      </form>
+      <div class="formnote" id="autoNote" hidden></div>
+    </div>
+  </section>
+
+  <!-- 한 일 -->
+  <section class="sec scroll" id="sec-activity">
+    <div class="glass panel">
+      <h2 data-t="activity"></h2><p class="sub" data-t="activitySub"></p>
+      <ol class="timeline" id="actionList"></ol>
+    </div>
+  </section>
+
+  <!-- 설정 -->
+  <section class="sec scroll" id="sec-settings">
+    <div class="glass panel">
+      <h2>AI</h2>
+      <div class="choices" id="providerChoices"></div>
+      <div class="field"><label data-t="model"></label><select id="model"></select></div>
+      <div class="field"><label data-t="effort"></label><select id="effort"></select></div>
+      <div class="field"><label data-t="tools"></label>
+        <label class="switch"><input type="checkbox" id="fullTools"><span></span></label><small data-t="toolsSub"></small></div>
+      <div class="field col"><label data-t="path"></label>
+        <div class="row"><input id="path" class="wide" spellcheck="false"><button class="btn ghost" id="pathSave" data-t="apply"></button></div>
+        <small id="found"></small></div>
+    </div>
+    <div class="glass panel">
+      <h2 data-t="calling"></h2>
+      <div class="field"><label data-t="hotkey"></label>
+        <div class="row"><input id="hotkey" spellcheck="false"><button class="btn ghost" id="hotkeySave" data-t="apply"></button></div></div>
+      <small class="formnote" id="hotkeyNote" hidden></small>
+      <div class="field"><label data-t="login"></label><label class="switch"><input type="checkbox" id="openAtLogin"><span></span></label></div>
+      <div class="field"><label data-t="lang"></label>
+        <select id="lang"><option value="auto"></option><option value="ko">한국어</option><option value="en">English</option></select></div>
+    </div>
+    <p class="ver" id="ver"></p>
+  </section>
+</main>
+<script src="state.js"></script>
+<script src="home.js"></script>
+</body>
+</html>

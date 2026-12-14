@@ -19,3 +19,12 @@ test('broken file or unknown values fall back to defaults', () => {
   fs.writeFileSync(f, JSON.stringify({ provider: 'gpt-9', hotkey: '' }));
   assert.deepStrictEqual(new Settings(f).all(), DEFAULTS);
 });
+
+test('language: auto, ko or en', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aide-set-'));
+  const s = new Settings(path.join(dir, 'settings.json'));
+  assert.strictEqual(s.get('lang'), 'auto');
+  assert.strictEqual(s.set('lang', 'en'), true);
+  assert.strictEqual(s.set('lang', 'fr'), false);
+  assert.strictEqual(s.get('lang'), 'en');
+});

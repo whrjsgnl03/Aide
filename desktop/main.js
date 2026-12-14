@@ -1,25 +1,35 @@
-// Aide 윈도우·리눅스판 껍데기: 트레이 아이콘 + 단축키 + 대화 창. 두뇌는 aide-core(Swift) — core.js 로 붙는다.
-const { app, BrowserWindow, Tray, Menu, globalShortcut, ipcMain, nativeImage, screen } = require('electron');
+// Aide 윈도우·리눅스판 껍데기: 트레이 + 단축키 + 빠른 대화 창 + 메인 창. 두뇌는 aide-core(Swift) — core.js 로 붙는다.
+const { app, BrowserWindow, Tray, Menu, Notification, globalShortcut, ipcMain, nativeImage, screen } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const crypto = require('node:crypto');
 const { CoreProcess } = require('./core');
 const { Settings, PROVIDERS } = require('./settings');
 const { captureTarget } = require('./target');
+const { coreCommand } = require('./bridge');
 
 const env = process.env;
 if (env.AIDE_USER_DATA) app.setPath('userData', env.AIDE_USER_DATA);   // 시험용: 설정·기록을 따로
 if (!app.requestSingleInstanceLock()) { app.quit(); return; }
 
 const isWin = process.platform === 'win32';
-const lang = env.AIDE_LANG || (app.getLocale?.().startsWith('ko') ? 'ko' : (Intl.DateTimeFormat().resolvedOptions().locale.startsWith('ko') ? 'ko' : 'en'));
-const L = (ko, en) => (lang === 'ko' ? ko : en);
 const TITLES = { claude: 'Claude', codex: 'Codex', agy: 'Antigravity' };
+const ICON = path.join(__dirname, 'assets', 'icon.png');
 
-let settings, core, tray, win, quitting = false, restarts = 0;
-let target = Promise.resolve(null);   // 창을 열 때 사용자가 보던 창
+let settings, core, tray, win, home, quitting = false, restarts = 0, lang = 'ko';
+let target = Promise.resolve(null);   // 빠른 창을 열 때 사용자가 보던 창
+const L = (ko, en) => (lang === 'ko' ? ko : en);
 
-function coreCommand() {
+function systemLang() {
+  const loc = app.getLocale?.() || Intl.DateTimeFormat().resolvedOptions().locale || '';
+  return loc.startsWith('ko') ? 'ko' : 'en';
+}
+function pickLang() {
+  const s = settings.get('lang');
+  return env.AIDE_LANG || (s === 'auto' ? systemLang() : s);
+}
+
+function coreCommandPath() {
   if (app.isPackaged) return path.join(process.resourcesPath, 'core', isWin ? 'aide-core.exe' : 'aide-core');
   return env.AIDE_CORE || path.join(__dirname, '..', '.build', 'debug', isWin ? 'aide-core.exe' : 'aide-core');
 }
@@ -27,36 +37,78 @@ function coreCommand() {
 /** 화면 조작 도구 aide-win.exe (윈도우만, aide-core 옆) */
 function winTools() {
   if (!isWin) return null;
-  const p = env.AIDE_WIN_MCP || path.join(path.dirname(coreCommand()), 'aide-win.exe');
+  const p = env.AIDE_WIN_MCP || path.join(path.dirname(coreCommandPath()), 'aide-win.exe');
   return fs.existsSync(p) ? p : null;
 }
 
+function coreEnv() {
+  return { AIDE_PROVIDER: settings.get('provider'), AIDE_LANG: lang, ...(winTools() ? { AIDE_WIN_MCP: winTools() } : {}) };
+}
+
 function startCore() {
-  const extra = winTools() ? { AIDE_WIN_MCP: winTools() } : {};
-  core = new CoreProcess({ command: coreCommand(), env: { AIDE_PROVIDER: settings.get('provider'), AIDE_LANG: lang, ...extra } });
-  core.on('message', m => send('core', m));
+  core = new CoreProcess({ command: coreCommandPath(), env: coreEnv() });
+  core.on('message', onCore);
   core.on('log', d => process.stderr.write('[core] ' + d));
   core.on('exit', code => {
     if (quitting) return;
-    send('core', { t: 'notice', text: L(`두뇌(aide-core)가 멈췄어요 (${code}). 다시 켜는 중…`, `aide-core stopped (${code}). Restarting…`) });
+    broadcast('core', { t: 'notice', text: L(`두뇌(aide-core)가 멈췄어요 (${code}). 다시 켜는 중…`, `aide-core stopped (${code}). Restarting…`) });
     if (restarts++ < 5) setTimeout(() => { core.start(); core.send({ t: 'hello' }); }, 1000);
   });
   core.start();
   core.send({ t: 'hello' });
 }
 
-function send(ch, m) { if (win && !win.isDestroyed()) win.webContents.send(ch, m); }
+function onCore(m) {
+  broadcast('core', m);
+  if (m.t === 'rooms' && m.provider && m.provider !== settings.get('provider')) {
+    // 방을 고르면 그 방의 AI 로 바뀐다 → 트레이·창 표시도
+    settings.set('provider', m.provider);
+    buildTray(); broadcast('info', info());
+  }
+  if (m.t === 'remind') remind(m);
+}
+
+/** 예약 알림: 윈도우 알림 + 빠른 창을 포커스 없이 */
+function remind(m) {
+  if (Notification.isSupported()) new Notification({ title: '⏰ Aide', body: m.text, icon: ICON }).show();
+  if (!win.isVisible()) show(false);
+}
+
+function broadcast(ch, m) {
+  for (const w of [win, home]) if (w && !w.isDestroyed()) w.webContents.send(ch, m);
+}
+
+const prefs = { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true };
 
 function createWindow() {
   win = new BrowserWindow({
     width: 520, height: 640, minWidth: 380, minHeight: 320, show: false, frame: false,
-    alwaysOnTop: true, skipTaskbar: true, backgroundColor: '#0b0b0f', title: 'Aide',
+    alwaysOnTop: true, skipTaskbar: true, backgroundColor: '#0b0b0f', title: 'Aide', icon: ICON,
     ...(isWin ? { backgroundMaterial: 'acrylic' } : {}),
-    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true },
+    webPreferences: prefs,
   });
   win.loadFile(path.join(__dirname, 'ui', 'index.html'));
   win.on('close', e => { if (!quitting) { e.preventDefault(); win.hide(); } });
   win.webContents.on('did-finish-load', () => core.send({ t: 'hello' }));
+}
+
+/** 메인 창: 대화방 · 루틴·예약 · 한 일 · 설정 (맥 메인 창과 같은 네 화면) */
+function openHome(section) {
+  if (home && !home.isDestroyed()) {
+    if (section) home.webContents.send('section', section);
+    if (home.isMinimized()) home.restore();
+    home.show(); home.focus();
+    return;
+  }
+  home = new BrowserWindow({
+    width: 1080, height: 720, minWidth: 760, minHeight: 520, show: false, backgroundColor: '#0b0b0f', title: 'Aide', icon: ICON,
+    ...(isWin ? { titleBarStyle: 'hidden', titleBarOverlay: { color: '#00000000', symbolColor: '#eceaf2', height: 38 } } : {}),
+    webPreferences: prefs,
+  });
+  home.loadFile(path.join(__dirname, 'ui', 'home.html'), { query: section ? { section } : {} });
+  home.once('ready-to-show', () => { if (!env.AIDE_SHELL_SHOT) home.show(); });
+  home.webContents.on('did-finish-load', () => { for (const t of ['hello', 'rooms', 'lists', 'config']) core.send({ t }); });
+  home.on('closed', () => { home = null; });
 }
 
 /** 마우스가 있는 화면의 아래 가운데 (맥판 대화 창 자리와 같게) */
@@ -68,65 +120,94 @@ function place() {
 
 function show(focus = true) {
   // 창이 앞에 오기 전에, 사용자가 보던 창을 기억 (Aide 자신은 뺌)
-  if (!win.isFocused()) target = captureTarget({ command: winTools(), excludePid: process.pid });
+  if (focus && !win.isFocused()) target = captureTarget({ command: winTools(), excludePid: process.pid });
   if (!win.isVisible()) place();
-  if (focus) { win.show(); win.focus(); send('focus-input'); } else win.showInactive();
+  if (focus) { win.show(); win.focus(); win.webContents.send('focus-input'); } else win.showInactive();
 }
 function toggle() { if (win.isVisible() && win.isFocused()) win.hide(); else show(); }
 
-function registerHotkey() {
+function registerHotkey(key = settings.get('hotkey')) {
   globalShortcut.unregisterAll();
-  const key = settings.get('hotkey');
-  if (!globalShortcut.register(key, toggle)) {
-    send('core', { t: 'notice', text: L(`단축키 ${key} 를 쓸 수 없어요 (다른 프로그램이 쓰는 중). 트레이 아이콘으로 여세요.`, `Can't use ${key} (taken by another app). Open from the tray icon.`) });
-  }
+  try { if (globalShortcut.register(key, toggle)) return true; } catch { /* 잘못된 글자 조합 */ }
+  return false;
 }
 
 function setProvider(p) {
-  if (!PROVIDERS.includes(p) || p === settings.get('provider')) return;
+  if (!PROVIDERS.includes(p)) return;
   settings.set('provider', p);
-  restarts = 0;
-  core.restart({ AIDE_PROVIDER: p }).then(() => core.send({ t: 'hello' }));
-  send('info', info());
+  core.send({ t: 'provider', provider: p });   // 그 AI 의 최근 방으로 (aide-core 가 방·대화 ID 를 맞춘다)
+  broadcast('info', info());
   buildTray();
 }
 
 function info() {
-  return { lang, provider: settings.get('provider'), hotkey: settings.get('hotkey'), providers: PROVIDERS.map(id => ({ id, title: TITLES[id] })) };
+  return {
+    lang, provider: settings.get('provider'), hotkey: settings.get('hotkey'), openAtLogin: settings.get('openAtLogin'),
+    langSetting: settings.get('lang'), platform: process.platform, version: app.getVersion(),
+    providers: PROVIDERS.map(id => ({ id, title: TITLES[id] })),
+  };
 }
 
 function buildTray() {
-  const icon = nativeImage.createFromPath(path.join(__dirname, 'assets', 'icon.png')).resize({ width: 16, height: 16 });
-  if (!tray) { tray = new Tray(icon); tray.setToolTip('Aide'); tray.on('click', toggle); }
+  const icon = nativeImage.createFromPath(ICON).resize({ width: 16, height: 16 });
+  if (!tray) { tray = new Tray(icon); tray.setToolTip('Aide'); tray.on('click', toggle); tray.on('double-click', () => openHome()); }
   const p = settings.get('provider');
   tray.setContextMenu(Menu.buildFromTemplate([
-    { label: L('Aide 열기', 'Open Aide') + `   ${settings.get('hotkey')}`, click: () => show() },
+    { label: L('빠른 대화', 'Quick chat') + `   ${settings.get('hotkey')}`, click: () => show() },
+    { label: L('Aide 열기…', 'Open Aide…'), click: () => openHome() },
+    { label: L('설정…', 'Settings…'), click: () => openHome('settings') },
     { type: 'separator' },
     ...PROVIDERS.map(id => ({ label: TITLES[id], type: 'radio', checked: id === p, click: () => setProvider(id) })),
     { type: 'separator' },
-    { label: L('새 대화', 'New conversation'), click: () => { core.send({ t: 'new' }); send('core', { t: 'clear' }); } },
-    ...(isWin || process.platform === 'darwin' ? [{
-      label: L('컴퓨터 켤 때 실행', 'Start at login'), type: 'checkbox', checked: settings.get('openAtLogin'),
-      click: i => { settings.set('openAtLogin', i.checked); app.setLoginItemSettings({ openAtLogin: i.checked }); },
-    }] : []),
+    { label: L('새 대화', 'New conversation'), click: () => core.send({ t: 'new' }) },
     { type: 'separator' },
     { label: L('끝내기', 'Quit'), click: () => app.quit() },
   ]));
 }
 
-ipcMain.handle('ask', async (_e, text) => {
+function applySetting(k, v) {
+  if (k === 'hotkey') {
+    const old = settings.get('hotkey');
+    if (typeof v !== 'string' || !registerHotkey(v.trim())) {
+      registerHotkey(old);
+      return { ok: false, message: L(`${v} 는 쓸 수 없어요 (잘못된 조합이거나 다른 프로그램이 쓰는 중).`, `Can't use ${v} (invalid, or taken by another app).`) };
+    }
+    settings.set('hotkey', v.trim());
+  } else if (k === 'openAtLogin') {
+    if (!settings.set(k, v)) return { ok: false };
+    app.setLoginItemSettings({ openAtLogin: v });
+  } else if (k === 'lang') {
+    if (!settings.set(k, v)) return { ok: false };
+    const next = pickLang();
+    if (next !== lang) { lang = next; restarts = 0; core.restart(coreEnv()).then(() => { for (const t of ['hello', 'rooms', 'lists', 'config']) core.send({ t }); }); }
+  } else return { ok: false };
+  buildTray(); broadcast('info', info());
+  return { ok: true };
+}
+
+/** 묻기: 모든 창에 질문을 먼저 보여 주고 aide-core 로 (빠른 창이면 사용자가 보던 창을 붙인다) */
+ipcMain.handle('ask', async (e, text) => {
   const id = crypto.randomUUID();
-  const t = await target;
+  const fromQuick = win && e.sender === win.webContents;
+  const t = fromQuick ? await target : null;
+  broadcast('core', { t: 'ask', id, text });
   core.send(t ? { t: 'ask', id, text, target: t } : { t: 'ask', id, text });
   return id;
 });
-ipcMain.on('stop', () => core.send({ t: 'stop' }));
-ipcMain.on('new', () => core.send({ t: 'new' }));
-ipcMain.on('hide', () => win.hide());
+ipcMain.on('send', (_e, m) => {
+  const c = coreCommand(m);
+  if (!c) return;
+  if (c.t === 'provider') return setProvider(c.provider);
+  if (c.t === 'new') broadcast('core', { t: 'clear' });
+  core.send(c);
+  if (c.t === 'new') core.send({ t: 'rooms' });   // 새 방이 목록에 보이게
+});
+ipcMain.on('hide', e => { if (win && e.sender === win.webContents) win.hide(); });
+ipcMain.on('home', (_e, section) => openHome(section));
 ipcMain.handle('info', () => info());
-ipcMain.on('provider', (_e, p) => setProvider(p));
+ipcMain.handle('setting', (_e, k, v) => applySetting(k, v));
 
-app.on('second-instance', () => show());
+app.on('second-instance', () => openHome());
 app.on('window-all-closed', e => e.preventDefault());
 app.on('before-quit', () => { quitting = true; });
 app.on('will-quit', async e => {
@@ -136,22 +217,31 @@ app.on('will-quit', async e => {
 
 app.whenReady().then(() => {
   if (process.platform === 'darwin') app.dock?.hide();
+  if (isWin) app.setAppUserModelId('app.aide.desktop');   // 윈도우 알림에 이름·아이콘
   settings = new Settings(path.join(app.getPath('userData'), 'settings.json'));
+  lang = pickLang();
   startCore();
   createWindow();
   buildTray();
-  registerHotkey();
+  if (!registerHotkey()) {
+    win.webContents.once('did-finish-load', () => broadcast('core', { t: 'notice', text: L(`단축키 ${settings.get('hotkey')} 를 쓸 수 없어요 (다른 프로그램이 쓰는 중). 설정에서 바꿔 주세요.`, `Can't use ${settings.get('hotkey')} (taken by another app). Change it in Settings.`) }));
+  }
   if (env.AIDE_SHELL_SHOT) shellTest();
+  else if (settings.isNew) { settings.set('lang', settings.get('lang')); openHome(); }   // 처음 켜면 메인 창으로 시작
 });
 
-/** 사람 없이 시험: 창을 포커스 없이 띄우고 질문 → 답이 끝나면 창을 찍고 끝낸다 (AIDE_SHELL_SHOT=파일, AIDE_SHELL_ASK=질문) */
+/**
+ * 사람 없이 시험 (CI): AIDE_SHELL_SHOT=파일 [AIDE_SHELL_ASK=질문] [AIDE_SHELL_HOME=chat|auto|activity|settings]
+ * 창을 포커스 없이 띄우고 (질문하고 답이 끝나면) 찍고 끝낸다. HOME 이면 메인 창을 찍는다.
+ */
 function shellTest() {
-  win.webContents.once('did-finish-load', async () => {
-    show(false);
-    const shot = async () => { fs.writeFileSync(env.AIDE_SHELL_SHOT, (await win.webContents.capturePage()).toPNG()); app.quit(); };
-    if (!env.AIDE_SHELL_ASK) return setTimeout(shot, 800);
-    core.on('message', m => { if (m.t === 'done' || m.t === 'error') setTimeout(shot, 400); });
-    setTimeout(() => win.webContents.executeJavaScript(`window.__ask(${JSON.stringify(env.AIDE_SHELL_ASK)})`), 600);
+  const target = env.AIDE_SHELL_HOME ? (openHome(env.AIDE_SHELL_HOME), home) : win;
+  target.webContents.once('did-finish-load', async () => {
+    if (target === win) show(false); else home.showInactive();
+    const shot = async () => { fs.writeFileSync(env.AIDE_SHELL_SHOT, (await target.webContents.capturePage()).toPNG()); app.quit(); };
+    if (!env.AIDE_SHELL_ASK) return setTimeout(shot, 1500);
+    core.on('message', m => { if (m.t === 'done' || m.t === 'error') setTimeout(shot, 600); });
+    setTimeout(() => target.webContents.executeJavaScript(`window.__ask(${JSON.stringify(env.AIDE_SHELL_ASK)})`), 900);
     setTimeout(shot, 90000);
   });
 }

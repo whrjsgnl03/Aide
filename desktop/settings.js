@@ -4,16 +4,18 @@ const path = require('node:path');
 
 const PROVIDERS = ['claude', 'codex', 'agy'];
 // Alt+Space 는 PowerToys Run 과 같은 자리 — 윈도우에서 흔히 쓰는 "불러내기" 키
-const DEFAULTS = { provider: 'claude', hotkey: 'Alt+Space', openAtLogin: false };
+const DEFAULTS = { provider: 'claude', hotkey: 'Alt+Space', openAtLogin: false, lang: 'auto' };
 const valid = {
   provider: v => PROVIDERS.includes(v),
   hotkey: v => typeof v === 'string' && v.trim().length > 0,
   openAtLogin: v => typeof v === 'boolean',
+  lang: v => ['auto', 'ko', 'en'].includes(v),
 };
 
 class Settings {
   constructor(file) {
     this.file = file;
+    this.isNew = !fs.existsSync(file);   // 처음 켠 것
     let saved = {};
     try { saved = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { saved = {}; }
     this.values = { ...DEFAULTS };
