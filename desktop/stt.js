@@ -24,10 +24,13 @@ function freePort() {
   });
 }
 
+// 빔 검색 대신 한 번에(greedy), 시각 표시 없이 — 짧은 말은 이게 훨씬 빠름
+const FAST = ['-bs', '1', '-bo', '1', '-nt', '-fa'];
+
 class Whisper {
   /** exe+model 이면 직접 띄우고, url 이면 이미 떠 있는 서버(시험용) */
-  constructor({ exe, model, url, lang = 'ko', log = () => {} }) {
-    Object.assign(this, { exe, model, url, lang, log });
+  constructor({ exe, model, url, lang = 'ko', log = () => {}, args = FAST, threads }) {
+    Object.assign(this, { exe, model, url, lang, log, args, threads });
     this.child = null; this.ready = url ? Promise.resolve() : null;
   }
 
@@ -36,9 +39,8 @@ class Whisper {
     this.ready = (async () => {
       const port = await freePort();
       this.url = `http://127.0.0.1:${port}`;
-      const threads = String(Math.max(2, Math.min(8, os.cpus().length - 1)));
-      this.child = spawn(this.exe, ['-m', this.model, '--host', '127.0.0.1', '--port', String(port), '-t', threads, '-l', this.lang,
-        '-bs', '1', '-bo', '1', '-nt', '-fa'],   // 빔 검색 대신 한 번에(greedy), 시각 표시 없이 — 짧은 말은 이게 훨씬 빠름
+      const threads = String(this.threads || Math.max(2, Math.min(8, os.cpus().length - 1)));
+      this.child = spawn(this.exe, ['-m', this.model, '--host', '127.0.0.1', '--port', String(port), '-t', threads, '-l', this.lang, ...this.args],
         { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] });
       this.child.stderr.on('data', d => this.log(String(d)));
       this.child.on('exit', code => { this.log(`whisper-server exit ${code}\n`); this.child = null; this.ready = null; });
@@ -70,4 +72,4 @@ class Whisper {
   stop() { if (this.child) this.child.kill(); this.child = null; this.ready = null; }
 }
 
-module.exports = { Whisper, cleanText };
+module.exports = { Whisper, cleanText, FAST };
