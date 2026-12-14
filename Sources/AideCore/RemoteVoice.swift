@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking   // 윈도우·리눅스: URLSession·URLRequest 는 여기
+#endif
 
 /// ~/.monorouter.env 의 키/주소
 public struct MonoRouterEnv: Equatable {

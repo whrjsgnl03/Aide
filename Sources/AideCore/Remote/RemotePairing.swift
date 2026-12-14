@@ -16,9 +16,7 @@ public struct RemotePairing: Equatable, Sendable {
     }
 
     public static func generate(relay: URL) -> RemotePairing {
-        var bytes = [UInt8](repeating: 0, count: 32)
-        _ = SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes)
-        return RemotePairing(secret: Data(bytes), relay: relay)
+        RemotePairing(secret: Data(secureRandomBytes(32)), relay: relay)
     }
 
     /// `aide://pair?v=1&k=<b64url>&r=<url-encoded relay>`

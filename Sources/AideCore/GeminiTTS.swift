@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking   // 윈도우·리눅스: URLSession·URLRequest 는 여기
+#endif
 
 /// Gemini TTS (Google, 사용자 키, 스트리밍 SSE). 오디오는 16-bit PCM, 24kHz, 모노.
 public enum GeminiTTS {

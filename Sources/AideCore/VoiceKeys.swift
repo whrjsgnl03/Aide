@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking   // 윈도우·리눅스: URLSession·URLRequest 는 여기
+#endif
 
 /// 음성 API 키 (메뉴에서 넣은 키, 키체인 보관)
 public enum VoiceKeys {
