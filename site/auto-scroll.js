@@ -14,6 +14,7 @@
   const compareEl = document.getElementById("compare");
   const workspaceEl = document.getElementById("workspace");
   const installEl = document.getElementById("install");
+  const phoneEl = document.getElementById("phone");
 
   let active = false;
   let raf = 0;
@@ -49,6 +50,7 @@
     if (inPinnedRange(compareEl, "cmp-pinned")) return innerHeight * 0.40;
     if (inPinnedRange(workspaceEl, "hic-ws-on")) return innerHeight * 0.685;
     if (inPinnedRange(installEl, "hic-install-on")) return innerHeight * 0.685;
+    if (inPinnedRange(phoneEl, "ph-on")) return innerHeight * 0.685;
     // 일반 읽기 구간
     return 235;
   }

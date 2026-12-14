@@ -131,6 +131,15 @@
         number($(".hero h1"), 1); await sleep(250); number(first(".hero .dl"), 2); await sleep(250); number($(".hero .fine"), 3);
         return T("① ⌥ 누르고 말하면 화면을 보고 대신 해 줘요. ② 무료·오픈소스이고, 쓰던 AI 구독으로 돌아가요. ③ 애플 실리콘 맥이면 설치 2분이에요.",
                  "① Hold ⌥ and talk — it sees your screen and does it for you. ② Free and open source, on the AI subscription you already have. ③ Apple Silicon Mac, two-minute setup."); } },
+    { k: ["폰", "휴대폰", "핸드폰", "안드로이드", "갤럭시", "apk", "android", "phone", "mobile", "밖에서", "원격", "remote"], async run() {
+        if (window.aidePhone) {   // 폰 앱 애니메이션 첫 장면으로
+          scrollTo({ top: window.aidePhone.top(0), behavior: reduce ? "auto" : "smooth" }); await settle();
+          return T("안드로이드 앱이 있어요. QR 한 번 찍으면 밖에서도 폰으로 집 맥에 시킬 수 있어요. 스크롤하면 어떻게 되는지 보여 줘요.",
+                   "There's an Android app. Scan one QR and you can ask your Mac at home from your phone. Scroll to see how it works.");
+        }
+        const b = $("#apk") || $("#android"); await go($("#android"), "start"); if (b) { await point(b); draw(b); }
+        return T("안드로이드 앱은 여기서 받아요. 맥 Aide 설정 › 폰 연결의 QR 을 찍으면 연결돼요.",
+                 "Get the Android app here, then scan the QR in Aide › Settings › Phone on your Mac."); } },
     { k: ["다운", "받을", "받아", "받으", "dmg", "download", "getit", "어디서구"], async run() {
         const b = first(".hero .dl") || first(".dl"); await go(b); await point(b); draw(b);
         const soon = b.classList.contains("soon");

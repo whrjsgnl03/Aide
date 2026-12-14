@@ -5,11 +5,12 @@
 # Aide
 
 **Talk. Your Mac does it.**<br>
-A voice assistant in your macOS menu bar — powered by the AI subscription you already have.
+A voice assistant in your macOS menu bar — powered by the AI subscription you already have. Out and about? Use the Android app.
 
 <p>
   <a href="https://github.com/whrjsgnl03/Aide/releases/latest/download/Aide.dmg"><img src="https://img.shields.io/github/v/release/whrjsgnl03/Aide?label=Download%20Aide.dmg&style=for-the-badge&color=7d63e8&logo=apple&logoColor=white" alt="Download Aide.dmg"></a>
   <a href="https://aide-mauve.vercel.app"><img src="https://img.shields.io/badge/Website-Live-18181b?style=for-the-badge&logo=vercel&logoColor=white" alt="Website"></a>
+  <a href="https://aide-mauve.vercel.app/#android"><img src="https://img.shields.io/github/v/release/whrjsgnl03/Aide?label=Android%20APK&style=for-the-badge&color=3ddc84&logo=android&logoColor=white" alt="Android APK"></a>
 </p>
 
 <p>
@@ -19,6 +20,7 @@ A voice assistant in your macOS menu bar — powered by the AI subscription you 
 <p>
   <img src="https://img.shields.io/badge/macOS-14%2B%20%C2%B7%20Apple%20Silicon-27272a?style=flat-square" alt="macOS 14+ Apple Silicon">
   <img src="https://img.shields.io/badge/Swift-6-27272a?style=flat-square&logo=swift&logoColor=white" alt="Swift 6">
+  <img src="https://img.shields.io/badge/Android-10%2B%20%C2%B7%20Remote-27272a?style=flat-square&logo=android&logoColor=white" alt="Android 10+">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-27272a?style=flat-square" alt="MIT License"></a>
   <a href="README.md"><img src="https://img.shields.io/badge/%ED%95%9C%EA%B5%AD%EC%96%B4-README.md-27272a?style=flat-square" alt="한국어 README"></a>
 </p>
@@ -29,7 +31,7 @@ A voice assistant in your macOS menu bar — powered by the AI subscription you 
 
 Hold <kbd>⌥</kbd> anywhere on your Mac and speak. Aide looks at the window in front of you, answers aloud, and clicks, types, or draws right on your screen to get it done.
 
-It runs directly on your existing **Claude Code**, **OpenAI Codex**, or **Google Antigravity** subscription — no API keys, no per-request billing, and no server that sees your questions.
+It runs directly on your existing **Claude Code**, **OpenAI Codex**, or **Google Antigravity** subscription — no API keys, no per-request billing, and no server collecting your questions. When you're out, the **Android app** lets you ask the Mac at home (end-to-end encrypted).
 
 ---
 
@@ -75,6 +77,11 @@ It runs directly on your existing **Claude Code**, **OpenAI Codex**, or **Google
       <strong>Main window, activity log &amp; undo</strong><br>
       Open the liquid-glass main window (<kbd>⌘</kbd>+<kbd>O</kbd>) to manage chats, routines, schedules, settings, and every recent action with one-click Undo. Hide the menu bar icon anytime to use Dock-only mode.
     </td>
+  <tr>
+    <td colspan="2" valign="top">
+      <strong>From your phone (Android app)</strong><br>
+      Run the Mac at home from your phone while you're out. Pair once with a QR, ask by voice or text, and the Mac does the work — answers, screenshots and files (up to 100 MB) come back to your phone. End-to-end encrypted, so even the relay can't read it.
+    </td>
   </tr>
 </table>
 
@@ -94,6 +101,7 @@ It runs directly on your existing **Claude Code**, **OpenAI Codex**, or **Google
 1. **[Download `Aide.dmg`](https://github.com/whrjsgnl03/Aide/releases/latest/download/Aide.dmg)** (or visit the [website](https://aide-mauve.vercel.app) / [Releases](https://github.com/whrjsgnl03/Aide/releases)) and open it.
 2. Drag **Aide** into your **Applications** folder and launch it.
 3. Follow the built-in **Setup Guide** — one button per step with live status checks.
+4. *(Optional)* To use it from your phone, install [`Aide-android-<version>.apk`](https://aide-mauve.vercel.app/#android) on an Android phone and scan the QR in Aide › Settings › **Phone**. → [From your phone](#from-your-phone-android)
 
 > [!NOTE]
 > Because Aide is self-signed and not yet notarized by Apple, macOS blocks the very first launch. Open **System Settings › Privacy & Security**, scroll down, and click **Open Anyway**.
@@ -188,12 +196,15 @@ scripts/make-dmg.sh         # package installer → dist/Aide.dmg
 
 - First app build runs `scripts/fetch-supertonic.sh` to download ONNX Runtime + Supertonic 3 models (~450 MB once into `build.noindex/vendor/`, git-ignored).
 - If a code-signing certificate named **`Aide Self Sign`** exists in your Keychain, builds sign with it so macOS permissions survive rebuilds.
-- Publishing a release: bump `VERSION`, commit, and run `scripts/release.sh "release notes"`.
+- Publishing a release: bump `VERSION`, commit, and run `scripts/release.sh "release notes"`, then `scripts/release-android.sh --upload` to attach the Android APK to the same release (signing key and `google-services.json` are not in the repo).
+- Android app: with Android Studio's JDK, `cd android && ./gradlew :app:testDebugUnitTest` / `assembleDebug`. Relay: `cd relay && npx vitest run`, deploy with `npx wrangler deploy`.
 
 ```text
 Sources/AideCore/     Headless logic — AI backends, prompts, wake word, voice, updates (tested)
 Sources/Aide/         macOS app — menu bar, GPU Aide companion, built-in Accessibility engine (aide-mac), agent cursor, Chrome bridge, Supertonic TTS
 Sources/COnnxRuntime/ ONNX Runtime C headers (libonnxruntime.dylib loaded at runtime from bundle)
+android/              Android phone app (Kotlin · Jetpack Compose) — QR pairing, voice & chat, file receive, push
+relay/                Phone↔Mac relay (Cloudflare Workers + Durable Objects) — forwards ciphertext only
 site/                 Landing page (Vercel: cd site && vercel deploy --prod)
 Resources/            App icon, menu bar icon, Chrome extension
 scripts/              Build, DMG, vendor fetch, and release scripts

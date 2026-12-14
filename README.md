@@ -5,11 +5,12 @@
 # Aide
 
 **말하면, 맥이 해요.**<br>
-이미 쓰고 있는 AI 구독으로 돌아가는 macOS 메뉴바 음성 비서
+이미 쓰고 있는 AI 구독으로 돌아가는 macOS 메뉴바 음성 비서 · 밖에서는 안드로이드 폰으로
 
 <p>
   <a href="https://github.com/whrjsgnl03/Aide/releases/latest/download/Aide.dmg"><img src="https://img.shields.io/github/v/release/whrjsgnl03/Aide?label=Aide.dmg%20%EB%8B%A4%EC%9A%B4%EB%A1%9C%EB%93%9C&style=for-the-badge&color=7d63e8&logo=apple&logoColor=white" alt="Aide.dmg 다운로드"></a>
   <a href="https://aide-mauve.vercel.app"><img src="https://img.shields.io/badge/%EC%9B%B9%EC%82%AC%EC%9D%B4%ED%8A%B8-%EB%B0%94%EB%A1%9C%EA%B0%80%EA%B8%B0-18181b?style=for-the-badge&logo=vercel&logoColor=white" alt="웹사이트"></a>
+  <a href="https://aide-mauve.vercel.app/#android"><img src="https://img.shields.io/github/v/release/whrjsgnl03/Aide?label=%EC%95%88%EB%93%9C%EB%A1%9C%EC%9D%B4%EB%93%9C%20APK&style=for-the-badge&color=3ddc84&logo=android&logoColor=white" alt="안드로이드 APK"></a>
 </p>
 
 <p>
@@ -19,6 +20,7 @@
 <p>
   <img src="https://img.shields.io/badge/macOS-14%2B%20%C2%B7%20Apple%20Silicon-27272a?style=flat-square" alt="macOS 14+ Apple Silicon">
   <img src="https://img.shields.io/badge/Swift-6-27272a?style=flat-square&logo=swift&logoColor=white" alt="Swift 6">
+  <img src="https://img.shields.io/badge/Android-10%2B%20%C2%B7%20%ED%8F%B0%20%EC%9B%90%EA%B2%A9-27272a?style=flat-square&logo=android&logoColor=white" alt="Android 10+">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-27272a?style=flat-square" alt="MIT License"></a>
   <a href="README.en.md"><img src="https://img.shields.io/badge/English-README.en.md-27272a?style=flat-square" alt="English README"></a>
 </p>
@@ -29,7 +31,7 @@
 
 맥의 어떤 앱에서든 <kbd>⌥</kbd>를 누르고 말하세요. Aide가 지금 보고 있는 화면을 함께 보고 소리로 답하며, 필요하면 직접 클릭하고 입력하고 화면에 그려서 해결해 줍니다.
 
-이미 쓰고 있는 **Claude Code**, **OpenAI Codex**, **Google Antigravity** 구독을 그대로 쓰므로 API 키나 별도 사용량 과금이 없고, 내 질문을 받아 보는 중간 서버도 없습니다.
+이미 쓰고 있는 **Claude Code**, **OpenAI Codex**, **Google Antigravity** 구독을 그대로 쓰므로 API 키나 별도 사용량 과금이 없고, 내 질문을 모아 보는 서버도 없습니다. 밖에서는 **안드로이드 앱**으로 집에 있는 맥에 시킬 수 있어요(끝까지 암호화).
 
 ---
 
@@ -75,6 +77,11 @@
       <strong>메인 창 · 한 일 기록 &amp; 되돌리기</strong><br>
       <kbd>⌘</kbd>+<kbd>O</kbd>로 메인 창을 열어 대화·루틴·예약·설정을 관리하고, Aide가 수정한 내역을 한 번에 되돌릴 수 있어요. 메뉴바 아이콘을 숨기고 Dock으로만 쓰는 것도 가능합니다.
     </td>
+  <tr>
+    <td colspan="2" valign="top">
+      <strong>밖에서는 폰으로 (안드로이드 앱)</strong><br>
+      집에 있는 맥을 밖에서 폰으로 부려요. QR 한 번으로 연결하고, 말이나 글로 시키면 맥이 직접 하고, 답·맥 화면·만든 파일(100MB까지)이 폰으로 와요. 맥과 폰 사이는 끝까지 암호화돼 중계 서버도 내용을 못 봅니다.
+    </td>
   </tr>
 </table>
 
@@ -94,6 +101,7 @@
 1. **[`Aide.dmg` 바로 다운로드](https://github.com/whrjsgnl03/Aide/releases/latest/download/Aide.dmg)** (또는 [웹사이트](https://aide-mauve.vercel.app) · [Releases](https://github.com/whrjsgnl03/Aide/releases)) 후 파일을 엽니다.
 2. **Aide**를 **Applications** 폴더로 끌어다 놓고 실행합니다.
 3. 처음 뜨는 **설정 도우미**에서 단계별 버튼만 순서대로 누르면 끝납니다.
+4. *(선택)* 폰으로도 쓰려면 [`Aide-android-<버전>.apk`](https://aide-mauve.vercel.app/#android)를 안드로이드 폰에 설치하고, 맥 Aide › 설정 › **폰 연결**의 QR 을 찍어요. → [밖에서는 폰으로](#밖에서는-폰으로-안드로이드)
 
 > [!NOTE]
 > 개인 개발자가 자체 서명한 앱이라 아직 Apple 공증 전입니다. 처음 실행할 때 macOS가 막으면 **시스템 설정 › 개인정보 보호 및 보안**에서 **그래도 열기**를 한 번 눌러 주세요.
@@ -188,12 +196,15 @@ scripts/make-dmg.sh         # 설치 DMG 생성 → dist/Aide.dmg
 
 - 첫 앱 빌드 시 `scripts/fetch-supertonic.sh`가 ONNX Runtime과 Supertonic 3 모델(약 450MB)을 `build.noindex/vendor/`에 한 번 받습니다(git 미포함).
 - 키체인에 **`Aide Self Sign`** 인증서가 있으면 그걸로 서명해 다시 빌드해도 macOS 권한이 유지됩니다.
-- 새 버전 발행: `VERSION` 올리고 커밋 후 `scripts/release.sh "바뀐 점"`.
+- 새 버전 발행: `VERSION` 올리고 커밋 후 `scripts/release.sh "바뀐 점"` → 안드로이드 APK 는 `scripts/release-android.sh --upload`(같은 Release 에 붙음, 서명 키·`google-services.json` 은 저장소에 없음).
+- 안드로이드 앱: Android Studio 의 JDK 로 `cd android && ./gradlew :app:testDebugUnitTest` / `assembleDebug`. 중계 서버: `cd relay && npx vitest run`, 배포는 `npx wrangler deploy`.
 
 ```text
 Sources/AideCore/     UI 없는 핵심 로직 — AI 연결, 프롬프트, 호출어, 목소리, 업데이트 (테스트 대상)
 Sources/Aide/         macOS 앱 — 메뉴바, GPU Aide 컴패니언, 내장 접근성 자동화(aide-mac), 에이전트 커서, Chrome 통로, Supertonic 엔진
 Sources/COnnxRuntime/ ONNX Runtime C 헤더 (실행 시 번들 내 libonnxruntime.dylib 동적 로드)
+android/              안드로이드 폰 앱 (Kotlin · Jetpack Compose) — QR 짝짓기, 음성·채팅, 파일 받기, 푸시
+relay/                폰↔맥 중계 서버 (Cloudflare Workers + Durable Objects) — 암호문만 전달
 site/                 배포 웹사이트 (Vercel: cd site && vercel deploy --prod)
 Resources/            앱 아이콘, 메뉴바 아이콘, Chrome 확장
 scripts/              빌드·DMG·재료 다운로드·릴리스 스크립트
