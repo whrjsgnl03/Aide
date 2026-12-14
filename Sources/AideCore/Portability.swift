@@ -25,3 +25,11 @@ public func isAbsolutePath(_ p: String) -> Bool {
     let c = Array(p.prefix(3))
     return c.count == 3 && c[0].isASCII && c[0].isLetter && c[1] == ":" && (c[2] == "/" || c[2] == "\\")
 }
+
+public enum Platform {
+    #if os(Windows)
+    public static let isWindows = true
+    #else
+    public static let isWindows = false
+    #endif
+}

@@ -1,0 +1,35 @@
+import Foundation
+import AideCore
+
+// aide-core: 윈도우·리눅스 껍데기가 띄우는 두뇌. 표준 입력 JSON 한 줄 → 표준 출력 JSON 한 줄 (CoreServer 참고).
+// 환경변수: AIDE_PROVIDER=claude|codex|agy (AI 고르기), AIDE_STORE=대화 파일 경로, AIDE_LANG=ko|en
+setvbuf(stdout, nil, _IOLBF, 0)
+
+if let p = ProcessInfo.processInfo.environment["AIDE_PROVIDER"].flatMap(Provider.init(rawValue:)) {
+    AideSettings.provider = p
+}
+#if os(macOS)
+let defaultStoreName = "conversations-core.json"   // 맥에서 시험할 땐 맥 앱 대화와 섞지 않는다
+#else
+let defaultStoreName = "conversations.json"
+#endif
+let storeURL = ProcessInfo.processInfo.environment["AIDE_STORE"].map { URL(fileURLWithPath: $0) }
+    ?? AidePaths.support.appendingPathComponent(defaultStoreName)
+try? FileManager.default.createDirectory(at: storeURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+
+let server = MainActor.assumeIsolated {
+    CoreServer(makeBackend: { BackendFactory.make(AideSettings.provider) },
+               store: (try? ConversationStore.load(from: storeURL)) ?? ConversationStore(),
+               save: { try? $0.save(to: storeURL) },
+               output: { print($0) })
+}
+
+Thread.detachNewThread {
+    while let line = readLine(strippingNewline: true) {
+        DispatchQueue.main.async { MainActor.assumeIsolated { server.handle(line: line) } }
+    }
+    // 껍데기가 닫히면 CLI 를 남기지 않고 끝낸다
+    DispatchQueue.main.async { MainActor.assumeIsolated { server.shutdown() }; exit(0) }
+}
+// dispatchMain() 은 메인 스레드를 없애서 MainActor 확인이 깨진다 → 메인 런루프를 돌린다 (메인 큐도 여기서 처리)
+while true { RunLoop.main.run() }

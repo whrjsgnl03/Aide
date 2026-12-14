@@ -3,7 +3,7 @@ name: core (Windows · Linux)
 on:
   push:
     branches: [main]
-    paths: ["Sources/AideCore/**", "Tests/AideCoreTests/**", "Package.swift", ".github/workflows/core.yml"]
+    paths: ["Sources/AideCore/**", "Sources/aide-core/**", "Tests/AideCoreTests/**", "Package.swift", ".github/workflows/core.yml"]
   workflow_dispatch:
 env:
   AIDE_LANG: ko   # 시험 글귀가 한국어 기준
@@ -15,6 +15,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: swift build --build-tests
       - run: swift test
+      - run: swift build --product aide-core
   windows:
     runs-on: windows-latest
     steps:
@@ -25,3 +26,9 @@ jobs:
       # 최신 MSVC STL 이 더 새 Clang 을 요구함 — 버전 확인만 끈다
       - run: swift build --build-tests -Xcc -D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH -Xcxx -D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH
       - run: swift test --no-parallel -Xcc -D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH -Xcxx -D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH
+      - run: swift build -c release --product aide-core -Xcc -D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH -Xcxx -D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH
+      # 윈도우 껍데기가 쓸 두뇌 실행 파일 (Swift 런타임 DLL 은 아직 같이 안 묶음 — 1단계 끝에서)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aide-core-windows
+          path: .build/release/aide-core.exe

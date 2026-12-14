@@ -13,6 +13,8 @@ let package = Package(
         // Objective-C 예외 잡기 (installTap 등)
         .target(name: "ObjCCatch"),
         .executableTarget(name: "Aide", dependencies: ["AideCore", "COnnxRuntime", "ObjCCatch"]),
+        // 윈도우·리눅스판 두뇌 (맥에서도 빌드해 시험)
+        .executableTarget(name: "aide-core", dependencies: ["AideCore"]),
         .testTarget(name: "AideCoreTests", dependencies: ["AideCore"], resources: [.copy("Fixtures")])
     ]
 )
@@ -24,6 +26,7 @@ let package = Package(
     dependencies: [.package(url: "https://github.com/apple/swift-crypto.git", "3.0.0"..<"5.0.0")],
     targets: [
         .target(name: "AideCore", dependencies: [.product(name: "Crypto", package: "swift-crypto")]),
+        .executableTarget(name: "aide-core", dependencies: ["AideCore"]),
         .testTarget(name: "AideCoreTests", dependencies: ["AideCore", .product(name: "Crypto", package: "swift-crypto")],
                     resources: [.copy("Fixtures")])
     ]

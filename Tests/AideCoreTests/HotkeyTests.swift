@@ -121,3 +121,26 @@ private let LALT: UInt = 0x20, RALT: UInt = 0x40, LCMD: UInt = 0x08, RCMD: UInt 
         #expect(!isAbsolutePath("screenshot"))
     }
 }
+
+@Suite struct WindowsLocatorTests {
+    let home = #"C:\Users\u"#
+    @Test func windowsPathUsesSemicolonsAndUserDirs() {
+        let out = CleanEnvironment.make(from: ["Path": #"C:\Windows\system32;C:\Tools"#], home: home, windows: true)
+        let parts = out["Path"]!.split(separator: ";").map(String.init)
+        #expect(parts.contains(#"C:\Windows\system32"#))
+        #expect(parts.contains(#"C:\Users\u\.local\bin"#))
+        #expect(parts.contains(#"C:\Users\u\AppData\Roaming\npm"#))
+        #expect(!parts.contains("/usr/bin"))
+        #expect(out["PATH"] == nil)   // 윈도우 키 이름(Path)을 그대로 둔다 — 둘이면 자식 프로세스가 헷갈림
+    }
+    @Test func windowsFindsExeBeforeCmd() {
+        let found = ExecutableLocator.find("codex", env: ["Path": #"C:\Tools"#], home: home, windows: true,
+                                           isExecutable: { [#"C:\Users\u\AppData\Roaming\npm\codex.cmd"#, #"C:\Tools\codex.exe"#].contains($0) })
+        #expect(found == #"C:\Tools\codex.exe"#)
+    }
+    @Test func windowsFindsNpmCmd() {
+        let found = ExecutableLocator.find("codex", env: [:], home: home, windows: true,
+                                           isExecutable: { $0 == #"C:\Users\u\AppData\Roaming\npm\codex.cmd"# })
+        #expect(found == #"C:\Users\u\AppData\Roaming\npm\codex.cmd"#)
+    }
+}

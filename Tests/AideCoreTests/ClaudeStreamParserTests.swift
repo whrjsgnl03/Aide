@@ -50,3 +50,19 @@ func fixtureLines(_ name: String) -> [String] {
         #expect(exited)
     }
 }
+
+@Suite struct WindowsLineProcessTests {
+    /// npm 으로 깐 CLI 는 .cmd — 실행되고, 윈도우 줄 끝(\r\n)의 \r 이 줄에 남지 않아야 JSON 파서가 읽는다
+    @MainActor @Test(.enabled(if: Platform.isWindows)) func runsCmdAndStripsCR() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("aide-cmd-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let script = dir.appendingPathComponent("fake-cli.cmd")
+        try Data("@echo off\r\necho hello\r\necho {\"type\":\"x\"}\r\n".utf8).write(to: script)
+        let p = LineProcess(executable: script.path, arguments: [], environment: ProcessInfo.processInfo.environment, cwd: dir)
+        var got: [String] = []
+        p.onLine = { got.append($0) }
+        try p.start()
+        for _ in 0..<150 where got.count < 2 { try await Task.sleep(nanoseconds: 20_000_000) }
+        #expect(got == ["hello", #"{"type":"x"}"#])
+    }
+}

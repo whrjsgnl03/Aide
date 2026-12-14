@@ -56,6 +56,7 @@ public final class SessionController: ObservableObject {
     /// 폰으로 보낼 진행 상황 (상태·답 조각·끝·오류)
     public var onRemoteEvent: ((RemoteMessage) -> Void)?
     private var lastRemoteDelta = ""
+    private var remoteFromPhone = true
 
     public init(makeBackend: @escaping () -> AgentBackend, speaker: Speaker,
                 speakAnswers: @escaping () -> Bool, now: @escaping () -> Date = Date.init,
@@ -132,8 +133,10 @@ public final class SessionController: ObservableObject {
 
     /// 폰에서 온 질문. 맥이 다른 일을 하고 있으면 끊지 않고 false (폰에 busy).
     @discardableResult
-    public func submitRemote(id: String, text: String, spoken: Bool) -> Bool {
+    /// fromPhone: false 면 윈도우·리눅스 껍데기(같은 컴퓨터) — "밖에서 폰으로" 안내를 붙이지 않는다
+    public func submitRemote(id: String, text: String, spoken: Bool, fromPhone: Bool = true) -> Bool {
         guard !turnInFlight else { return false }
+        remoteFromPhone = fromPhone
         send(text, typed: true, frontApp: nil, windowTitle: nil, pid: nil, windowId: nil, screenshot: nil, remote: id)
         return true
     }
@@ -197,7 +200,7 @@ public final class SessionController: ObservableObject {
         replaceOnNextDelta = false
         spokenCount = 0
         do {
-            let turn = remote == nil ? t : PromptBuilder.remoteLine + "\n" + t
+            let turn = remote == nil || !remoteFromPhone ? t : PromptBuilder.remoteLine + "\n" + t
             try b.send(PromptBuilder.userTurn(transcript: turn, frontApp: frontApp, windowTitle: windowTitle, pid: pid, windowId: windowId,
                                               hasScreenshot: screenshot != nil, windowSnapshot: windowSnapshot, selection: selection, now: now()), image: screenshot)
             turnInFlight = true

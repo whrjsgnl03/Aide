@@ -67,7 +67,10 @@ public final class LineProcess {
         while let nl = buffer.firstIndex(of: 0x0A) {
             let lineData = buffer[buffer.startIndex..<nl]
             buffer.removeSubrange(buffer.startIndex...nl)
-            if let s = String(data: lineData, encoding: .utf8), !s.isEmpty { lines.append(s) }
+            if var s = String(data: lineData, encoding: .utf8) {
+                if s.hasSuffix("\r") { s.removeLast() }   // 윈도우 프로그램의 \r\n
+                if !s.isEmpty { lines.append(s) }
+            }
         }
         lock.unlock()
         guard !lines.isEmpty else { return }

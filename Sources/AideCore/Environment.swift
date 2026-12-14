@@ -14,10 +14,18 @@ public enum CleanEnvironment {
         ["\(home)/.local/bin", "/opt/homebrew/bin", "/usr/local/bin", "\(home)/.bun/bin", "\(home)/.npm-global/bin"]
     }
 
-    public static func make(from env: [String: String], home: String) -> [String: String] {
+    public static func make(from env: [String: String], home: String, windows: Bool = Platform.isWindows) -> [String: String] {
         var out = env.filter { key, _ in
             keptKeys.contains(key) ||
             (!removedKeys.contains(key) && !removedPrefixes.contains(where: { key.hasPrefix($0) }))
+        }
+        if windows {
+            // 윈도우: 키 이름이 보통 "Path", 구분자는 ";"
+            let key = out.keys.first { $0.uppercased() == "PATH" } ?? "Path"
+            var parts = (out[key] ?? "").split(separator: ";").map(String.init)
+            for p in windowsExtraPaths(home: home).reversed() where !parts.contains(p) { parts.insert(p, at: 0) }
+            out[key] = parts.joined(separator: ";")
+            return out
         }
         var parts = (env["PATH"] ?? "").split(separator: ":").map(String.init)
         for p in extraPaths(home: home).reversed() where !parts.contains(p) { parts.insert(p, at: 0) }
@@ -25,15 +33,32 @@ public enum CleanEnvironment {
         out["PATH"] = parts.joined(separator: ":")
         return out
     }
+
+    /// 윈도우에서 CLI 가 깔리는 곳: 공식 설치(.local\bin), npm 전역, bun
+    public static func windowsExtraPaths(home: String) -> [String] {
+        [home + #"\.local\bin"#, home + #"\AppData\Roaming\npm"#, home + #"\.bun\bin"#]
+    }
 }
 
 public enum ExecutableLocator {
     /// custom: 사용자가 메뉴에서 직접 지정한 경로 (있고 실행 가능하면 우선)
     public static func find(_ name: String, env: [String: String], home: String, custom: String? = nil,
+                            windows: Bool = Platform.isWindows,
                             isExecutable: (String) -> Bool = { FileManager.default.isExecutableFile(atPath: $0) }) -> String? {
         if let custom, isExecutable(custom) { return custom }
-        let path = CleanEnvironment.make(from: env, home: home)["PATH"] ?? ""
-        for dir in path.split(separator: ":") {
+        let clean = CleanEnvironment.make(from: env, home: home, windows: windows)
+        if windows {
+            let path = clean.first { $0.key.uppercased() == "PATH" }?.value ?? ""
+            // 모든 폴더에서 .exe 먼저 (공식 설치), 없으면 npm 이 만드는 .cmd
+            for ext in [".exe", ".cmd", ".bat"] {
+                for dir in path.split(separator: ";") {
+                    let candidate = "\(dir)\\\(name)\(ext)"
+                    if isExecutable(candidate) { return candidate }
+                }
+            }
+            return nil
+        }
+        for dir in (clean["PATH"] ?? "").split(separator: ":") {
             let candidate = "\(dir)/\(name)"
             if isExecutable(candidate) { return candidate }
         }
