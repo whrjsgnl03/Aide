@@ -17,10 +17,10 @@ public final class AgyBackend: AgentBackend {
 
     static func instructions(fullTools: Bool) -> String {
         fullTools
-            ? PromptBuilder.systemPrompt + L(" 화면 조작은 call_mcp_tool 로 aide-mac 도구를 써라. 중간 설명 없이 최종 답만 말하라.",
-                                             " For screen control use the aide-mac tools via call_mcp_tool. Give only the final answer, no running commentary.")
-            : PromptBuilder.systemPrompt + L(" 스킬 문서나 파일을 읽지 말고, 명령도 실행하지 말고, call_mcp_tool 로 aide-mac 도구를 바로 써라. 중간 설명 없이 최종 답만 말하라.",
-                                             " Don't read skill docs or files and don't run commands; use the aide-mac tools via call_mcp_tool directly. Give only the final answer, no running commentary.")
+            ? PromptBuilder.systemPrompt + L(" 화면 조작은 call_mcp_tool 로 \(PromptBuilder.toolServer) 도구를 써라. 중간 설명 없이 최종 답만 말하라.",
+                                             " For screen control use the \(PromptBuilder.toolServer) tools via call_mcp_tool. Give only the final answer, no running commentary.")
+            : PromptBuilder.systemPrompt + L(" 스킬 문서나 파일을 읽지 말고, 명령도 실행하지 말고, call_mcp_tool 로 \(PromptBuilder.toolServer) 도구를 바로 써라. 중간 설명 없이 최종 답만 말하라.",
+                                             " Don't read skill docs or files and don't run commands; use the \(PromptBuilder.toolServer) tools via call_mcp_tool directly. Give only the final answer, no running commentary.")
     }
     static var instructions: String { instructions(fullTools: AideSettings.fullTools) }
 

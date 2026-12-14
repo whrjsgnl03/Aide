@@ -253,7 +253,7 @@ public final class MacSnapshotIndex<Entry>: @unchecked Sendable {
 /// AGY 전역 `~/.gemini/config/mcp_config.json` 병합기.
 /// 파일이 없으면 새로 만들고, 기존 서버(예: `cua-computer-use`)는 건드리지 않은 채 `aide-chrome`·`aide-mac`만 등록/갱신한다.
 public enum AgyMCPConfigMerger {
-    public static func merge(existingJSON: Data?, aideExecutable: String) throws -> Data {
+    public static func merge(existingJSON: Data?, aideExecutable: String?, winExecutable: String? = nil) throws -> Data {
         var root: [String: Any]
         if let data = existingJSON,
            let parsed = try JSONSerialization.jsonObject(with: data) as? [String: Any] {
@@ -262,8 +262,11 @@ public enum AgyMCPConfigMerger {
             root = [:]
         }
         var servers = root["mcpServers"] as? [String: Any] ?? [:]
-        servers["aide-chrome"] = ["command": aideExecutable, "args": ["--chrome-mcp"]]
-        servers["aide-mac"] = ["command": aideExecutable, "args": ["--mac-mcp"]]
+        if let aideExecutable {
+            servers["aide-chrome"] = ["command": aideExecutable, "args": ["--chrome-mcp"]]
+            servers["aide-mac"] = ["command": aideExecutable, "args": ["--mac-mcp"]]
+        }
+        if let winExecutable { servers["aide-win"] = ["command": winExecutable, "args": [String]()] }
         root["mcpServers"] = servers
         return try JSONSerialization.data(withJSONObject: root, options: [.prettyPrinted, .sortedKeys])
     }

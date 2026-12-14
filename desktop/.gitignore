@@ -1,3 +1,6 @@
 node_modules/
 dist/
 core-bin/
+win-tools/bin/
+win-tools/obj/
+win-tools/out/

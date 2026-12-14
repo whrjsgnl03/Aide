@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const crypto = require('node:crypto');
 const { CoreProcess } = require('./core');
 const { Settings, PROVIDERS } = require('./settings');
+const { captureTarget } = require('./target');
 
 const env = process.env;
 if (env.AIDE_USER_DATA) app.setPath('userData', env.AIDE_USER_DATA);   // 시험용: 설정·기록을 따로
@@ -16,14 +17,23 @@ const L = (ko, en) => (lang === 'ko' ? ko : en);
 const TITLES = { claude: 'Claude', codex: 'Codex', agy: 'Antigravity' };
 
 let settings, core, tray, win, quitting = false, restarts = 0;
+let target = Promise.resolve(null);   // 창을 열 때 사용자가 보던 창
 
 function coreCommand() {
   if (app.isPackaged) return path.join(process.resourcesPath, 'core', isWin ? 'aide-core.exe' : 'aide-core');
   return env.AIDE_CORE || path.join(__dirname, '..', '.build', 'debug', isWin ? 'aide-core.exe' : 'aide-core');
 }
 
+/** 화면 조작 도구 aide-win.exe (윈도우만, aide-core 옆) */
+function winTools() {
+  if (!isWin) return null;
+  const p = env.AIDE_WIN_MCP || path.join(path.dirname(coreCommand()), 'aide-win.exe');
+  return fs.existsSync(p) ? p : null;
+}
+
 function startCore() {
-  core = new CoreProcess({ command: coreCommand(), env: { AIDE_PROVIDER: settings.get('provider'), AIDE_LANG: lang } });
+  const extra = winTools() ? { AIDE_WIN_MCP: winTools() } : {};
+  core = new CoreProcess({ command: coreCommand(), env: { AIDE_PROVIDER: settings.get('provider'), AIDE_LANG: lang, ...extra } });
   core.on('message', m => send('core', m));
   core.on('log', d => process.stderr.write('[core] ' + d));
   core.on('exit', code => {
@@ -57,6 +67,8 @@ function place() {
 }
 
 function show(focus = true) {
+  // 창이 앞에 오기 전에, 사용자가 보던 창을 기억 (Aide 자신은 뺌)
+  if (!win.isFocused()) target = captureTarget({ command: winTools(), excludePid: process.pid });
   if (!win.isVisible()) place();
   if (focus) { win.show(); win.focus(); send('focus-input'); } else win.showInactive();
 }
@@ -102,7 +114,12 @@ function buildTray() {
   ]));
 }
 
-ipcMain.handle('ask', (_e, text) => { const id = crypto.randomUUID(); core.send({ t: 'ask', id, text }); return id; });
+ipcMain.handle('ask', async (_e, text) => {
+  const id = crypto.randomUUID();
+  const t = await target;
+  core.send(t ? { t: 'ask', id, text, target: t } : { t: 'ask', id, text });
+  return id;
+});
 ipcMain.on('stop', () => core.send({ t: 'stop' }));
 ipcMain.on('new', () => core.send({ t: 'new' }));
 ipcMain.on('hide', () => win.hide());

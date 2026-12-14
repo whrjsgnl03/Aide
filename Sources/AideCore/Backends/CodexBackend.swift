@@ -5,6 +5,7 @@ public final class CodexBackend: AgentBackend {
 
     private let codexPath: String, model: String?, effort: String
     private let aideMCP: String?
+    private let winMCP: String?
     private var resumeId: String?
     private let fullTools: Bool
     private var threadRequestId = 2
@@ -40,7 +41,9 @@ public final class CodexBackend: AgentBackend {
     }
 
     public init(codexPath: String, model: String?, effort: String = "low", resumeId: String? = nil,
-                fullTools: Bool = true, aideMCP: String? = ChromeBridgeConfig.mcpCommand, env: [String: String], workspace: URL) {
+                fullTools: Bool = true, aideMCP: String? = ChromeBridgeConfig.mcpCommand,
+                winMCP: String? = WindowsTools.helperPath, env: [String: String], workspace: URL) {
+        self.winMCP = winMCP
         self.fullTools = fullTools
         self.aideMCP = aideMCP
         self.codexPath = codexPath; self.model = model; self.effort = effort
@@ -54,7 +57,18 @@ public final class CodexBackend: AgentBackend {
         let ns = configText as NSString
         return re.matches(in: configText, range: NSRange(location: 0, length: ns.length))
             .map { ns.substring(with: $0.range(at: 1)) }
-            .filter { $0 != "aide-mac" && $0 != "aide-chrome" }
+            .filter { $0 != "aide-mac" && $0 != "aide-chrome" && $0 != "aide-win" }
+    }
+
+    /// Aide 도구 서버를 -c 로 넘긴다. 윈도우 경로는 \ 가 TOML 기본 문자열에서 이스케이프로 읽히니 작은따옴표 리터럴로.
+    static func mcpArguments(aideMCP: String?, winMCP: String?) -> [String] {
+        var a: [String] = []
+        if let c = aideMCP {
+            a += ["-c", "mcp_servers.aide-mac.command=\"\(c)\"", "-c", "mcp_servers.aide-mac.args=[\"--mac-mcp\"]"]
+            a += ["-c", "mcp_servers.aide-chrome.command=\"\(c)\"", "-c", "mcp_servers.aide-chrome.args=[\"--chrome-mcp\"]"]
+        }
+        if let w = winMCP { a += ["-c", "mcp_servers.aide-win.command='\(w)'"] }
+        return a
     }
 
     /// 저장된 스레드가 있으면 이어 붙이고, 없으면 새로 시작
@@ -73,10 +87,7 @@ public final class CodexBackend: AgentBackend {
     func arguments() -> [String] {
         var a = ["app-server",
                  "-c", "model_reasoning_effort=\"\(effort)\""]
-        if let c = aideMCP {
-            a += ["-c", "mcp_servers.aide-mac.command=\"\(c)\"", "-c", "mcp_servers.aide-mac.args=[\"--mac-mcp\"]"]
-            a += ["-c", "mcp_servers.aide-chrome.command=\"\(c)\"", "-c", "mcp_servers.aide-chrome.args=[\"--chrome-mcp\"]"]
-        }
+        a += Self.mcpArguments(aideMCP: aideMCP, winMCP: winMCP)
         let cfg = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".codex/config.toml")
         if let text = try? String(contentsOf: cfg, encoding: .utf8) {
             for n in Self.serversToDisable(configText: text, fullTools: fullTools) { a += ["-c", "mcp_servers.\(n).enabled=false"] }

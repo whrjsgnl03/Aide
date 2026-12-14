@@ -134,10 +134,11 @@ public final class SessionController: ObservableObject {
     /// 폰에서 온 질문. 맥이 다른 일을 하고 있으면 끊지 않고 false (폰에 busy).
     @discardableResult
     /// fromPhone: false 면 윈도우·리눅스 껍데기(같은 컴퓨터) — "밖에서 폰으로" 안내를 붙이지 않는다
-    public func submitRemote(id: String, text: String, spoken: Bool, fromPhone: Bool = true) -> Bool {
+    public func submitRemote(id: String, text: String, spoken: Bool, fromPhone: Bool = true,
+                             frontApp: String? = nil, windowTitle: String? = nil, pid: Int32? = nil, windowId: Int? = nil) -> Bool {
         guard !turnInFlight else { return false }
         remoteFromPhone = fromPhone
-        send(text, typed: true, frontApp: nil, windowTitle: nil, pid: nil, windowId: nil, screenshot: nil, remote: id)
+        send(text, typed: true, frontApp: frontApp, windowTitle: windowTitle, pid: pid, windowId: windowId, screenshot: nil, remote: id)
         return true
     }
 

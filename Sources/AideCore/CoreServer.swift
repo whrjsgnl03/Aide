@@ -49,7 +49,13 @@ public final class CoreServer {
         case "ask":
             let id = obj["id"] as? String ?? UUID().uuidString
             let text = obj["text"] as? String ?? ""
-            if !session.submitRemote(id: id, text: text, spoken: false, fromPhone: false) { emit(.busy(id: id)) }
+            // 단축키를 누를 때 맨 앞이던 창 (창 쪽이 aide-win --foreground 로 알아 온다)
+            let target = obj["target"] as? [String: Any] ?? [:]
+            let pid = (target["pid"] as? NSNumber).map { Int32(truncating: $0) }
+            let hwnd = (target["hwnd"] as? NSNumber)?.intValue
+            if !session.submitRemote(id: id, text: text, spoken: false, fromPhone: false,
+                                     frontApp: target["app"] as? String, windowTitle: target["title"] as? String,
+                                     pid: pid, windowId: hwnd) { emit(.busy(id: id)) }
         case "stop":
             session.escapePressed()
         case "new":

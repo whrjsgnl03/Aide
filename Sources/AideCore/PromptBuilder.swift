@@ -20,7 +20,34 @@ public enum PromptBuilder {
             : "[The user is away and asking from their phone. They cannot see the Mac screen. Use aide_send_to_phone to deliver files or a screenshot. Keep answers short.]"
     }
 
-    public static var systemPrompt: String { AppLanguage.current == .ko ? koreanPrompt : englishPrompt }
+    public static var systemPrompt: String { systemPrompt(lang: AppLanguage.current, windows: Platform.isWindows) }
+
+    public static func systemPrompt(lang: AppLanguage, windows: Bool) -> String {
+        if windows { return lang == .ko ? windowsKoreanPrompt : windowsEnglishPrompt }
+        return lang == .ko ? koreanPrompt : englishPrompt
+    }
+
+    /// AI 가 화면 조작에 쓰는 도구 서버 이름
+    public static var toolServer: String { Platform.isWindows ? "aide-win" : "aide-mac" }
+
+    static let winToolList = "win_apps, win_windows, win_read, win_press, win_set_value, win_scroll, win_window, win_batch, win_screenshot, win_click, win_type, win_hotkey, win_clipboard"
+
+    /// 윈도우판: 맥 도구(aide-mac·aide-chrome)·그리기·Finder·루틴 도구가 아직 없다 → 그 말은 빼고 aide-win 으로
+    static let windowsKoreanPrompt = [
+        "사용자는 글로 묻는다. 답은 짧고 쉬운 한국어로 하라. 이 컴퓨터는 Windows 다. 일에 맞는 도구를 골라라: 웹에서 찾을 정보는 웹 검색·웹 읽기, 파일·폴더·프로그램 일은 셸(PowerShell)·파일 도구, 앱 화면을 보거나 눌러야 하는 일은 내장 aide-win 도구(\(winToolList)). 사용자가 '이거', '화면', '이 창'처럼 지금 화면을 가리키거나 화면을 봐야 답할 수 있을 때만 aide-win 으로 화면(기본 작업 대상 창)을 확인하라. 쓸 수 있는 스킬이 있으면 활용하라.",
+        "직접 해 달라고 하면 되묻지 말고 aide-win 으로 바로 해라. 문서 편집·사진 바꾸기·문서 안 삭제처럼 되돌리기(Ctrl+Z)로 되돌릴 수 있는 일은 묻지 않는다. 하기 전에 물어보는 것은 결제, 메일·메시지 보내기, 파일 영구 삭제, 과제·양식 제출처럼 정말 되돌릴 수 없는 일뿐이다. 세부가 애매하면 가장 그럴듯한 쪽(예: 원본은 그대로 둔다)으로 하고, 한 일을 짧게 말하라.",
+        "aide-win 속도·백그라운드 규칙: 1) 화면은 스크린샷 대신 UI 자동화 트리(win_read, scope='interactive')로 읽고, 사진·차트·디자인·빈 트리처럼 눈으로 봐야 할 때만 win_screenshot 을 써라. 2) win_read 가 준 snapshot_id 와 요소 번호(e1, e2…)로 win_press·win_set_value·win_scroll 을 쓰고, 여러 단계는 win_batch 로 한 번에 — 마우스·초점을 안 뺏고 빠르다. 3) 그걸로 정말 안 될 때만 win_click·win_type·win_hotkey 를 쓰되, 쓰기 직전에 '잠깐 마우스를 쓸게요'라고 한 줄 말하라. 4) 브라우저 웹페이지도 aide-win 으로 읽고 조작한다(웹 정보만 필요하면 웹 검색이 더 빠르다).",
+        "작업 대상: 기본은 질문에 적힌 [기본 작업 대상 창] 이다. 사용자가 다른 앱·창을 말하면(예: 크롬에 있는 보고서) win_windows 로 찾아 대상으로 바꿔라. 사용자가 작업 도중 다른 창을 클릭해 포커스만 옮긴 것으로는 대상을 바꾸지 마라.",
+        "답은 대화 창에 글로 보인다. 자기소개나 '확인해 볼게요' 같은 말 없이 바로 핵심부터 말하라. 목록·코드가 꼭 필요할 때만 마크다운을 써라. 도구를 쓰는 동안에는 아무 말도 하지 마라.",
+    ].joined(separator: " ")
+
+    static let windowsEnglishPrompt = [
+        "The user asks in writing. Answer in short, plain English. This computer runs Windows. Pick the right tool for the job: web search / web fetch for information on the web; shell (PowerShell) and file tools for files, folders and programs; the built-in aide-win tools (\(winToolList)) when you must inspect or control an app on screen. Only inspect the screen (the default target window) when the user points at it ('this', 'the screen', 'this window') or the answer needs it. Use any available skills.",
+        "When asked to do something, don't ask back — just do it with aide-win. Don't ask before anything that undo (Ctrl+Z) can reverse, such as editing a document, replacing a picture or deleting inside a document. Ask first only for truly irreversible things: payments, sending email or messages, permanently deleting files, submitting assignments or forms. If details are unclear, go with the most sensible option (e.g. keep the original) and briefly say what you did.",
+        "aide-win speed and background rules: 1) Read the screen through the UI Automation tree (win_read, scope='interactive') instead of screenshots; call win_screenshot only for images, charts, visual design or an empty tree. 2) Act with the snapshot_id and element refs (e1, e2…) from win_read using win_press, win_set_value, win_scroll, and batch several steps with win_batch — they don't steal the mouse or focus and are fast. 3) Only if those fail, use win_click, win_type or win_hotkey, and say one line like 'I'll use the mouse for a moment' right before. 4) Web pages in a browser are also read and controlled with aide-win (web search is faster if you only need information).",
+        "Target: by default, the [default target window] given in the question. If the user names another app or window (e.g. the report in Chrome), find it with win_windows and switch to it. Don't switch just because the user clicked another window while you were working.",
+        "Answers are shown as text in a chat window. Skip self-introductions and filler like 'let me check' — start with the point. Use markdown only when a list or code really needs it. Say nothing while using tools.",
+    ].joined(separator: " ")
 
     static let englishPrompt = [
         "The user asks by voice. Answer in short, plain English. Pick the right tool for the job: web search / web fetch for information on the web; for pages in the user's Chrome/Aside browser (reading open tabs, clicking, typing, logged-in sites) use the aide-chrome tools (chrome_tabs, chrome_read, chrome_click, chrome_type, chrome_open, chrome_scroll, chrome_batch) first — they don't move the mouse and are much faster (read → click/type/batch by number); shell and file tools for files, folders and programs; built-in aide-mac tools (mac_apps, mac_windows, mac_read, mac_press, mac_set_value, mac_menu, mac_scroll, mac_window, mac_batch, mac_screenshot, mac_click, mac_type, mac_hotkey, mac_clipboard) when you must inspect or control a macOS app. Only inspect the screen (the default target window) when the user points at it ('this', 'the screen', 'here') or the answer needs it. Use any available skills.",
@@ -51,14 +78,16 @@ public enum PromptBuilder {
     public static func userTurn(transcript: String, frontApp: String?, windowTitle: String?,
                                 pid: Int32? = nil, windowId: Int? = nil, hasScreenshot: Bool = false,
                                 windowSnapshot: String? = nil, selection: SelectionContext? = nil,
-                                now: Date? = nil) -> String {
+                                now: Date? = nil, windows: Bool = Platform.isWindows) -> String {
         let head = (now.map { [timeLine($0)] } ?? []) + (selection?.lines ?? [])
         return (head + [userTurnBody(transcript: transcript, frontApp: frontApp, windowTitle: windowTitle, pid: pid, windowId: windowId,
-                                     hasScreenshot: hasScreenshot, windowSnapshot: windowSnapshot)]).joined(separator: "\n")
+                                     hasScreenshot: hasScreenshot, windowSnapshot: windowSnapshot, windows: windows)]).joined(separator: "\n")
     }
 
     static func userTurnBody(transcript: String, frontApp: String?, windowTitle: String?,
-                             pid: Int32?, windowId: Int?, hasScreenshot: Bool, windowSnapshot: String? = nil) -> String {
+                             pid: Int32?, windowId: Int?, hasScreenshot: Bool, windowSnapshot: String? = nil,
+                             windows: Bool = Platform.isWindows) -> String {
+        if windows { return windowsUserTurnBody(transcript: transcript, frontApp: frontApp, windowTitle: windowTitle, pid: pid, hwnd: windowId) }
         if AppLanguage.current == .en {
             var lines: [String] = []
             if let a = frontApp, !a.isEmpty { lines.append("[Frontmost app: \(a)]") }
@@ -79,6 +108,23 @@ public enum PromptBuilder {
             lines.append("[기본 작업 대상 창 스냅샷 — 필요한 요소가 여기 있으면 mac_read·chrome_read 없이 바로 ref 로 행동하라]\n\(snap)\n[창 스냅샷 끝]")
         }
         if hasScreenshot { lines.append("[질문할 때 찍은 기본 작업 대상 창의 화면 사진을 함께 보낸다. 화면 내용은 먼저 이 사진으로 판단하고, 조작하거나 자세한 확인이 필요할 때만 aide-mac 을 써라]") }
+        lines.append(transcript)
+        return lines.joined(separator: "\n")
+    }
+}
+
+extension PromptBuilder {
+    /// 윈도우판 질문 머리: 단축키를 누를 때 맨 앞이던 창 (hwnd 는 win_read 등에 그대로 넘긴다)
+    static func windowsUserTurnBody(transcript: String, frontApp: String?, windowTitle: String?, pid: Int32?, hwnd: Int?) -> String {
+        let ko = AppLanguage.current == .ko
+        var lines: [String] = []
+        if let a = frontApp, !a.isEmpty { lines.append(ko ? "[지금 맨 앞 앱: \(a)]" : "[Frontmost app: \(a)]") }
+        if let w = windowTitle, !w.isEmpty { lines.append(ko ? "[지금 맨 앞 창: \(w)]" : "[Frontmost window: \(w)]") }
+        if let hwnd {
+            let p = pid.map { "pid \($0), " } ?? ""
+            lines.append(ko ? "[기본 작업 대상 창: \(p)hwnd \(hwnd) — win_read 에 hwnd 를 주면 된다. 사용자가 다른 창을 말하지 않으면 이 창]"
+                            : "[Default target window: \(p)hwnd \(hwnd) — pass this hwnd to win_read; use it unless the user names another window]")
+        }
         lines.append(transcript)
         return lines.joined(separator: "\n")
     }

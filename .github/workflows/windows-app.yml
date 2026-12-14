@@ -26,6 +26,16 @@ jobs:
           Write-Host "Swift runtime: $rt"
           Copy-Item "$rt/*.dll" desktop/core-bin/
           Get-ChildItem desktop/core-bin | Measure-Object -Property Length -Sum | ForEach-Object { "core-bin: {0} files, {1:N1} MB" -f $_.Count, ($_.Sum/1MB) }
+      - name: aide-win 빌드 (화면 조작 도구, .NET Framework 4.8)
+        shell: pwsh
+        run: |
+          dotnet build desktop/win-tools/AideWin.csproj -c Release -o desktop/win-tools/out --nologo
+          Copy-Item desktop/win-tools/out/aide-win.exe, desktop/win-tools/out/aide-win.exe.config desktop/core-bin/
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: aide-win 을 진짜 창에 써 보기 (읽기·입력·누르기·클립보드·사진·메모장)
+        run: node desktop/win-tools/test/e2e.mjs desktop/core-bin/aide-win.exe
       - name: 깨끗한 PATH 에서 aide-core 가 뜨는지 (DLL 빠짐 확인)
         shell: pwsh
         run: |
@@ -52,9 +62,6 @@ jobs:
             }
             throw "aide-core needs something outside core-bin (full PATH ok: $okFull)"
           }
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
       - name: 창 쪽 시험
         working-directory: desktop
         run: |
