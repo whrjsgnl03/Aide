@@ -167,7 +167,7 @@ public final class SessionController: ObservableObject {
         guard !t.isEmpty else {
             // 말로 했는데 아무것도 못 받아 적었으면 조용히 사라지지 말고 알려 준다
             if let r = remote { endRemote(.error(id: r, message: L("빈 질문이에요.", "The question was empty."))) }
-            if typed { phase = textMode ? .typing : .hidden } else { fail(L("못 알아들었어요. Option 을 누른 채 다시 말해 주세요.", "I didn't catch that. Hold Option and try again.")) }
+            if typed { phase = textMode ? .typing : .hidden } else { fail(L("못 알아들었어요. \(AideSettings.holdKey.label) 를 누른 채 다시 말해 주세요.", "I didn't catch that. Hold \(AideSettings.holdKey.label) and try again.")) }
             return
         }
 

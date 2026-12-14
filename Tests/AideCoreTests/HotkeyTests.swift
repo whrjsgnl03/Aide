@@ -1,0 +1,89 @@
+import Testing
+@testable import AideCore
+
+// NSEvent.modifierFlags 의 원래 값 (기기 독립 + 왼/오른쪽 비트)
+private let SHIFT: UInt = 1 << 17, CTRL: UInt = 1 << 18, OPT: UInt = 1 << 19, CMD: UInt = 1 << 20, FN: UInt = 1 << 23
+private let LALT: UInt = 0x20, RALT: UInt = 0x40, LCMD: UInt = 0x08, RCMD: UInt = 0x10, LCTL: UInt = 0x01, LSHIFT: UInt = 0x02
+
+@Suite struct HotkeyTests {
+    @Test func readsModifierState() {
+        let s = ModifierState(raw: OPT | RALT | CMD | LCMD)
+        #expect(s.down == [.option, .command])
+        #expect(s.right == [.option])
+        #expect(s.left == [.command])
+        #expect(ModifierState(raw: FN).down == [.fn])
+    }
+
+    @Test func defaultsAreOptionAndOptionCommand() {
+        #expect(HoldKey.standard == HoldKey(key: .option, side: .either))
+        #expect(ComboKeys.standard.keys == [.option, .command])
+        #expect(HoldKey.standard.label == "⌥")
+        #expect(ComboKeys.standard.label == "⌥⌘")
+    }
+
+    @Test func eitherSideHoldKey() {
+        let h = HoldKey(key: .option, side: .either)
+        #expect(h.isDown(ModifierState(raw: OPT | LALT)))
+        #expect(h.isDown(ModifierState(raw: OPT | RALT)))
+        #expect(!h.othersDown(ModifierState(raw: OPT | LALT)))
+        #expect(h.othersDown(ModifierState(raw: OPT | LALT | CMD | LCMD)))
+    }
+
+    @Test func rightOnlyHoldKeyIgnoresLeftSide() {
+        let h = HoldKey(key: .option, side: .right)
+        #expect(!h.isDown(ModifierState(raw: OPT | LALT)))     // 왼쪽 ⌥ 는 글자 입력용으로 남는다
+        #expect(h.isDown(ModifierState(raw: OPT | RALT)))
+        #expect(h.othersDown(ModifierState(raw: OPT | RALT | LALT)))   // 양쪽 다 누르면 다른 키가 섞인 것
+        #expect(h.label == "오른쪽 ⌥" || h.label == "Right ⌥")
+    }
+
+    @Test func comboMatchesExactSetOnly() {
+        let c = ComboKeys(keys: [.control, .option])
+        #expect(c.allDown(ModifierState(raw: CTRL | LCTL | OPT | LALT)))
+        #expect(!c.allDown(ModifierState(raw: CTRL | LCTL)))
+        #expect(c.anyDown(ModifierState(raw: CTRL | LCTL)))
+        #expect(c.othersDown(ModifierState(raw: CTRL | OPT | CMD)))
+        #expect(c.label == "⌃⌥")
+    }
+
+    @Test func roundTripsThroughStorageStrings() {
+        for h in [HoldKey.standard, HoldKey(key: .command, side: .right), HoldKey(key: .fn, side: .either)] {
+            #expect(HoldKey(storage: h.storage) == h)
+        }
+        let c = ComboKeys(keys: [.shift, .command, .control])
+        #expect(ComboKeys(storage: c.storage) == c)
+        #expect(HoldKey(storage: "garbage") == nil)
+        #expect(ComboKeys(storage: "option") == nil)          // 하나뿐이면 조합이 아님
+    }
+
+    @Test func recorderReadsSingleHoldKeyWithSide() {
+        var r = HotkeyRecorder()
+        #expect(r.feed(ModifierState(raw: OPT | RALT)) == nil)
+        #expect(r.feed(ModifierState(raw: 0)) == .single(HoldKey(key: .option, side: .right)))
+        var l = HotkeyRecorder()
+        _ = l.feed(ModifierState(raw: CMD | LCMD))
+        #expect(l.feed(ModifierState(raw: 0)) == .single(HoldKey(key: .command, side: .either)))
+    }
+
+    @Test func recorderReadsComboAsEverythingHeldTogether() {
+        var r = HotkeyRecorder()
+        _ = r.feed(ModifierState(raw: CTRL | LCTL))
+        _ = r.feed(ModifierState(raw: CTRL | LCTL | SHIFT | LSHIFT))
+        _ = r.feed(ModifierState(raw: SHIFT | LSHIFT))     // 하나씩 떼도
+        #expect(r.feed(ModifierState(raw: 0)) == .multiple(ComboKeys(keys: [.control, .shift])))
+    }
+
+    @Test func recorderStartsFreshAfterEachPress() {
+        var r = HotkeyRecorder()
+        _ = r.feed(ModifierState(raw: OPT | LALT)); _ = r.feed(ModifierState(raw: 0))
+        _ = r.feed(ModifierState(raw: CMD | LCMD))
+        #expect(r.feed(ModifierState(raw: 0)) == .single(HoldKey(key: .command, side: .either)))
+    }
+
+    @Test func comboDetectorWorksWithAnyKeySet() {
+        var d = ComboTapDetector()
+        #expect(d.flagsChanged(comboDown: false, anyComboKeyDown: true, others: false) == .none)
+        #expect(d.flagsChanged(comboDown: true, anyComboKeyDown: true, others: false) == .pressed)
+        #expect(d.flagsChanged(comboDown: false, anyComboKeyDown: false, others: false) == .released)
+    }
+}

@@ -208,7 +208,7 @@ struct ChatView: View {
                     if let room, !room.messages.isEmpty {
                         ForEach(room.messages) { m in bubble(m.role, m.text).id(m.id) }
                     } else if !session.isBusy {
-                        Text(L("물어보거나 시켜 보세요. 말로 하려면 Option 을 길게 누르세요.", "Ask or tell me to do something. Hold Option to talk."))
+                        Text(L("물어보거나 시켜 보세요. 말로 하려면 \(AideSettings.holdKey.label) 를 길게 누르세요.", "Ask or tell me to do something. Hold \(AideSettings.holdKey.label) to talk."))
                             .font(.system(size: 13)).foregroundStyle(.tertiary).padding(.top, 8)
                     }
                     // 지금 만들어지는 답 (끝나면 기록으로 옮겨진다)

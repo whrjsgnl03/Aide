@@ -1,7 +1,7 @@
 import AppKit
 import AideCore
 
-/// 전역 키 이벤트 → Option 길게 누름 판정, Esc 감지. (손쉬운 사용 권한 필요)
+/// 전역 키 이벤트 → 말하기 키 길게 누름 판정(기본 ⌥), 글로 묻기 조합(기본 ⌥⌘), Esc 감지. 키는 설정에서 바꿈. (손쉬운 사용 권한 필요)
 final class HotkeyMonitor {
     var onHoldBegan: (() -> Void)?
     var onHoldEnded: (() -> Void)?
@@ -15,7 +15,8 @@ final class HotkeyMonitor {
     private var detector = OptionHoldDetector()
     private var combo = ComboTapDetector()
     private var monitors: [Any] = []
-    private static let otherMods: NSEvent.ModifierFlags = [.command, .control, .shift, .function]
+    /// 설정 화면이 단축키를 녹화하는 동안만: 수정키 상태를 여기로 보내고 말하기·창 열기는 안 함
+    var recorder: ((ModifierState) -> Void)?
 
     func start() {
         let mask: NSEvent.EventTypeMask = [.flagsChanged, .keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown]
@@ -34,12 +35,13 @@ final class HotkeyMonitor {
         let signal: HoldSignal
         switch e.type {
         case .flagsChanged:
-            let f = e.modifierFlags.intersection(.deviceIndependentFlagsMask)
-            emit(combo.flagsChanged(option: f.contains(.option), command: f.contains(.command),
-                                    others: !f.intersection([.control, .shift, .function]).isEmpty))
-            signal = detector.flagsChanged(optionDown: f.contains(.option),
-                                           otherModifiersDown: !f.intersection(Self.otherMods).isEmpty, at: t)
+            let s = ModifierState(raw: e.modifierFlags.rawValue)
+            if let r = recorder { r(s); return }   // 설정에서 새 단축키를 누르는 중 — Aide 는 반응하지 않음
+            let hk = AideSettings.holdKey, ck = AideSettings.comboKeys
+            emit(combo.flagsChanged(comboDown: ck.allDown(s), anyComboKeyDown: ck.anyDown(s), others: ck.othersDown(s)))
+            signal = detector.flagsChanged(optionDown: hk.isDown(s), otherModifiersDown: hk.othersDown(s), at: t)
         case .keyDown:
+            if recorder != nil { return }
             if e.keyCode == 53 { onEscape?() }
             emit(combo.keyDown())
             signal = detector.keyDown(at: t)

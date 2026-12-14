@@ -491,8 +491,8 @@ struct OnboardingView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(L("준비 끝! 이렇게 써 보세요", "All set! Try it")).font(.system(size: 12, weight: .semibold))
                     Text(model.wakeOn
-                         ? L("⌥ 를 누른 채 말하기 · ⌥⌘ 대화 창 · \"하이 에이드\" 부르기", "Hold ⌥ and talk · ⌥⌘ chat window · say \"Hey Aide\"")
-                         : L("⌥ 를 누른 채 말하기 · ⌥⌘ 대화 창", "Hold ⌥ and talk · ⌥⌘ chat window"))
+                         ? L("\(AideSettings.holdKey.label) 를 누른 채 말하기 · \(AideSettings.comboKeys.label) 대화 창 · \"하이 에이드\" 부르기", "Hold \(AideSettings.holdKey.label) and talk · \(AideSettings.comboKeys.label) chat window · say \"Hey Aide\"")
+                         : L("\(AideSettings.holdKey.label) 를 누른 채 말하기 · \(AideSettings.comboKeys.label) 대화 창", "Hold \(AideSettings.holdKey.label) and talk · \(AideSettings.comboKeys.label) chat window"))
                         .font(.system(size: 11)).foregroundStyle(.secondary)
                 }
             } else {

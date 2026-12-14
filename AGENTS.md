@@ -104,6 +104,7 @@ Aide는 사용자가 직접 만든 **macOS 메뉴바 음성 비서**다. "자비
 | `TextMatch.swift` | `find` 글자 매칭(기호 무시, 4자 이상은 다섯 자에 하나 틀려도 OK) (§8.4) |
 | `Ack.swift` | "네, 볼게요" 같은 즉시 짧은 대답 문구·타이밍 |
 | `GeminiTTS.swift`, `LocalTTS.swift`, `RemoteVoice.swift`, `VoicePicker.swift`, `VoiceKeys.swift` | 목소리 관련 |
+| `Hotkeys.swift` | **사용자가 고르는 단축키** (2026-12-14~): `ModifierState`(NSEvent 원래 값 → 눌린 수정키·왼/오른쪽), `HoldKey`(말하기 키 하나, `.right` 면 오른쪽만), `ComboKeys`(글로 묻기, 둘 이상), `HotkeyRecorder`(설정에서 눌러서 정하기), `AideSettings.holdKey/comboKeys`(기본 ⌥ / ⌥⌘). 수정키만 — 일반 글자 키는 전역 감시가 못 막아서 앞 앱에 같이 들어감 |
 | `OptionHoldDetector.swift`, `ComboTapDetector.swift`, `WakeWord.swift` | ⌥ 길게 누르기 / ⌥⌘ 감지 / "하이 에이드" 호출어·VAD·질문 수집 상태 머신 (순수 로직, 테스트 있음) |
 | `Environment.swift` | **CLI 실행 환경 정리**: `ANTHROPIC_*`, `OPENAI_*`, `GEMINI_*`, `MONOROUTER_*`, `LITELLM_*`, `CLAUDE_CODE_*`, `CMUX_*` 제거 → CLI가 API 키가 아니라 **구독**으로 돈다 |
 | `Routines.swift`, `Schedules.swift`, `ActionLog.swift`, `AideTools.swift` | 루틴·예약·최근 한 일 (§8.12). `AideFiles` = 작은 JSON 저장. `AideTools` = AI 가 쓰는 `aide_routine`/`aide_schedule` MCP 도구 |
@@ -832,4 +833,6 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
    - README 두 개: 머리말에 안드로이드 한 줄, APK 배지(사이트 `#android` 로)·Android 10+ 배지, "중간 서버 없음" → "모으는 서버 없음 + 폰은 암호화 중계", 특징 표에 폰 앱 줄, 설치 4단계(선택), 빌드 안내(`release-android.sh --upload`, gradle·vitest·wrangler), 폴더 구조에 `android/`·`relay/`.
    - 사이트: `site/phone-anim.js`(§8.11), `index.html`(`#phone` 섹션·CSS·메뉴 "폰 앱"·EN `nav.phone`·relang), `auto-scroll.js`(속도), `aide-web.js`(폰 질문).
    - 검증: puppeteer(Chrome 158) 1440×900 10곳·390×844 5곳 캡처 확인 — 고친 것: 장면 글이 바뀔 때 두 제목이 겹침(앞 글이 다 사라진 뒤 다음 글), 암호문이 `0000` 으로만 나옴(난수 넘침 → `Math.imul`), 폰 대화가 머리줄까지 밀려 올라감, 좁은 화면에서 진행 점이 그림과 겹침(숨김). "안드로이드 앱도 있어?" → 1장면으로 스크롤·답, English 전환 시 글 바뀜, 페이지 오류 0. Vercel 배포(`phone-anim.js` 200). 미확인: 실제 사파리·휴대폰 실기기에서의 부드러움, 트랙패드 감도.
+74. **단축키 바꾸기** (사용자: "단축키 본인이 원하는걸로 바꿀 수 있도록 하면 좋을 듯"): 메인 창 › 설정 › 부르는 법 에 "말하기 키"·"글로 묻기 키" 줄 + **바꾸기** 버튼(누르면 다음에 누르는 수정키를 받음, 15초 지나면 취소, 그동안 `HotkeyMonitor.recorder` 가 말하기·창 열기를 막음) + 기본으로. 말하기 키는 하나(⌃⌥⇧⌘fn, 오른쪽 키를 누르면 그쪽만 — 왼쪽 ⌥ 는 글자 입력용으로 남김), 글로 묻기는 둘 이상. `HotkeyMonitor` 가 매 이벤트 설정을 읽어 `OptionHoldDetector`·`ComboTapDetector`(일반화한 `flagsChanged(comboDown:anyComboKeyDown:others:)`)에 넘김. 화면 글자(사이드바 키 힌트, 대화 창 안내, 도우미 끝 화면, "못 알아들었어요")도 고른 키로. 테스트 `HotkeyTests` 10개, 전체 358 통과. `--render-main settings` 로 화면 확인. 정식 설치·재시작, DMG. **미확인: 실제로 키를 눌러 바꾸기·바꾼 키로 말하기**(사용자 키보드를 흉내 내야 해서 안 함 — 단위 테스트로 대신). fn 키는 macOS 설정(🌐 누르면 이모티콘/받아쓰기)과 겹칠 수 있음.
+75. **윈도우·리눅스판 계획** (사용자: "계획만 해보자"): `docs/superpowers/plans/2026-12-14-windows-linux.md`. 조사: AideCore 는 Foundation 만 써서(CryptoKit 2곳 빼고) Swift 로 옮겨질 가능성이 큼, 세 CLI 모두 윈도우·리눅스 설치 있음, Wayland 는 전역 키·입력 흉내·화면 찍기가 포털 허락을 거쳐야 함. 추천: Swift 두뇌(`aide-core`) + Tauri 껍데기 + OS 별 조작 모듈(UIA / AT-SPI), 윈도우 먼저. 구현 안 함 — 문서 끝 "정해야 할 것" 5개를 사용자에게 물음.
 

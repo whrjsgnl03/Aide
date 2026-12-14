@@ -10,12 +10,18 @@ public struct ComboTapDetector {
 
     public init() {}
 
+    /// 예전 ⌥⌘ 전용 모양 (테스트가 씀)
     public mutating func flagsChanged(option: Bool, command: Bool, others: Bool) -> ComboEvent {
-        let allUp = !option && !command && !others
+        flagsChanged(comboDown: option && command, anyComboKeyDown: option || command, others: others)
+    }
+
+    /// comboDown = 정한 키가 다 눌림, anyComboKeyDown = 그중 하나라도 눌림, others = 그 밖의 수정키
+    public mutating func flagsChanged(comboDown: Bool, anyComboKeyDown: Bool, others: Bool) -> ComboEvent {
+        let allUp = !anyComboKeyDown && !others
         switch state {
         case .idle:
-            if option && command && !others { state = .held; return .pressed }
-            if others || (option && command) { state = .spoiled }
+            if comboDown && !others { state = .held; return .pressed }
+            if others || comboDown { state = .spoiled }
             return .none
         case .held:
             if others { state = .spoiled; return .cancelled }

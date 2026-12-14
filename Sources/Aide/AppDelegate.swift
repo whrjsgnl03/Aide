@@ -106,6 +106,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         a.notify = { [weak self] in self?.notify($0) }
         a.setupGuide = { [weak self] in self?.showSetupGuide() }
+        a.setHotkeyRecorder = { [weak self] r in self?.hotkey.recorder = r }
         MainWindow.show(session: session, conversations: conversations, orb: orb, connections: connections, actions: a, section: section)
     }
 
@@ -738,7 +739,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func holdBegan() {
         holdTarget = Self.frontTarget()
         grab.start(pid: holdTarget.pid, windowId: holdTarget.windowId)   // 말하는 동안 화면을 미리 찍는다
-        AideLog.write("hotkey: Option 길게 누름 (마이크 권한 \(Permissions.microphone), 음성 인식 권한 \(Permissions.speech))")
+        AideLog.write("hotkey: \(AideSettings.holdKey.label) 길게 누름 (마이크 권한 \(Permissions.microphone), 음성 인식 권한 \(Permissions.speech))")
         holdToken += 1
         wake.suspend()
         if !session.textMode { finishTypingFocus() }

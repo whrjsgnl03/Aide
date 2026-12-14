@@ -40,7 +40,11 @@ struct MainActions {
     var undo: (ActionRecord) -> Void = { _ in }
     var notify: (String) -> Void = { _ in }
     var setupGuide: () -> Void = {}
+    /// 단축키 녹화 중이면 수정키 상태를 받는 함수, 끝나면 nil
+    var setHotkeyRecorder: (((ModifierState) -> Void)?) -> Void = { _ in }
 }
+
+enum HotkeyTarget { case hold, combo }
 
 @MainActor
 final class MainModel: ObservableObject {
@@ -49,6 +53,32 @@ final class MainModel: ObservableObject {
     @Published var schedules: [ScheduledTask] = []
     @Published var actions: [ActionRecord] = []
     @Published var tick = 0   // 권한·연결 상태처럼 밖에서 바뀌는 것을 다시 그리기
+    @Published var recordingHotkey: HotkeyTarget?
+    @Published var hotkeyNote: String?
+    private var hotkeyRecorder = HotkeyRecorder()
+    private var hotkeyTimeout: DispatchWorkItem?
+
+    /// 설정 › 단축키 "바꾸기": 다음에 누르는 수정키를 받아 저장. 15초 지나면 그냥 취소(단축키가 먹통으로 남지 않게).
+    func recordHotkey(_ t: HotkeyTarget?) {
+        recordingHotkey = t; hotkeyRecorder = HotkeyRecorder()
+        hotkeyTimeout?.cancel(); hotkeyTimeout = nil
+        guard let t else { act.setHotkeyRecorder(nil); return }
+        hotkeyNote = nil
+        act.setHotkeyRecorder { [weak self] s in MainActor.assumeIsolated { self?.feedHotkey(s, t) } }
+        let w = DispatchWorkItem { [weak self] in self?.recordHotkey(nil) }
+        hotkeyTimeout = w; DispatchQueue.main.asyncAfter(deadline: .now() + 15, execute: w)
+    }
+
+    private func feedHotkey(_ s: ModifierState, _ t: HotkeyTarget) {
+        guard let r = hotkeyRecorder.feed(s) else { return }
+        switch (t, r) {
+        case (.hold, .single(let k)): AideSettings.holdKey = k
+        case (.combo, .multiple(let c)): AideSettings.comboKeys = c
+        case (.hold, .multiple): hotkeyNote = L("말하기 키는 하나만 눌러 주세요.", "Press just one key for talking."); return
+        case (.combo, .single): hotkeyNote = L("두 개 이상을 함께 눌러 주세요.", "Press two or more keys together."); return
+        }
+        hotkeyNote = nil; recordHotkey(nil); tick += 1
+    }
     let session: SessionController
     let connections: Connections
     var act = MainActions()
@@ -410,8 +440,8 @@ struct Sidebar: View {
             Spacer()
 
             VStack(alignment: .leading, spacing: 7) {
-                keyHint("⌥", L("길게 누르고 말하기", "hold and talk"))
-                keyHint("⌥⌘", L("글로 묻기", "type a question"))
+                keyHint(AideSettings.holdKey.label, L("길게 누르고 말하기", "hold and talk"))
+                keyHint(AideSettings.comboKeys.label, L("글로 묻기", "type a question"))
                 if AideSettings.wakeWordEnabled { keyHint("“", L("하이 에이드”라고 부르기", "Hey Aide” to call")) }
             }
             .padding(.horizontal, 20).padding(.bottom, 14)
@@ -569,7 +599,7 @@ struct ChatPane: View {
         VStack(alignment: .leading, spacing: 14) {
             Text(L("무엇이든 물어보거나 시켜 보세요.", "Ask anything, or tell Aide what to do."))
                 .font(.system(size: 20, weight: .semibold))
-            Text(L("여기서 쓰거나, 어디서든 ⌥ 를 길게 누르고 말하면 돼요.", "Type here, or hold ⌥ anywhere and talk."))
+            Text(L("여기서 쓰거나, 어디서든 \(AideSettings.holdKey.label) 를 길게 누르고 말하면 돼요.", "Type here, or hold \(AideSettings.holdKey.label) anywhere and talk."))
                 .font(.system(size: 13)).foregroundStyle(Tone.soft)
             VStack(alignment: .leading, spacing: 8) {
                 ForEach([L("다운로드 폴더를 종류별로 정리해 줘", "Sort my Downloads folder by type"),
@@ -1044,7 +1074,35 @@ struct SettingsPane: View {
 
     // 부르기·언어
 
+    private func hotkeyControl(_ t: HotkeyTarget, _ label: String) -> some View {
+        HStack(spacing: 10) {
+            Text(model.recordingHotkey == t ? L("눌러 보세요…", "Press keys…") : label)
+                .font(.system(size: 13, weight: .semibold, design: .rounded))
+                .padding(.horizontal, 10).padding(.vertical, 4)
+                .background(RoundedRectangle(cornerRadius: 7).fill(Color.white.opacity(model.recordingHotkey == t ? 0.16 : 0.08)))
+                .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(model.recordingHotkey == t ? Tone.violet : Color.white.opacity(0.14)))
+            LineButton(title: model.recordingHotkey == t ? L("취소", "Cancel") : L("바꾸기", "Change")) {
+                model.recordHotkey(model.recordingHotkey == t ? nil : t)
+            }
+        }
+    }
+
     @ViewBuilder private var callRows: some View {
+        row(L("말하기 키", "Talk key"),
+            model.recordingHotkey == .hold ? (model.hotkeyNote ?? L("길게 누를 키를 한 번 눌렀다 떼세요. 오른쪽 키를 누르면 그쪽만 써요(왼쪽은 글자 입력용으로 남음).", "Press and release the key to hold. Press a right-side key to use only that side."))
+                                           : L("이 키를 길게 누른 채 말하고, 떼면 보내요. ⌃ ⌥ ⇧ ⌘ fn 중 하나.", "Hold this key and talk; release to send. One of ⌃ ⌥ ⇧ ⌘ fn.")) {
+            hotkeyControl(.hold, AideSettings.holdKey.label)
+        }
+        row(L("글로 묻기 키", "Type key"),
+            model.recordingHotkey == .combo ? (model.hotkeyNote ?? L("함께 누를 키들을 눌렀다 떼세요 (두 개 이상).", "Press the keys together, then release (two or more)."))
+                                            : L("함께 눌렀다 떼면 대화 창이 열려요. 한 번 더 누르면 닫혀요.", "Press together to open the chat window; again to close.")) {
+            HStack(spacing: 10) {
+                hotkeyControl(.combo, AideSettings.comboKeys.label)
+                if AideSettings.holdKey != .standard || AideSettings.comboKeys != .standard {
+                    LineButton(title: L("기본으로", "Reset")) { AideSettings.resetHotkeys(); model.recordHotkey(nil); model.tick += 1 }
+                }
+            }
+        }
         row(L("“하이 에이드”로 부르기", "“Hey Aide” wake word"), L("켜 두면 마이크가 계속 들어요 (맥 위쪽에 주황 점).", "Keeps the mic listening (orange dot at the top of the screen).")) {
             Toggle("", isOn: Binding(get: { AideSettings.wakeWordEnabled }, set: {
                 AideSettings.wakeWordEnabled = $0; model.act.wakeToggled($0); model.tick += 1

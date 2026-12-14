@@ -150,7 +150,7 @@ final class Harness {
         let h = Harness(); h.c.warmUp()
         h.c.listeningStarted()
         h.c.finalTranscript("", frontApp: nil, windowTitle: nil)
-        #expect(h.c.phase == .error("못 알아들었어요. Option 을 누른 채 다시 말해 주세요."))
+        #expect(h.c.phase == .error("못 알아들었어요. \(AideSettings.holdKey.label) 를 누른 채 다시 말해 주세요."))
         #expect(h.b.sent.isEmpty)
     }
 }
