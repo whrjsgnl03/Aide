@@ -102,6 +102,22 @@ jobs:
           $v = (Get-Content ../VERSION -Raw).Trim()   # 버전은 VERSION 하나 (맥과 같음) — 자동 업데이트 비교에 씀
           npm pkg set "version=$v"
           npx electron-builder --win nsis --x64 --publish never
+      - name: 평소처럼 켜기 (시험 모드 없이) — 처음 / 설정 마친 뒤 둘 다 메인 창이 떠야 함
+        shell: pwsh
+        run: |
+          foreach ($done in @($false, $true)) {
+            $ud = "$env:RUNNER_TEMP\aide-plain-$done"; New-Item -ItemType Directory -Force $ud | Out-Null
+            if ($done) { '{"setupDone":true}' | Set-Content "$ud\settings.json" }
+            $env:AIDE_USER_DATA = $ud
+            $p = Start-Process desktop/dist/win-unpacked/Aide.exe -PassThru
+            $title = ""
+            for ($i = 0; $i -lt 40 -and -not $title; $i++) { Start-Sleep 1; $title = (Get-Process Aide -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle } | Select-Object -First 1).MainWindowTitle }
+            Write-Host "setupDone=$done window='$title'"; Get-Content "$ud\aide.log"
+            Get-Process Aide,aide-core,aide-win -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 2
+            if ($title -ne "Aide") { throw "no main window (setupDone=$done)" }
+            if (-not ((Get-Content "$ud\aide.log" -Raw) -match ' ready')) { throw "no ready in aide.log" }
+          }
+          Remove-Item Env:AIDE_USER_DATA
       - name: 실제로 켜서 질문해 보고 창 찍기 (CLI 가 없으니 "찾을 수 없어요" 가 나와야 함)
         shell: pwsh
         run: |

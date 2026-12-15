@@ -32,6 +32,7 @@
       "extinstall.js", "relay.js", "wsclient.js",
       "hold.js",
       "stt.js",
+      "startup.js",
       "preload.js",
       "ui/**",
       "assets/**"

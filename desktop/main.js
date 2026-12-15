@@ -1,5 +1,5 @@
 // Aide 윈도우·리눅스판 껍데기: 트레이 + 단축키 + 빠른 대화 창 + 메인 창. 두뇌는 aide-core(Swift) — core.js 로 붙는다.
-const { app, BrowserWindow, Tray, Menu, Notification, globalShortcut, ipcMain, nativeImage, screen, shell, safeStorage, desktopCapturer, powerMonitor } = require('electron');
+const { app, BrowserWindow, Tray, Menu, Notification, dialog, globalShortcut, ipcMain, nativeImage, screen, shell, safeStorage, desktopCapturer, powerMonitor } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const crypto = require('node:crypto');
@@ -15,10 +15,18 @@ const { refreshPath } = require('./envpath');
 const { ChromeHub } = require('./chromehub');
 const { RelayLink, PairStore } = require('./relay');
 const { supportDir, loadOrCreateToken, installExtension } = require('./extinstall');
+const { LOGIN_ARG, opensHomeAtLaunch, StartLog } = require('./startup');
 
 const env = process.env;
 if (env.AIDE_USER_DATA) app.setPath('userData', env.AIDE_USER_DATA);   // 시험용: 설정·기록을 따로
-if (!app.requestSingleInstanceLock()) { app.quit(); return; }
+// 켜질 때 일을 %APPDATA%\Aide\aide.log 에 남긴다 — "안 켜져요" 신고를 풀 단서
+const slog = new StartLog(path.join(app.getPath('userData'), 'aide.log'));
+slog.write(`start ${app.getVersion()} ${process.platform}/${process.arch} argv=${JSON.stringify(process.argv.slice(1))}`);
+process.on('uncaughtException', e => slog.write(e));
+process.on('unhandledRejection', e => slog.write(e instanceof Error ? e : 'unhandledRejection ' + String(e)));
+app.on('render-process-gone', (_e, _w, d) => slog.write(`render-process-gone ${JSON.stringify(d)}`));
+app.on('child-process-gone', (_e, d) => slog.write(`child-process-gone ${JSON.stringify(d)}`));
+if (!app.requestSingleInstanceLock()) { slog.write('another Aide is running → it opens its window'); app.quit(); return; }
 // 시험용: 마이크 대신 WAV 파일을 소리로 넣는다 (CI 에 마이크가 없어서)
 if (env.AIDE_FAKE_MIC) {
   app.commandLine.appendSwitch('use-fake-device-for-media-stream');
@@ -160,7 +168,11 @@ function openHome(section) {
   });
   home.loadFile(path.join(__dirname, 'ui', 'home.html'), { query: section ? { section } : {} });
   home.once('ready-to-show', () => { if (!env.AIDE_SHELL_SHOT) home.show(); });
-  home.webContents.on('did-finish-load', () => { for (const t of ['hello', 'rooms', 'lists', 'config']) core.send({ t }); });
+  // 그래픽 문제로 첫 그림이 안 오면 ready-to-show 가 영영 안 온다 → 8초 뒤엔 그냥 띄운다
+  const h = home;
+  if (!env.AIDE_SHELL_SHOT) setTimeout(() => { if (h && !h.isDestroyed() && !h.isVisible()) { slog.write('home: no ready-to-show after 8s → show anyway'); h.show(); } }, 8000);
+  home.webContents.on('did-fail-load', (_e, code, desc) => slog.write(`home did-fail-load ${code} ${desc}`));
+  home.webContents.on('did-finish-load', () => { for (const t of ['hello', 'rooms', 'lists', 'config']) if (core) core.send({ t }); });
   home.on('closed', () => { home = null; });
 }
 
@@ -233,7 +245,7 @@ function applySetting(k, v) {
     settings.set('hotkey', v.trim());
   } else if (k === 'openAtLogin') {
     if (!settings.set(k, v)) return { ok: false };
-    app.setLoginItemSettings({ openAtLogin: v });
+    app.setLoginItemSettings({ openAtLogin: v, args: [LOGIN_ARG] });   // 로그인 자동 실행은 트레이로만
   } else if (k === 'lang') {
     if (!settings.set(k, v)) return { ok: false };
     const next = pickLang();
@@ -331,6 +343,20 @@ app.on('will-quit', async e => {
 });
 
 app.whenReady().then(() => {
+  try { startApp(); } catch (e) {
+    slog.write(e);
+    dialog.showErrorBox('Aide', `Aide 를 켜다가 문제가 생겼어요. / Aide hit a problem while starting.\n\n${e && e.message}\n\n${path.join(app.getPath('userData'), 'aide.log')}`);
+  }
+  if (env.AIDE_SHELL_SHOT) return;
+  const setupDone = !!(settings && settings.get('setupDone'));
+  if (opensHomeAtLaunch({ argv: process.argv, setupDone })) {   // 직접 켜면 늘 메인 창 (트레이 아이콘은 윈도우 11 이 ^ 안에 숨겨서 안 보임)
+    if (!setupDone && settings) settings.set('lang', settings.get('lang'));
+    openHome(setupDone ? undefined : 'start');
+  }
+  slog.write('ready');
+});
+
+function startApp() {
   if (process.platform === 'darwin') app.dock?.hide();
   if (isWin) app.setAppUserModelId('app.aide.desktop');   // 윈도우 알림에 이름·아이콘
   settings = new Settings(path.join(app.getPath('userData'), 'settings.json'));
@@ -369,8 +395,7 @@ app.whenReady().then(() => {
     win.webContents.once('did-finish-load', () => broadcast('core', { t: 'notice', text: L(`단축키 ${settings.get('hotkey')} 를 쓸 수 없어요 (다른 프로그램이 쓰는 중). 설정에서 바꿔 주세요.`, `Can't use ${settings.get('hotkey')} (taken by another app). Change it in Settings.`) }));
   }
   if (env.AIDE_SHELL_SHOT) shellTest();
-  else if (!settings.get('setupDone')) { settings.set('lang', settings.get('lang')); openHome('start'); }   // 처음 켜면 메인 창으로 시작
-});
+}
 
 /**
  * 사람 없이 시험 (CI): AIDE_SHELL_SHOT=파일 [AIDE_SHELL_ASK=질문] [AIDE_SHELL_HOME=chat|auto|activity|settings]
