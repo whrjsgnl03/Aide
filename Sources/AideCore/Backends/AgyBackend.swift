@@ -73,6 +73,8 @@ public final class AgyBackend: AgentBackend {
         _ = turns.begin()
     }
 
+    public var interruptEndsProcess: Bool { true }
+
     public func interrupt() {
         guard turns.interrupt() != nil else { return }
         proc?.terminate()

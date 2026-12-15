@@ -270,6 +270,13 @@ public final class SessionController: ObservableObject {
         onTurnEnded?()
         if let r = remoteTurnId { endRemote(.error(id: r, message: remoteFromPhone ? L("맥에서 멈췄어요.", "Stopped on the Mac.") : L("멈췄어요.", "Stopped."))) }
         turnInFlight = false
+        if b.interruptEndsProcess {
+            // 죽어 가는 프로세스에 다음 질문을 쓰면 그 질문도 "interrupted" 로 날아간다 → 버리고 다음엔 새로 (저장된 대화 ID 로 이어 붙음)
+            b.stop()
+            backend = nil
+            ignoreUntilFinish = 0
+            return
+        }
         ignoreUntilFinish += 1
         b.interrupt()
     }

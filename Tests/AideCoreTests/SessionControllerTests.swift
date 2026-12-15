@@ -8,6 +8,7 @@ final class FakeBackend: AgentBackend {
     var sent: [String] = []
     var images: [URL?] = []
     var sendError: Error?
+    var interruptEndsProcess = false
     func start() throws { started += 1 }
     func send(_ userTurn: String) throws { try send(userTurn, image: nil) }
     func send(_ userTurn: String, image: URL?) throws { if let e = sendError { throw e }; sent.append(userTurn); images.append(image) }
@@ -73,6 +74,19 @@ final class Harness {
         h.c.finalTranscript("다른 질문", frontApp: nil, windowTitle: nil)
         #expect(h.backends.count == 1)
         #expect(first.sent.count == 2)
+    }
+    /// AGY: 끊기 = 프로세스 죽이기. 죽어 가는 프로세스에 새 질문을 쓰면 "error: interrupted" 로 그 질문까지 날아갔다 (12-15)
+    @Test func askWhileBusyOnKillingBackendUsesFreshBackend() {
+        let h = Harness(); h.ask("해결해")
+        let first = h.b; first.interruptEndsProcess = true
+        h.c.submitTyped("왜 이렇게 오래걸려", frontApp: nil, windowTitle: nil)
+        #expect(first.sent.count == 1)
+        #expect(h.backends.count == 2)
+        #expect(h.b.sent.count == 1)
+        first.emit(.error("error: interrupted")); first.emit(.exited)
+        #expect(h.c.phase == .thinking)
+        h.b.emit(.textDelta("답")); h.b.emit(.turnFinished)
+        #expect(h.c.answerText == "답")
     }
     @Test func lateEventsFromInterruptedTurnIgnored() {
         let h = Harness(); h.ask()

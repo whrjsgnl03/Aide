@@ -21,9 +21,12 @@ public protocol AgentBackend: AnyObject {
     func send(_ userTurn: String, image: URL?) throws
     func interrupt()
     func stop()
+    /// interrupt() 가 프로세스를 끝내는가 (AGY). 그렇다면 다음 질문은 새 프로세스에 보낸다
+    var interruptEndsProcess: Bool { get }
 }
 
 public extension AgentBackend {
+    var interruptEndsProcess: Bool { false }
     func send(_ userTurn: String, image: URL?) throws { try send(userTurn) }
 }
 
