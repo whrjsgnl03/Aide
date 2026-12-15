@@ -1,0 +1,43 @@
+name: vdesk-probe
+on: workflow_dispatch
+jobs:
+  probe:
+    runs-on: windows-latest
+    steps:
+      - name: probe virtual desktop answers (visible + hidden window, before/after Win+Ctrl+D)
+        shell: powershell
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms
+          Add-Type -TypeDefinition @"
+          using System; using System.Runtime.InteropServices; using System.Threading;
+          public static class P {
+            [ComImport, InterfaceType(ComInterfaceType.InterfaceIsIUnknown), Guid("a5cd92ff-29be-454c-8d04-d82879fb3f1b")]
+            interface IVDM { [PreserveSig] int IsWindowOnCurrentVirtualDesktop(IntPtr h, out int on); [PreserveSig] int GetWindowDesktopId(IntPtr h, out Guid id); [PreserveSig] int MoveWindowToDesktop(IntPtr h, ref Guid id); }
+            [ComImport, Guid("aa509086-5ca9-4c25-8f95-589d3c07b48a")] class VDM { }
+            [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+            [DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte sc, uint f, UIntPtr e);
+            public static string Q(IntPtr h) {
+              try { var m = (IVDM)new VDM(); int on; Guid id; int a = m.IsWindowOnCurrentVirtualDesktop(h, out on); int b = m.GetWindowDesktopId(h, out id);
+                return string.Format("hr={0:X} on={1} hrId={2:X} id={3}", a, on, b, id); } catch (Exception e) { return "EX " + e.Message; } }
+            public static string QMta(IntPtr h) { string r = null; var t = new Thread(() => r = Q(h)); t.SetApartmentState(ApartmentState.MTA); t.Start(); t.Join(); return r; }
+            public static void NewDesk() { keybd_event(0x5B,0,0,UIntPtr.Zero); keybd_event(0x11,0,0,UIntPtr.Zero); keybd_event(0x44,0,0,UIntPtr.Zero);
+              keybd_event(0x44,0,2,UIntPtr.Zero); keybd_event(0x11,0,2,UIntPtr.Zero); keybd_event(0x5B,0,2,UIntPtr.Zero); }
+          }
+          "@
+          [System.Threading.Thread]::CurrentThread.GetApartmentState()
+          $n = Start-Process notepad -PassThru; Start-Sleep 2; $n.Refresh(); $nh = $n.MainWindowHandle
+          $f = New-Object System.Windows.Forms.Form; $f.Text = 'probe'; $f.Show(); [System.Windows.Forms.Application]::DoEvents(); Start-Sleep 1; $f.Hide(); [System.Windows.Forms.Application]::DoEvents(); $fh = $f.Handle
+          $g = New-Object System.Windows.Forms.Form; $gh = $g.Handle   # never shown
+          function dump($tag) {
+            Write-Host "== $tag fg=$([P]::GetForegroundWindow())"
+            Write-Host " notepad      STA: $([P]::Q($nh))   MTA: $([P]::QMta($nh))"
+            Write-Host " shown-hidden STA: $([P]::Q($fh))   MTA: $([P]::QMta($fh))"
+            Write-Host " never-shown  STA: $([P]::Q($gh))"
+            Write-Host " foreground   STA: $([P]::Q([P]::GetForegroundWindow()))"
+          }
+          dump 'before'
+          [P]::NewDesk(); Start-Sleep 3
+          dump 'after Win+Ctrl+D'
+          $h2 = New-Object System.Windows.Forms.Form; $h2.Show(); [System.Windows.Forms.Application]::DoEvents(); Start-Sleep 1
+          Write-Host " new form on desk2: $([P]::Q($h2.Handle))"
+          Stop-Process -Id $n.Id -Force
