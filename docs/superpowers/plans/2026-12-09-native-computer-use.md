@@ -1,6 +1,8 @@
 # Native AX-First Computer-Use (`aide-mac`) Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **상태: 끝** (2026-12-09~10, 내장 `aide-mac` 이 cua-driver 를 완전 대체). 체크박스는 2026-12-15 에 일괄 표시 — 다르게 된 부분은 `docs/HISTORY.md` 2026-12-09 항목 참고.
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Remove all `cua-driver` dependencies from Aide and build a fast, macOS-native, Accessibility-first (`AXUIElement`) computer-use MCP server (`aide-mac`), pre-question AX snapshots, and `ScreenCaptureKit` on-demand capture inside `Aide.app`.
 
@@ -72,11 +74,11 @@
   - `public struct AXFormatOutput: Equatable, Sendable { public let text: String; public let entries: [AXFormattedEntry]; public let truncated: Bool; public let interactiveCount: Int }`
   - `public enum AXTreeFormatter { public static func format(root: AXRawNode, snapshotId: String, appName: String, windowTitle: String?, pid: Int32, windowId: Int?, options: AXReadOptions) -> AXFormatOutput }`
 
-- [ ] **Step 1: Bump deployment floor to macOS 14.0**
+- [x] **Step 1: Bump deployment floor to macOS 14.0**
   - In `Package.swift`, change `platforms: [.macOS(.v13)]` to `platforms: [.macOS(.v14)]`.
   - In `scripts/build-app.sh`, change `<key>LSMinimumSystemVersion</key><string>13.0</string>` to `14.0`.
 
-- [ ] **Step 2: Write failing `AXTreeTests.swift`**
+- [x] **Step 2: Write failing `AXTreeTests.swift`**
   Write tests covering:
   - `collapsesMeaninglessWrapperGroups`: nested `AXGroup` wrappers with no title/value/actions and 1 child collapse without increasing indentation.
   - `interactiveScopeSkipsPlainStaticTextUnlessFocusedOrShortTitle`: `scope: .interactive` keeps buttons/textfields/tabs/links/checkboxes/menu items with sequential `e1`, `e2`… refs and drops verbose static paragraphs; `scope: .full` includes static text.
@@ -85,18 +87,18 @@
   - `hugeTreeTruncatesCleanly`: tree with 400 buttons and `maxElements: 150` / `maxChars: 3000` stops cleanly, sets `truncated == true`, and appends truncation notice.
   - `emptyTreeIncludesScreenshotHint`: root with 0 interactive/text nodes produces output mentioning `mac_screenshot`.
 
-- [ ] **Step 3: Run tests to verify they fail**
+- [x] **Step 3: Run tests to verify they fail**
   - Run: `CLANG_MODULE_CACHE_PATH=/tmp/clang-cache swift test --disable-sandbox --package-path /Users/chogunhwy/Developer/Aide --filter AXTreeTests`
   - Expected: FAIL (missing `AXTree` symbols).
 
-- [ ] **Step 4: Implement `Sources/AideCore/AXTree.swift`**
+- [x] **Step 4: Implement `Sources/AideCore/AXTree.swift`**
   - Map common macOS AX roles to ultra-compact tokens (`AXButton`→`btn`, `AXTextField`→`tf`, `AXTextArea`→`ta`, `AXStaticText`→`txt`, `AXLink`→`link`, `AXCheckBox`→`chk`, `AXRadioButton`→`rad`, `AXPopUpButton`→`pop`, `AXComboBox`→`combo`, `AXMenuItem`→`mi`, `AXTab`→`tab`, `AXRow`→`row`, `AXCell`→`cell`, `AXImage`→`img`, `AXWindow`→`win`, fallback lowercased role without `AX`).
   - Collapse single-child `AXGroup`/`AXScrollArea`/`AXSplitGroup`/`AXLayoutArea` nodes with empty title/description/value and no meaningful actions.
   - Format header: `[snapshot: <id> | <app> "<title>" | pid=<pid> win=<wid>]` followed by indented lines `e<n> <role> "<label>" val="<val>" [*focused] [disabled] [(x,y wxh)]`.
   - Truncate long values (> 120 chars in interactive, > 300 in full) and stop when `entries.count >= options.maxElements` or `text.count >= options.maxChars`.
   - If `entries.isEmpty` (or `interactiveCount == 0` and text < 20 chars), append hint pointing to `mac_screenshot`.
 
-- [ ] **Step 5: Run tests to verify pass and commit**
+- [x] **Step 5: Run tests to verify pass and commit**
   - Run: `CLANG_MODULE_CACHE_PATH=/tmp/clang-cache swift test --disable-sandbox --package-path /Users/chogunhwy/Developer/Aide --filter AXTreeTests`
   - Expected: PASS (all 6+ tests in `AXTreeTests`).
   - Commit: `git add Package.swift scripts/build-app.sh Sources/AideCore/AXTree.swift Tests/AideCoreTests/AXTreeTests.swift && git commit -m "feat(core): raise floor to macOS 14 and add AXTree compact formatter"`
@@ -126,7 +128,7 @@
   - `public enum AgyMCPConfigMerger`:
     - `public static func merge(existingJSON: Data?, aideExecutable: String) throws -> Data` (creates JSON from scratch if `existingJSON == nil`, sets `mcpServers["aide-chrome"]` and `mcpServers["aide-mac"]`, preserves all other entries including `cua-computer-use`).
 
-- [ ] **Step 1: Write failing `MacMCPTests.swift`**
+- [x] **Step 1: Write failing `MacMCPTests.swift`**
   Write tests covering:
   - `initializeAndToolsList`: `initialize` returns `serverInfo.name == "aide-mac"`, `tools/list` returns all 14 tools with valid `inputSchema`.
   - `toolsCallTextAndImageBlocks`: `MacCallResult` with `imageBase64 != nil` emits both `{"type":"image","data":...,"mimeType":"image/jpeg"}` and `{"type":"text","text":...}` in `result.content`.
@@ -136,17 +138,17 @@
   - `snapshotIndexLookupEvictionAndTTL`: stores snapshots, looks up `e1`, evicts oldest past `maxSnapshots`, returns `nil` after `ttl` expires.
   - `agyMergerCreatesNewConfigAndPreservesExisting`: nil input creates valid JSON with both `aide-chrome` and `aide-mac`; existing JSON with `cua-computer-use` keeps `cua-computer-use` untouched while updating `aide-chrome` and adding `aide-mac`.
 
-- [ ] **Step 2: Run tests to verify failure**
+- [x] **Step 2: Run tests to verify failure**
   - Run: `CLANG_MODULE_CACHE_PATH=/tmp/clang-cache swift test --disable-sandbox --package-path /Users/chogunhwy/Developer/Aide --filter MacMCPTests`
   - Expected: FAIL.
 
-- [ ] **Step 3: Implement `Sources/AideCore/MacMCP.swift`**
+- [x] **Step 3: Implement `Sources/AideCore/MacMCP.swift`**
   - Keep tool descriptions concise and action-oriented (fast TTFT): explain AX-first background tools, `mac_batch` for multi-step sequences, `mac_screenshot` only when visuals needed, and foreground fallback (`mac_click`/`mac_type`/`mac_hotkey`) only when AX fails.
   - In `MacMCP.handle`: route `mac_batch` through `executeBatch` (or delegate to `call` if handled server-side; executing `mac_batch` inside `MacAutomationEngine` avoids N WebSocket round-trips — expose `executeBatch` as a shared helper used by `MacAutomationEngine`!).
   - Implement `MacSnapshotIndex` with deterministic `now` closure for testing and clean pruning of expired entries on `store`/`lookup`.
   - Implement `AgyMCPConfigMerger.merge(existingJSON:aideExecutable:)` with `.prettyPrinted, .sortedKeys`.
 
-- [ ] **Step 4: Run tests to verify pass and commit**
+- [x] **Step 4: Run tests to verify pass and commit**
   - Run: `CLANG_MODULE_CACHE_PATH=/tmp/clang-cache swift test --disable-sandbox --package-path /Users/chogunhwy/Developer/Aide --filter MacMCPTests`
   - Expected: PASS.
   - Commit: `git add Sources/AideCore/MacMCP.swift Tests/AideCoreTests/MacMCPTests.swift && git commit -m "feat(core): add MacMCP protocol, batch runner, snapshot index, and AGY config merger"`
@@ -174,7 +176,7 @@
   - `CodexBackend.init(codexPath:model:effort:resumeId:fullTools:aideMCP:env:workspace:)` (no `cuaDriverPath`)
   - `BackendFactory.make(_:resume:)` no longer requires `cua-driver` in PATH.
 
-- [ ] **Step 1: Update & add failing tests for `aide-mac` backends, prompt, and `windowSnapshot`**
+- [x] **Step 1: Update & add failing tests for `aide-mac` backends, prompt, and `windowSnapshot`**
   - Update `ChromeBridgeTests.swift`, `ResumeTests.swift`, `ModelChoiceTests.swift` to drop `cuaDriverPath`, assert `aide-mac` + `--mac-mcp` in Claude & Codex configs, assert Claude includes `--disallowedTools` hiding `mcp__cua__*` and `mcp__cua-computer-use__*` without touching `~/.claude.json`, and assert Codex disables external `cua-driver` entries in `config.toml`.
   - Remove `CuaDriverSetup` test in `SetupTests.swift`.
   - Add tests verifying:
@@ -182,11 +184,11 @@
     - `PromptBuilder.userTurn` includes `[기본 작업 대상 창 스냅샷]` / `[Default target window snapshot]` when `windowSnapshot` is non-empty and omits screenshot note when `hasScreenshot == false`.
     - `AgyBackend.instructions(fullTools:)` directs `aide-mac` instead of `cua-computer-use`.
 
-- [ ] **Step 2: Run tests to verify failure**
+- [x] **Step 2: Run tests to verify failure**
   - Run: `CLANG_MODULE_CACHE_PATH=/tmp/clang-cache swift test --disable-sandbox --package-path /Users/chogunhwy/Developer/Aide`
   - Expected: FAIL (signature mismatches & prompt assertions).
 
-- [ ] **Step 3: Implement backend, prompt, and session changes**
+- [x] **Step 3: Implement backend, prompt, and session changes**
   - `ClaudeBackend`: replace `cuaDriverPath` with `aideMCP: String? = ChromeBridgeConfig.mcpCommand`; add `"aide-mac": ["command": c, "args": ["--mac-mcp"]]` alongside `"aide-chrome"` when `aideMCP != nil`; add `--disallowedTools "mcp__cua__*,mcp__cua-computer-use__*"` when `fullTools == true`.
   - `CodexBackend`: replace `cuaDriverPath` with `aideMCP: String? = ChromeBridgeConfig.mcpCommand`; register `mcp_servers.aide-mac` (`--mac-mcp`) and `mcp_servers.aide-chrome` (`--chrome-mcp`); keep `serversToDisable` disabling external `cua-driver` servers (and filtering out `"aide-mac"`/`"aide-chrome"` from `otherMcpServers`).
   - `AgyBackend`: update `instructions(fullTools:)` to reference `aide-mac` tools via `call_mcp_tool`.
@@ -195,7 +197,7 @@
   - `SessionController`: thread `windowSnapshot: String? = nil` into `PromptBuilder.userTurn`.
   - Remove `CuaDriverSetup` from `Sources/AideCore/LocalTTS.swift`.
 
-- [ ] **Step 4: Run full `swift test` to verify all AideCore tests pass and commit**
+- [x] **Step 4: Run full `swift test` to verify all AideCore tests pass and commit**
   - Run: `CLANG_MODULE_CACHE_PATH=/tmp/clang-cache swift test --disable-sandbox --package-path /Users/chogunhwy/Developer/Aide`
   - Expected: PASS (all existing + new AideCore tests pass). Note: `Aide` executable target is updated in Tasks 4–7; verify `AideCoreTests` target compiles and passes with `--filter AideCoreTests` if `Aide` target has temporary call-site updates, or update `AppDelegate`/`Connections` call-sites cleanly in Task 6/7. (Actually SwiftPM `swift test` builds `Aide` only if linked; since `AideCoreTests` depends only on `AideCore`, `swift test` passes immediately!)
   - Commit: `git add Sources/AideCore Tests/AideCoreTests && git commit -m "feat(core): switch backends and prompts from cua-driver to aide-mac"`
@@ -217,18 +219,18 @@
     - `static func captureWindow(windowId: Int, maxDimension: Int = 1280) -> CGImage?`
     - `static func saveJPEG(_ image: CGImage, maxDimension: Int = 1280, quality: Double = 0.78) -> (url: URL, data: Data)?` (writes into `AideSettings.workspace/screens`, prunes to last 5 files)
 
-- [ ] **Step 1: Implement `Sources/Aide/NativeScreenCapture.swift`**
+- [x] **Step 1: Implement `Sources/Aide/NativeScreenCapture.swift`**
   - Use `SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)` via async `Task` + `DispatchSemaphore` (never call from `@MainActor` synchronously).
   - For `captureDisplay`: pick main display (`CGMainDisplayID()`), exclude running apps whose `bundleIdentifier == Bundle.main.bundleIdentifier`, configure `SCStreamConfiguration` scaled to `maxDimension`, call `SCScreenshotManager.captureImage(contentFilter:configuration:)`.
   - For `captureWindow`: find `SCWindow` matching `windowID == CGWindowID(windowId)`, build `SCContentFilter(desktopIndependentWindow: win)`, scale to `maxDimension`, call `SCScreenshotManager.captureImage`.
   - For `saveJPEG`: encode via `CGImageDestinationCreateWithData(..., UTType.jpeg.identifier as CFString, ...)`, write to `AideSettings.workspace/screens/shot-<ms>.jpg`, keep latest 5 files.
 
-- [ ] **Step 2: Update `Sources/Aide/TextAnchor.swift`**
+- [x] **Step 2: Update `Sources/Aide/TextAnchor.swift`**
   - Remove `Connections.cuaDriverPath` dependency and `capture(win:cua:)` subprocess/polling code.
   - Call `NativeScreenCapture.captureDisplay(maxDimension: 2400)` directly on the background queue and pass the in-memory `CGImage` straight to `Self.recognize(img)`.
   - Log clearly if `!NativeScreenCapture.hasPermission` (`draw: 화면 기록 권한 없음`).
 
-- [ ] **Step 3: Build check & commit**
+- [x] **Step 3: Build check & commit**
   - Run: `CLANG_MODULE_CACHE_PATH=/tmp/clang-cache swift test --disable-sandbox --package-path /Users/chogunhwy/Developer/Aide`
   - Commit: `git add Sources/Aide/NativeScreenCapture.swift Sources/Aide/TextAnchor.swift && git commit -m "feat(capture): add ScreenCaptureKit NativeScreenCapture and migrate TextAnchor"`
 
@@ -247,14 +249,14 @@
     - `func call(name: String, args: [String: Any]) -> MacCallResult` (runs on a dedicated background queue, never blocks MainActor or `ChromeHub` WebSocket queue)
     - `func capturePreSnapshot(pid: Int32, windowId: Int?, budget: TimeInterval = 0.35) -> String?` (fast passive AX read — does NOT set `AXManualAccessibility`, stores live refs in `SnapshotStore`, returns formatted compact string for `PromptBuilder.userTurn`)
 
-- [ ] **Step 1: Implement `_AXUIElementGetWindow` bridge & batch AX attribute reader**
+- [x] **Step 1: Implement `_AXUIElementGetWindow` bridge & batch AX attribute reader**
   - Declare `@_silgen_name("_AXUIElementGetWindow") private func _AXUIElementGetWindow(_ element: AXUIElement, _ windowID: UnsafeMutablePointer<CGWindowID>) -> AXError`.
   - Implement window lookup by `(pid, windowId)`: iterate `kAXWindowsAttribute` on `AXUIElementCreateApplication(pid)`, match `_AXUIElementGetWindow(win, &wid) == .success && Int(wid) == windowId`; fallback to `CGWindowListCopyWindowInfo` bounds+title matching if SPI fails; fallback to `kAXFocusedWindowAttribute` / first window if `windowId == nil`.
   - Implement batch reader using `AXUIElementCopyMultipleAttributeValues` fetching `[kAXRoleAttribute, kAXSubroleAttribute, kAXTitleAttribute, kAXDescriptionAttribute, kAXValueAttribute, kAXEnabledAttribute, kAXFocusedAttribute, kAXPositionAttribute, kAXSizeAttribute, kAXChildrenAttribute]` in 1 IPC call per node + `AXUIElementCopyActionNames` only on interactive roles.
   - Set `AXUIElementSetMessagingTimeout(el, 0.15)` and check `ProcessInfo.processInfo.systemUptime < deadline` before descending each node.
   - Maintain `private var enabledManualAXPids: Set<Int32>` protected by lock: ONLY inside explicit `mac_read` (never in `capturePreSnapshot`), if formatted `interactiveCount < 3` and `!enabledManualAXPids.contains(pid)`, set `AXManualAccessibility = true` and `AXEnhancedUserInterface = true` on app element, mark `pid`, `Thread.sleep(forTimeInterval: 0.12)`, and re-read once.
 
-- [ ] **Step 2: Implement all 14 `mac_*` tool handlers**
+- [x] **Step 2: Implement all 14 `mac_*` tool handlers**
   - `mac_apps`: list `.regular` running apps from `NSWorkspace.shared.runningApplications`; if `launch` (app name or bundle id) is passed, open via `NSWorkspace.shared.openApplication` (with `activates = args["activate"] as? Bool ?? false`).
   - `mac_windows`: combine `CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)` with `_AXUIElementGetWindow` + AX title/minimized (so titles & minimized status work even without Screen Recording permission!).
   - `mac_read`: resolve target window, run batch reader (`1.5s` budget, Electron opt-in if shallow), format with `AXTreeFormatter.format(...)`, store `(element, frame)` map in `MacSnapshotIndex`, return `formatted.text`. If `!AXIsProcessTrusted()`, return clear Accessibility permission error.
@@ -270,7 +272,7 @@
   - `mac_screenshot`: check `NativeScreenCapture.hasPermission` (clear error if false); capture window or display via `NativeScreenCapture`, save JPEG, return `MacCallResult(text: "saved: <path>", isError: false, imageBase64: data.base64EncodedString(), imageMimeType: "image/jpeg")`.
   - `mac_clipboard`: read/write `NSPasteboard.general.string(forType: .string)`.
 
-- [ ] **Step 3: Compile check & commit**
+- [x] **Step 3: Compile check & commit**
   - Verify compilation of `MacAutomationEngine.swift` (once Tasks 6 & 7 finish all call-site updates, full `swift build` verifies `Aide` target; here verify syntax/types cleanly).
   - Commit: `git add Sources/Aide/MacAutomationEngine.swift && git commit -m "feat(mac): implement AX-first MacAutomationEngine with batch IPC and CGEvent fallback"`
 
@@ -291,17 +293,17 @@
   - `AgyMCPConfig.ensure()` writing both `aide-chrome` and `aide-mac` into `~/.gemini/config/mcp_config.json` (creating file if missing, preserving pre-existing servers).
   - `ScreenGrab.take(wait:_:)` updated to deliver `(windowSnapshot: String?, selection: SelectionContext?)` (no `cua-driver`, no JPEG screenshot).
 
-- [ ] **Step 1: Extend `ChromeHub.swift` with `mac-tool` route, `MacMCPRunner`, and `AgyMCPConfig`**
+- [x] **Step 1: Extend `ChromeHub.swift` with `mac-tool` route, `MacMCPRunner`, and `AgyMCPConfig`**
   - In `ChromeHub.accept`: allow `role == "ext" || role == "tool" || role == "mac-tool"`.
   - Add `fromMacTool(_ c: NWConnection, _ msg: [String: Any])`: dispatch `MacAutomationEngine.shared.call(name: tool, args: args)` onto `DispatchQueue.global(qos: .userInitiated)` (never blocking `ChromeHub.queue`!), send back `["type": "result", "id": id, "ok": !r.isError, "text": r.text, "imageBase64": r.imageBase64, "imageMimeType": r.imageMimeType]`.
   - Update error text in `ChromeHub` (`"그동안은 cua-driver 로 하세요"` → `"그동안은 aide-mac 도구로 하세요"`).
   - Add `MacMCPRunner`: holds one persistent `URLSessionWebSocketTask` authenticated with `role: "mac-tool"` and 0600 token; reconnects automatically if disconnected; loops `readLine()` calling `MacMCP.handle(line:)`.
   - Rename/extend `AgyChromeConfig` → `AgyMCPConfig.ensure()` using `AgyMCPConfigMerger.merge(existingJSON:aideExecutable:)` (creating `~/.gemini/config/` and `mcp_config.json` if absent; atomic write via `.aide-tmp`).
 
-- [ ] **Step 2: Wire `--mac-mcp` in `Sources/Aide/main.swift`**
+- [x] **Step 2: Wire `--mac-mcp` in `Sources/Aide/main.swift`**
   - Add `if CommandLine.arguments.contains("--mac-mcp") { MacMCPRunner.run(dev: ChromeBridgeConfig.isDev) }` right next to `--chrome-mcp`.
 
-- [ ] **Step 3: Convert `ScreenGrab.swift` to AX Pre-Snapshot + Selection and update `AppDelegate.swift`**
+- [x] **Step 3: Convert `ScreenGrab.swift` to AX Pre-Snapshot + Selection and update `AppDelegate.swift`**
   - In `ScreenGrab.swift`: remove `cua-driver` `Process` and JPEG files; on `start(pid:windowId:)`, launch `MacAutomationEngine.shared.capturePreSnapshot(pid: pid, windowId: windowId, budget: 0.35)` on background queue in parallel with `SelectionReader.read`.
   - Change `take(wait:_:)` callback to `(String?, SelectionContext?) -> Void` returning `(windowSnapshot, selection)` within `0.35s` deadline.
   - In `AppDelegate.swift`:
@@ -310,7 +312,7 @@
     - Remove `session.onTurnEnded = { CuaSession.end() }`.
     - Update `grab.take` call sites (`AIDE_ASK`, `submitTyped`, `wakeSubmitted`, `holdEnded`) to pass `windowSnapshot: snap, selection: sel` (and `screenshot: nil`) to `SessionController`.
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
   - Commit: `git add Sources/Aide/ChromeHub.swift Sources/Aide/main.swift Sources/Aide/ScreenGrab.swift Sources/Aide/AppDelegate.swift && git commit -m "feat(mac): wire persistent --mac-mcp hub route and AX pre-snapshot on questions"`
 
 ---
@@ -329,22 +331,22 @@
 - Consumes: `NativeScreenCapture.hasPermission`, `Permissions.screenRecording`.
 - Produces: Zero `cua-driver` references in `Sources/`, updated `Onboarding` / `MenuBarController` / `MainWindow` showing Aide's own Accessibility (required) + Screen Recording (optional).
 
-- [ ] **Step 1: Update `Permissions.swift` and `Connections.swift`**
+- [x] **Step 1: Update `Permissions.swift` and `Connections.swift`**
   - In `Permissions.swift`: add `static var screenRecording: Bool { CGPreflightScreenCaptureAccess() }` and `static func requestScreenRecording() { _ = CGRequestScreenCaptureAccess() }`. Keep `missingNotice` requiring only `accessibility`, `microphone`, `speech` (Screen Recording is optional).
   - In `Connections.swift`: remove `cuaDriverPath`, `installCuaDriver()`, and `enum CuaSession`.
 
-- [ ] **Step 2: Clean `cua-driver` from `MenuBarController.swift`, `Onboarding.swift`, and `MainWindow.swift`**
+- [x] **Step 2: Clean `cua-driver` from `MenuBarController.swift`, `Onboarding.swift`, and `MainWindow.swift`**
   - `MenuBarController.swift`: remove `⚠︎ cua-driver 필요`, `cua-driver 권한 확인…`, `cua-driver (필수…)` section, `installCua`, `cuaPermissions`. Add Aide's own Screen Recording status item (`✓ 화면 기록` / `화면 기록 켜기 (선택: 사진·그림 찾기)`).
   - `Onboarding.swift`: remove `cuaPath`, `cuaAccessibility`, `cuaScreen`, `cuaChecking`, `cuaDone`, `installCua()`, `grantCua()`, `cuaPermissionStatus()`. Replace Step 4 with clean optional Screen Recording permission toggle (or keep 3 essential steps + optional Screen Recording & Wake Word so `essentialsDone = voiceDone && accessibility && aiDone`, allowing users to finish immediately once Aide has Accessibility + Voice + AI!).
   - `MainWindow.swift`: replace the `"cua-driver"` row in Settings (`MainWindow.swift:1089`) with `"화면 기록 (선택)"` / `"Screen Recording (optional)"` showing `Permissions.screenRecording` + button to open Privacy & Security › Screen Recording / request permission.
 
-- [ ] **Step 3: Grep check + Full `swift test` + `Aide Dev` release build**
+- [x] **Step 3: Grep check + Full `swift test` + `Aide Dev` release build**
   - Verify zero remaining `cua-driver` runtime references in `Sources/`:
     `grep -rn "cua-driver\|CuaSession\|CuaDriverSetup\|cuaDriverPath" Sources/` → Expected: only `CodexBackend.swift` external-server suppression check (commented clearly) and zero other hits.
   - Run `CLANG_MODULE_CACHE_PATH=/tmp/clang-cache swift test --disable-sandbox --package-path /Users/chogunhwy/Developer/Aide` → Expected: ALL tests pass.
   - Run `/Users/chogunhwy/Developer/Aide/scripts/build-app.sh --dev` → Expected: builds `build.noindex/Aide Dev.app` cleanly.
 
-- [ ] **Step 4: End-to-end live integration & latency verification on `Aide Dev`**
+- [x] **Step 4: End-to-end live integration & latency verification on `Aide Dev`**
   - Launch `AIDE_NOWAKE=1 build.noindex/Aide Dev.app/Contents/MacOS/Aide` (do NOT touch installed `~/Applications/Aide.app`!).
   - Drive `build.noindex/Aide Dev.app/Contents/MacOS/Aide --mac-mcp` over stdio JSON-RPC to test and time (in ms):
     1. `initialize` + `tools/list` (14 tools)
@@ -356,7 +358,7 @@
     7. Run with `PATH=/usr/bin:/bin` (hiding `cua-driver`) to confirm zero `cua-driver` dependency.
   - Terminate ONLY `Aide Dev` PID afterward.
 
-- [ ] **Step 5: Update docs (`AGENTS.md`, `README.md`, `README.ko.md`), rebuild `dist/Aide.dmg`, and commit**
+- [x] **Step 5: Update docs (`AGENTS.md`, `README.md`, `README.ko.md`), rebuild `dist/Aide.dmg`, and commit**
   - Update `AGENTS.md` (§4, §5, §8.2, §14), `README.md`, `README.ko.md` (macOS 14+, remove `cua-driver` requirement, describe built-in `aide-mac`).
   - Run `/Users/chogunhwy/Developer/Aide/scripts/make-dmg.sh` to verify production DMG build & signing.
   - Commit all remaining changes cleanly.

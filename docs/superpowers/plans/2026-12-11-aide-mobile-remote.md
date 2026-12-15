@@ -1,6 +1,8 @@
 # Aide Mobile Remote Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **상태: 끝** (2026-12-13, v1.4.0 에 안드로이드 APK). 체크박스는 2026-12-15 에 일괄 표시. 미확인: 사용자 갤럭시 실기기(LTE)·뚜껑 닫아도 깨어 있기 — `docs/HISTORY.md` #68.
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** An Android Aide app that, from anywhere, sends spoken/typed requests to the user's Mac Aide and gets streamed answers, files, Mac screenshots and a push when done — through an end-to-end-encrypted Cloudflare relay.
 
@@ -82,18 +84,18 @@ scripts/release-android.sh
   - `public enum RemoteMessage: Codable, Equatable` with cases (JSON key `"t"`): `hello(lastSeen: String?)`, `ask(id: String, text: String, spoken: Bool)`, `delta(id: String, text: String)`, `status(id: String, phase: String /* thinking|looking|working */)`, `done(id: String, text: String)`, `error(id: String, message: String)`, `busy(id: String)`, `screenshotRequest(id: String)`, `fileStart(id: String, name: String, size: Int, mime: String, caption: String?)`, `fileChunk(id: String, index: Int, data: Data)`, `fileEnd(id: String, chunks: Int, sha256: String)`, `history(messages: [HistoryItem])`, `ack(id: String)`, `macState(awake: Bool, screen: Bool)`. `HistoryItem { id, role: "user"|"assistant", text, date }`.
   - `public enum RemoteChunker { static let maxFrame = 256 * 1024; static let maxFile = 100 * 1024 * 1024; static func chunks(of data: Data, size: Int = 192 * 1024) -> [Data] }` (192KB raw leaves room for base64+JSON+crypto under 256KB).
 
-- [ ] **Step 1: Write failing tests** in `RemoteProtocolTests.swift`:
+- [x] **Step 1: Write failing tests** in `RemoteProtocolTests.swift`:
   - `qrRoundTrip`: `RemotePairing(qr: p.qr) == p`; `RemotePairing(qr: "aide://pair?v=2&k=…")` is nil; bad base64 is nil.
   - `derivationMatchesVectors`: for each vector in `remote-vectors.json` (`{secretB64, roomId, macToken, phoneToken, keyHex}`), derived values equal.
   - `sealOpenRoundTrip` and `openRejectsTamper` (flip one ciphertext byte → throws; flip role byte → throws).
   - `openFixedVector`: the vector's `{keyHex, role, seq, nonceHex, plainUtf8, frameB64}` — `open(frameB64)` gives plain/role/seq (seal uses random nonce, so add `internal static func seal(…, nonce:)` for this test).
   - `messageJSONStable`: `RemoteMessage.ask(id:"a1",text:"hi",spoken:true)` encodes to exactly the vector's JSON string; decodes back.
   - `chunksStayUnderFrameLimit`: 1MB data → every sealed `fileChunk` frame `< RemoteChunker.maxFrame`; joined chunks == data.
-- [ ] **Step 2: Run** `swift test --filter RemoteProtocolTests` → FAIL (types missing).
-- [ ] **Step 3: Generate the vectors once** with a throwaway Swift snippet using the implementation-to-be's exact algorithm (fixed secret `0x00…1f`, fixed nonce `0x00…0b`), and commit them; the Android tests (Task 7) read the same file.
-- [ ] **Step 4: Implement** the four files (CryptoKit `HKDF<SHA256>`, `AES.GCM`). Data in JSON as base64 (default `JSONEncoder` Data strategy); `outputFormatting = [.sortedKeys]` so JSON is byte-stable.
-- [ ] **Step 5: Run** `swift test --filter RemoteProtocolTests` → PASS; full `swift test` still green.
-- [ ] **Step 6: Commit** `feat(remote): wire protocol, pairing and crypto with shared vectors`.
+- [x] **Step 2: Run** `swift test --filter RemoteProtocolTests` → FAIL (types missing).
+- [x] **Step 3: Generate the vectors once** with a throwaway Swift snippet using the implementation-to-be's exact algorithm (fixed secret `0x00…1f`, fixed nonce `0x00…0b`), and commit them; the Android tests (Task 7) read the same file.
+- [x] **Step 4: Implement** the four files (CryptoKit `HKDF<SHA256>`, `AES.GCM`). Data in JSON as base64 (default `JSONEncoder` Data strategy); `outputFormatting = [.sortedKeys]` so JSON is byte-stable.
+- [x] **Step 5: Run** `swift test --filter RemoteProtocolTests` → PASS; full `swift test` still green.
+- [x] **Step 6: Commit** `feat(remote): wire protocol, pairing and crypto with shared vectors`.
 
 ---
 
@@ -112,8 +114,8 @@ scripts/release-android.sh
   - Ping: `setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping","pong"))`.
   - Push: `fcm.ts` `sendPush(env, fcmToken, lang)` → FCM HTTP v1 with service-account JWT from secret `FCM_SERVICE_ACCOUNT` (JSON). Title "Aide", body fixed per Global Constraints.
 
-- [ ] **Step 1: Scaffold** with `npm create cloudflare@latest relay -- --type hello-world --ts --no-deploy --no-git`, then add DO binding `ROOM` (class `Room`, SQLite-backed migration) to `wrangler.toml`; add `@cloudflare/vitest-pool-workers`.
-- [ ] **Step 2: Write failing tests** `relay/test/room.test.ts`:
+- [x] **Step 1: Scaffold** with `npm create cloudflare@latest relay -- --type hello-world --ts --no-deploy --no-git`, then add DO binding `ROOM` (class `Room`, SQLite-backed migration) to `wrangler.toml`; add `@cloudflare/vitest-pool-workers`.
+- [x] **Step 2: Write failing tests** `relay/test/room.test.ts`:
   - `forwardsBinaryBothWays`: mac + phone connect, mac sends bytes → phone receives identical bytes, and back.
   - `peerOfflineWhenAlone`: only mac connected, sends → gets `{"relay":"peer-offline"}`.
   - `rejectsUnknownToken`: after phone claimed with token A, connecting with token B → 401.
@@ -121,10 +123,10 @@ scripts/release-android.sh
   - `sameRoleReplacesOld`: second mac connection closes the first.
   - `notifyPushesOnlyWhenPhoneAway`: with `fetch` mocked for FCM, `notify` while phone connected → 0 calls; after phone disconnects → 1 call, body contains no message content.
   - `presenceReportsMacLastSeen`.
-- [ ] **Step 3: Run** `cd relay && npx vitest run` → FAIL.
-- [ ] **Step 4: Implement** `index.ts` (route, 400/404, pass to `env.ROOM.idFromName(roomId)`), `room.ts` (Hibernation API: `ctx.acceptWebSocket(ws, [role])`, `ctx.getWebSockets(role)`, `webSocketMessage`, `webSocketClose`; hashes + fcm token + macLastSeen in `ctx.storage`), `fcm.ts` (RS256 JWT via WebCrypto, token cached in memory).
-- [ ] **Step 5: Run** `npx vitest run` → PASS.
-- [ ] **Step 6: Commit** `feat(relay): Cloudflare room relay with hibernation and FCM push`. (Deploy happens in Task 10.)
+- [x] **Step 3: Run** `cd relay && npx vitest run` → FAIL.
+- [x] **Step 4: Implement** `index.ts` (route, 400/404, pass to `env.ROOM.idFromName(roomId)`), `room.ts` (Hibernation API: `ctx.acceptWebSocket(ws, [role])`, `ctx.getWebSockets(role)`, `webSocketMessage`, `webSocketClose`; hashes + fcm token + macLastSeen in `ctx.storage`), `fcm.ts` (RS256 JWT via WebCrypto, token cached in memory).
+- [x] **Step 5: Run** `npx vitest run` → PASS.
+- [x] **Step 6: Commit** `feat(relay): Cloudflare room relay with hibernation and FCM push`. (Deploy happens in Task 10.)
 
 ---
 
@@ -142,16 +144,16 @@ scripts/release-android.sh
   - During a remote turn: no `speaker.speak` at all (Mac stays silent), `onVoiceAnswer` not called.
   - `PromptBuilder.remoteLine`: ko `"[사용자는 밖에서 폰으로 묻고 있다. 맥 화면은 사용자에게 안 보인다. 파일이나 화면을 보여 줘야 하면 aide_send_to_phone 을 써라. 답은 짧게.]"`, en `"[The user is away and asking from their phone. They cannot see the Mac screen. Use aide_send_to_phone to deliver files or a screenshot. Keep answers short.]"`.
 
-- [ ] **Step 1: Write failing tests** (use the existing fake backend pattern in `SessionControllerTests.swift`):
+- [x] **Step 1: Write failing tests** (use the existing fake backend pattern in `SessionControllerTests.swift`):
   - `remoteTurnStreamsDeltasAndDone`: `submitRemote("r1","hi",spoken:true)` → backend receives text containing `remoteLine` and "hi"; fake deltas → `onRemoteEvent` gets `.delta("r1",…)` then `.done("r1", full)`.
   - `remoteTurnIsSilent`: fake speaker records zero `speak` calls even with `speakAnswers` true and `spoken: true`.
   - `remoteTurnWhileBusyReturnsBusy`: start a local `submitTyped`, then `submitRemote` → returns false, local turn still in flight (not interrupted).
   - `remoteTurnErrorEmitsError`.
   - `remoteTurnIdClearsAtEnd`.
-- [ ] **Step 2: Run** `swift test --filter RemoteTurnTests` → FAIL.
-- [ ] **Step 3: Implement** in `SessionController`: reuse private `send(…)` with a new `remote: String?` parameter; gate `speakNew`/`speak` on `remoteTurnId == nil`; emit events where `answerText`/`phase` are already updated and at the existing turn-end path. Add `remoteLine` to `PromptBuilder` (both languages).
-- [ ] **Step 4: Run** `swift test` → all PASS.
-- [ ] **Step 5: Commit** `feat(remote): silent remote turns in SessionController`.
+- [x] **Step 2: Run** `swift test --filter RemoteTurnTests` → FAIL.
+- [x] **Step 3: Implement** in `SessionController`: reuse private `send(…)` with a new `remote: String?` parameter; gate `speakNew`/`speak` on `remoteTurnId == nil`; emit events where `answerText`/`phase` are already updated and at the existing turn-end path. Add `remoteLine` to `PromptBuilder` (both languages).
+- [x] **Step 4: Run** `swift test` → all PASS.
+- [x] **Step 5: Commit** `feat(remote): silent remote turns in SessionController`.
 
 ---
 
@@ -165,11 +167,11 @@ scripts/release-android.sh
   - Keeps only what the phone must not miss: `.done`, `.error`, `.busy`, file transfers (`fileStart…fileEnd` as one unit). `.delta`/`.status` are not queued (live only) — the final `.done` carries full text.
   - `drain()` returns queued items in order without removing them; `ack(id)` removes everything with that id. Cap: last 20 results; files kept by path reference, not bytes (bytes re-read at send time).
 
-- [ ] **Step 1: Failing tests**: `outboxDeliversOnceAfterReconnect` (enqueue done r1 → drain [r1] → ack r1 → drain []), `deltasAreNotQueued`, `capKeepsNewest20`, `fileUnitStaysTogether`.
-- [ ] **Step 2: Run** `swift test --filter RemoteOutboxTests` → FAIL.
-- [ ] **Step 3: Implement.** For files store `fileStart` + source path; Task 5 re-chunks on drain.
-- [ ] **Step 4: Run** → PASS.
-- [ ] **Step 5: Commit** `feat(remote): outbox for results the phone missed`.
+- [x] **Step 1: Failing tests**: `outboxDeliversOnceAfterReconnect` (enqueue done r1 → drain [r1] → ack r1 → drain []), `deltasAreNotQueued`, `capKeepsNewest20`, `fileUnitStaysTogether`.
+- [x] **Step 2: Run** `swift test --filter RemoteOutboxTests` → FAIL.
+- [x] **Step 3: Implement.** For files store `fileStart` + source path; Task 5 re-chunks on drain.
+- [x] **Step 4: Run** → PASS.
+- [x] **Step 5: Commit** `feat(remote): outbox for results the phone missed`.
 
 ---
 
@@ -194,12 +196,12 @@ scripts/release-android.sh
   - Files: `fileStart` → `fileChunk` (192KB) → `fileEnd` with sha256; wait for `ack` every 32 chunks before continuing (simple window).
   - Sequence numbers: per-connection counter persisted in memory; receiver rejects seq ≤ last seen per sender (replay).
 
-- [ ] **Step 1: Failing tests** (AideCore): `sendToPhoneRejectsMissing`, `sendToPhoneRejectsFolder`, `sendToPhoneRejectsOver100MB` (sparse file via `FileHandle.truncate(atOffset:)`), `sendToPhoneAcceptsScreenshotLiteral`, and `allToolsIncludesSendToPhone` in `ChromeBridgeTests`.
-- [ ] **Step 2: Run** `swift test` → FAIL.
-- [ ] **Step 3: Implement** validation + tool def in AideCore; then `RemoteBridge`; hub route: in `ChromeHub`'s `tool` call handling, `if toolName == "aide_send_to_phone"` → `DispatchQueue.main.async { bridge.sendFile… }` and reply with the result text.
-- [ ] **Step 4: Run** `swift test` → PASS; `swift build` OK.
-- [ ] **Step 5: Manual check** with Aide Dev against `wrangler dev` (relay running locally, `relay` URL overridden by env `AIDE_RELAY=ws://127.0.0.1:8787`) and a tiny Node phone stub `relay/test/phone-stub.mjs` (uses the vectors' algorithm via WebCrypto) — ask "안녕" → stub prints deltas + done; ask for a file → stub writes it and sha256 matches.
-- [ ] **Step 6: Commit** `feat(remote): Mac RemoteBridge and aide_send_to_phone tool`.
+- [x] **Step 1: Failing tests** (AideCore): `sendToPhoneRejectsMissing`, `sendToPhoneRejectsFolder`, `sendToPhoneRejectsOver100MB` (sparse file via `FileHandle.truncate(atOffset:)`), `sendToPhoneAcceptsScreenshotLiteral`, and `allToolsIncludesSendToPhone` in `ChromeBridgeTests`.
+- [x] **Step 2: Run** `swift test` → FAIL.
+- [x] **Step 3: Implement** validation + tool def in AideCore; then `RemoteBridge`; hub route: in `ChromeHub`'s `tool` call handling, `if toolName == "aide_send_to_phone"` → `DispatchQueue.main.async { bridge.sendFile… }` and reply with the result text.
+- [x] **Step 4: Run** `swift test` → PASS; `swift build` OK.
+- [x] **Step 5: Manual check** with Aide Dev against `wrangler dev` (relay running locally, `relay` URL overridden by env `AIDE_RELAY=ws://127.0.0.1:8787`) and a tiny Node phone stub `relay/test/phone-stub.mjs` (uses the vectors' algorithm via WebCrypto) — ask "안녕" → stub prints deltas + done; ask for a file → stub writes it and sha256 matches.
+- [x] **Step 6: Commit** `feat(remote): Mac RemoteBridge and aide_send_to_phone tool`.
 
 ---
 
@@ -221,10 +223,10 @@ scripts/release-android.sh
   - Paired: status dot (연결됨 / 폰 연결 안 됨), "다시 연결(새 QR)", "연결 끊기".
   - Switches: "밖에서 쓰기 (맥이 잠들지 않게)", "뚜껑 닫아도 깨어 있기 (전원 연결 시)" with one-line caveat about no screen when lid closed.
 
-- [ ] **Step 1: Failing test** `screenshotUnavailableReason` (3 cases).
-- [ ] **Step 2: Run** → FAIL. **Step 3: Implement** all above. **Step 4:** `swift test` PASS, `scripts/build-app.sh --dev`, `"build.noindex/Aide Dev.app/Contents/MacOS/Aide" --render-main /tmp/s.png settings ko --tall` → look at the image (QR section visible, text fits).
-- [ ] **Step 5: Manual** (Aide Dev): turn on 밖에서 쓰기 → `pmset -g assertions | grep "Aide"` shows PreventUserIdleSystemSleep; off → gone. Lid-awake install is **not** run automatically — ask the user before the admin prompt.
-- [ ] **Step 6: Commit** `feat(remote): phone pairing settings, silent remote UI, awake modes`.
+- [x] **Step 1: Failing test** `screenshotUnavailableReason` (3 cases).
+- [x] **Step 2: Run** → FAIL. **Step 3: Implement** all above. **Step 4:** `swift test` PASS, `scripts/build-app.sh --dev`, `"build.noindex/Aide Dev.app/Contents/MacOS/Aide" --render-main /tmp/s.png settings ko --tall` → look at the image (QR section visible, text fits).
+- [x] **Step 5: Manual** (Aide Dev): turn on 밖에서 쓰기 → `pmset -g assertions | grep "Aide"` shows PreventUserIdleSystemSleep; off → gone. Lid-awake install is **not** run automatically — ask the user before the admin prompt.
+- [x] **Step 6: Commit** `feat(remote): phone pairing settings, silent remote UI, awake modes`.
 
 ---
 
@@ -240,10 +242,10 @@ scripts/release-android.sh
   - `data class Pairing(val secret: ByteArray, val relay: String) { companion object { fun parse(qr: String): Pairing? }; val roomId; val macToken; val phoneToken; val key: ByteArray }` (HKDF-SHA256 implemented with `javax.crypto.Mac` HmacSHA256).
   - `object Crypto { fun seal(plain: ByteArray, key: ByteArray, sender: Role, seq: Long, nonce: ByteArray = random12()): ByteArray; fun open(frame: ByteArray, key: ByteArray): Opened }` (`AES/GCM/NoPadding`, 128-bit tag).
   - `@Serializable sealed class Msg` with `@SerialName` values matching Swift `"t"` discriminator and field names; `Json { classDiscriminator = "t"; encodeDefaults = true }`; ByteArray fields as base64 strings.
-- [ ] **Step 1: Generate wrapper** (`gradle` is not installed: create the project with Android Studio's CLI-less template copy, or `brew install gradle` then `gradle wrapper`; ask the user before installing anything with brew).
-- [ ] **Step 2: Failing test** `ProtocolVectorsTest` reading `../Tests/AideCoreTests/Fixtures/remote-vectors.json` (path from `rootProject.projectDir.parentFile`): derivation equal, `open(frameB64)` equal, `Msg` JSON for the `ask` vector byte-equal, tamper → throws, `parse` rejects v=2.
-- [ ] **Step 3: Run** `cd android && ./gradlew :app:testDebugUnitTest` → FAIL. **Step 4: Implement.** **Step 5:** → PASS.
-- [ ] **Step 6: Commit** `feat(android): project scaffold and protocol matching Mac vectors`.
+- [x] **Step 1: Generate wrapper** (`gradle` is not installed: create the project with Android Studio's CLI-less template copy, or `brew install gradle` then `gradle wrapper`; ask the user before installing anything with brew).
+- [x] **Step 2: Failing test** `ProtocolVectorsTest` reading `../Tests/AideCoreTests/Fixtures/remote-vectors.json` (path from `rootProject.projectDir.parentFile`): derivation equal, `open(frameB64)` equal, `Msg` JSON for the `ask` vector byte-equal, tamper → throws, `parse` rejects v=2.
+- [x] **Step 3: Run** `cd android && ./gradlew :app:testDebugUnitTest` → FAIL. **Step 4: Implement.** **Step 5:** → PASS.
+- [x] **Step 6: Commit** `feat(android): project scaffold and protocol matching Mac vectors`.
 
 ---
 
@@ -260,9 +262,9 @@ scripts/release-android.sh
   - Connect only while app is in foreground (`ProcessLifecycleOwner`); on connect send `{"relay":"fcm"}`, `{"relay":"presence"}`, then sealed `hello`.
   - 401 → `NeedsRepair` and clear secret.
   - Files: write chunks to `cacheDir/incoming/<id>`, verify sha256 at `fileEnd`, move to `filesDir/received/<name>`, send `ack`. Expose via `FileProvider`.
-- [ ] **Step 1: Failing tests**: `unauthorizedShowsRepair` (server answers 401 → state NeedsRepair), `assemblesFileAndVerifiesSha`, `ackSentAfterDone`, `presenceOfflineShowsLastSeen`.
-- [ ] **Step 2: Run** → FAIL. **Step 3: Implement** (+ PairScreen: CameraX preview + ML Kit QR, accept only `aide://pair`). **Step 4:** → PASS.
-- [ ] **Step 5: Commit** `feat(android): relay client, pairing and secure storage`.
+- [x] **Step 1: Failing tests**: `unauthorizedShowsRepair` (server answers 401 → state NeedsRepair), `assemblesFileAndVerifiesSha`, `ackSentAfterDone`, `presenceOfflineShowsLastSeen`.
+- [x] **Step 2: Run** → FAIL. **Step 3: Implement** (+ PairScreen: CameraX preview + ML Kit QR, accept only `aide://pair`). **Step 4:** → PASS.
+- [x] **Step 5: Commit** `feat(android): relay client, pairing and secure storage`.
 
 ---
 
@@ -281,9 +283,9 @@ scripts/release-android.sh
   - Answers to `spoken=true` asks read by `TextToSpeech` when setting "답 읽어 주기" (default on).
   - Mac offline banner: "맥이 잠들었거나 꺼져 있어요 · 마지막 연결 HH:MM"; `screen=false` → "화면" disabled with the reason line.
   - `LockGate`: `BiometricPrompt` with `BIOMETRIC_STRONG or DEVICE_CREDENTIAL` on cold start and after 5 min in background; setting "앱 잠금" default on.
-- [ ] **Step 1: Failing UI tests**: `startsOnVoiceScreen`, `swipeUpOpensChat`, `offlineBannerShowsLastSeen`, `screenButtonDisabledWithoutScreen`, `lockShownOnStartWhenEnabled` (fake repository).
-- [ ] **Step 2: Run** `./gradlew :app:connectedDebugAndroidTest` on the local emulator → FAIL. **Step 3: Implement.** **Step 4:** → PASS; take emulator screenshots (`adb exec-out screencap -p`) of B, A, offline, lock, ko and en, and look at them.
-- [ ] **Step 5: Commit** `feat(android): voice and chat screens, app lock, ko/en`.
+- [x] **Step 1: Failing UI tests**: `startsOnVoiceScreen`, `swipeUpOpensChat`, `offlineBannerShowsLastSeen`, `screenButtonDisabledWithoutScreen`, `lockShownOnStartWhenEnabled` (fake repository).
+- [x] **Step 2: Run** `./gradlew :app:connectedDebugAndroidTest` on the local emulator → FAIL. **Step 3: Implement.** **Step 4:** → PASS; take emulator screenshots (`adb exec-out screencap -p`) of B, A, offline, lock, ko and en, and look at them.
+- [x] **Step 5: Commit** `feat(android): voice and chat screens, app lock, ko/en`.
 
 ---
 
@@ -293,14 +295,14 @@ scripts/release-android.sh
 - Create: `push/AidePushService.kt` (FCM: on new token → repository sends `{"relay":"fcm"}` next connect; on message → notification "Aide · 작업이 끝났어요", tap opens app), `update/UpdateChecker.kt` (GitHub latest release, asset `Aide.apk`, versionName compare, "업데이트" → `ACTION_VIEW` on the downloaded APK via `REQUEST_INSTALL_PACKAGES`), `scripts/release-android.sh` (assembleRelease with keystore from `~/.aide-android/keystore.properties`, verifies signature, prints path; uploading to a Release only when the user asks — same rule as Mac)
 - Modify: `relay/wrangler.toml` (production name `aide-relay`), Mac default relay URL constant in `RemoteBridge` = deployed URL; `site/` download section gains the APK link (both languages); `README.md`/`README.en.md` short "폰 앱" section; `AGENTS.md` (§5 file table, new §8.14 "폰 원격", §14 entry)
 
-- [ ] **Step 1: Ask the user** to (a) log in once: `npx wrangler login`, (b) create a Firebase project and download `google-services.json` + a service-account JSON (we walk them through; files stay outside git: `android/app/google-services.json` is git-ignored? — it is not secret, but keep it ignored to avoid publishing the project id; service account only as `wrangler secret put FCM_SERVICE_ACCOUNT`).
-- [ ] **Step 2: Deploy** `cd relay && npx wrangler deploy` → note URL; `curl -i https://…/v1/room/abc` → 400/401 (not 500).
-- [ ] **Step 3: End-to-end** Aide Dev (Mac) ↔ emulator APK through the deployed relay:
+- [x] **Step 1: Ask the user** to (a) log in once: `npx wrangler login`, (b) create a Firebase project and download `google-services.json` + a service-account JSON (we walk them through; files stay outside git: `android/app/google-services.json` is git-ignored? — it is not secret, but keep it ignored to avoid publishing the project id; service account only as `wrangler secret put FCM_SERVICE_ACCOUNT`).
+- [x] **Step 2: Deploy** `cd relay && npx wrangler deploy` → note URL; `curl -i https://…/v1/room/abc` → 400/401 (not 500).
+- [x] **Step 3: End-to-end** Aide Dev (Mac) ↔ emulator APK through the deployed relay:
   - "안녕" → first delta latency measured (target: Mac-local first-token time + < 1s).
   - "화면" → JPEG arrives, opens zoomed.
   - "다운로드 폴더에서 가장 최근 PDF 보내줘" → AI calls `aide_send_to_phone`, file opens, sha matches.
   - Background the app, ask from a second turn queued before backgrounding → FCM notification arrives; reopen → answer shown once.
   - 101MB file → AI reports the limit.
   - Mac busy (start an Aide Dev local turn) → phone shows busy.
-- [ ] **Step 4: Real device** (user's Galaxy): install APK, pair, repeat ask/screenshot/file over LTE; user confirms.
-- [ ] **Step 5:** Rebuild Mac DMG (`scripts/make-dmg.sh`), install the official Aide + restart main PID only (AGENTS.md §7.2), update AGENTS.md, commit, push. No GitHub Release unless the user asks.
+- [x] **Step 4: Real device** (user's Galaxy): install APK, pair, repeat ask/screenshot/file over LTE; user confirms.
+- [x] **Step 5:** Rebuild Mac DMG (`scripts/make-dmg.sh`), install the official Aide + restart main PID only (AGENTS.md §7.2), update AGENTS.md, commit, push. No GitHub Release unless the user asks.
