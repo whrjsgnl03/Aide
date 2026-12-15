@@ -54,7 +54,8 @@ jobs:
           Stop-Process -Id $n.Id -Force
           # Electron 창 (지금은 데스크톱 2) → 데스크톱 3 을 만들고 거기서 다시 띄우기
           $env:OUT = "$env:RUNNER_TEMP\hw.txt"; $env:GO = "$env:RUNNER_TEMP\go"
-          $e = Start-Process -FilePath ".github\probe\node_modules\electron\dist\electron.exe" -ArgumentList ".github\probe" -PassThru
+          $ex = (& node -e "process.stdout.write(require(process.cwd()+'/.github/probe/node_modules/electron'))"); Write-Host "electron=$ex"
+          $e = Start-Process -FilePath $ex -ArgumentList "`"$PWD\.github\probe`"" -PassThru
           for ($i=0; $i -lt 60 -and -not (Test-Path $env:OUT); $i++) { Start-Sleep 1 }
           $rows = Get-Content $env:OUT
           foreach ($r in $rows) { $k,$h = $r.Split(' '); Write-Host " E hidden $k : $([P]::Q([IntPtr][long]$h))" }
