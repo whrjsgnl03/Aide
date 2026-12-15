@@ -39,6 +39,15 @@ jobs:
         run: node desktop/win-tools/test/e2e.mjs desktop/core-bin/aide-win.exe
       - name: 말하기 키 감시 (aide-win --keys)
         run: node desktop/win-tools/test/keys-e2e.mjs desktop/core-bin/aide-win.exe
+      - name: 가상 데스크톱 묻기 (--desk, 보이는 창은 here:true)
+        shell: pwsh
+        run: |
+          $n = Start-Process notepad -PassThru; Start-Sleep 3
+          $h = (Get-Process -Id $n.Id).MainWindowHandle.ToInt64()
+          if (-not $h) { $h = (Get-Process | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1).MainWindowHandle.ToInt64() }
+          $out = & desktop/core-bin/aide-win.exe --desk $h; Write-Host "hwnd=$h $out"
+          Stop-Process -Id $n.Id -Force -ErrorAction SilentlyContinue
+          if ($out -ne '{"here":true}') { throw "unexpected: $out" }
       # 받아쓰기: whisper.cpp (MIT) 윈도우 빌드 + 한국어 되는 small 모델 (MIT). 버전 고정.
       - name: 받아쓰기 재료 캐시
         uses: actions/cache@v4

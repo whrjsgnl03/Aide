@@ -16,6 +16,7 @@ const { ChromeHub } = require('./chromehub');
 const { RelayLink, PairStore } = require('./relay');
 const { supportDir, loadOrCreateToken, installExtension } = require('./extinstall');
 const { LOGIN_ARG, opensHomeAtLaunch, StartLog } = require('./startup');
+const { hwndOf } = require('./vdesk');
 
 const env = process.env;
 if (env.AIDE_USER_DATA) app.setPath('userData', env.AIDE_USER_DATA);   // 시험용: 설정·기록을 따로
@@ -155,6 +156,14 @@ function createWindow() {
 
 /** 메인 창: 대화방 · 루틴·예약 · 한 일 · 설정 (맥 메인 창과 같은 네 화면) */
 function openHome(section) {
+  // 숨긴 채 다른 가상 데스크톱에 있으면 지금 데스크톱에 새로 만든다 (윈도우만 — 그 외엔 바로)
+  if (isWin && home && !home.isDestroyed() && !home.isVisible()) {
+    elsewhere(home).then(away => { if (away && home && !home.isDestroyed()) { slog.write('home was on another virtual desktop → recreate'); home.destroy(); home = null; } openHomeNow(section); });
+    return;
+  }
+  openHomeNow(section);
+}
+function openHomeNow(section) {
   if (home && !home.isDestroyed()) {
     if (section) home.webContents.send('section', section);
     if (home.isMinimized()) home.restore();
@@ -183,9 +192,21 @@ function place() {
   win.setPosition(Math.round(d.x + (d.width - w) / 2), Math.round(d.y + d.height - h - Math.max(24, d.height * 0.06)));
 }
 
-function show(focus = true) {
+/** 숨겨 둔 창이 다른 가상 데스크톱에 묶여 있으면 true (윈도우만, vdesk.js) */
+async function elsewhere(w) {
+  if (!isWin || !voice || !w || w.isDestroyed() || w.isVisible()) return false;
+  return !(await voice.desk.here(hwndOf(w)));
+}
+
+async function show(focus = true) {
   // 창이 앞에 오기 전에, 사용자가 보던 창을 기억 (Aide 자신은 뺌)
   if (focus && !win.isFocused()) target = captureTarget({ command: winTools(), excludePid: process.pid });
+  // 다른 가상 데스크톱에서 불렀으면 창을 지금 데스크톱에 새로 만든다 (숨긴 창은 옮길 수 없음)
+  if (await elsewhere(win)) {
+    slog.write('quick window was on another virtual desktop → recreate');
+    const old = win; createWindow(); old.destroy();
+    await new Promise(r => win.webContents.once('did-finish-load', r));
+  }
   if (!win.isVisible()) place();
   if (focus) { win.show(); win.focus(); win.webContents.send('focus-input'); } else win.showInactive();
 }

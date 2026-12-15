@@ -23,6 +23,13 @@ namespace AideWin
                 return 0;
             }
 
+            // 시험용: aide-win.exe --desk <hwnd> → {"here":true|false}
+            if (args.Length > 1 && args[0] == "--desk" && long.TryParse(args[1], out var dh))
+            {
+                stdout.WriteLine("{\"here\":" + (VDesk.Here(new IntPtr(dh)) ? "true" : "false") + "}");
+                return 0;
+            }
+
             // 그리기 find: 화면 글자 읽기
             if (args.Length > 0 && args[0] == "--ocr")
             {

@@ -55,14 +55,16 @@ namespace AideWin
             if (kbHook == IntPtr.Zero) { stdout.WriteLine("{\"e\":\"error\",\"message\":\"hook failed\"}"); return 1; }
             stdout.WriteLine("{\"e\":\"ready\"}");
             // 창 쪽이 꺼지면(표준입력이 닫히면) 같이 끝난다
-            var t = new Thread(() => { try { while (Console.In.ReadLine() != null) { } } catch { } Application.Exit(); }) { IsBackground = true };
+            // 표준입력: "desk <id> <hwnd>" = 그 창이 지금 데스크톱에 있나 (창 쪽이 띄우기 전에 물음, VDesk.cs)
+            var t = new Thread(() => { try { string l; while ((l = Console.In.ReadLine()) != null) { var a = VDesk.Answer(l); if (a != null) Send(a); } } catch { } Application.Exit(); }) { IsBackground = true };
             t.Start();
             Application.Run();
             UnhookWindowsHookEx(kbHook); UnhookWindowsHookEx(msHook);
             return 0;
         }
 
-        static void Send(string json) { try { outw.WriteLine(json); } catch { Application.Exit(); } }
+        static readonly object sendLock = new object();
+        static void Send(string json) { lock (sendLock) { try { outw.WriteLine(json); } catch { Application.Exit(); } } }   // 키 훅과 desk 답이 다른 스레드
 
         static IntPtr OnKey(int code, IntPtr w, IntPtr l)
         {

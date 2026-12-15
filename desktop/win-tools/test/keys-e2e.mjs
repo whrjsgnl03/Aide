@@ -16,8 +16,9 @@ ps([down(0xA4), 'Start-Sleep -Milliseconds 600', up(0xA4)].join('; '));         
 ps([down(0xA4), down(0x41), up(0x41), up(0xA4)].join('; '));                     // Alt+A (단축키)
 ps([down(0x42), up(0x42)].join('; '));                                           // 그냥 타자 → 아무것도 안 와야 함
 ps([down(0x1B), up(0x1B)].join('; '));                                           // Esc
-await new Promise(r => setTimeout(r, 500));
+p.stdin.write('desk 7 0\n');                                                     // 가상 데스크톱 묻기 (0 = 없는 창 → 모름 → here:true)
+await new Promise(r => setTimeout(r, 800));
 p.stdin.end();
 console.log(JSON.stringify(got));
-const want = ['down', 'up', 'down', 'other', 'up', 'esc'];
+const want = ['down', 'up', 'down', 'other', 'up', 'esc', 'desk'];
 if (JSON.stringify(got) !== JSON.stringify(want)) { console.error('expected ' + JSON.stringify(want)); process.exit(1); }

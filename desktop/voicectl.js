@@ -2,6 +2,7 @@
 // 맥 AppDelegate 의 holdBegan/holdEnded 흐름과 같다. 윈도우 전용 (키 감시가 aide-win.exe 라서).
 const { BrowserWindow, ipcMain, screen } = require('electron');
 const { spawn } = require('node:child_process');
+const { DeskQuery } = require('./vdesk');
 const crypto = require('node:crypto');
 const path = require('node:path');
 const fs = require('node:fs');
@@ -15,6 +16,8 @@ class VoiceController {
   constructor(o) {
     Object.assign(this, o);   // { winTools, sttDir, settings, core, broadcast, openChat, L, lang, prefs, log }
     this.win = null; this.keys = null; this.detector = new HoldDetector(400); this.timer = null;
+    // 가상 데스크톱 묻기 — 키 감시 도우미가 살아 있을 때만 (vdesk.js)
+    this.desk = new DeskQuery(() => (this.keys && this.keys.stdin && this.keys.stdin.writable ? this.keys.stdin : null));
     this.fg = null; this.listening = false; this.busy = false;
     const exe = path.join(this.sttDir, 'whisper-server.exe'), model = path.join(this.sttDir, 'ggml-model.bin');
     this.whisper = fs.existsSync(exe) && fs.existsSync(model) ? new Whisper({ exe, model, lang: this.lang(), log: this.log }) : null;
@@ -73,6 +76,7 @@ class VoiceController {
     readline.createInterface({ input: this.keys.stdout }).on('line', l => {
       let ev; try { ev = JSON.parse(l); } catch { return; }
       if (ev.e === 'ready' || ev.e === 'error') return this.log(`keys ${l}\n`);
+      if (ev.e === 'desk') return this.desk.onLine(ev);
       this.handle(this.detector.feed(ev, Date.now()));
     });
     this.keys.on('exit', () => {

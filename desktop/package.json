@@ -33,6 +33,7 @@
       "hold.js",
       "stt.js",
       "startup.js",
+      "vdesk.js",
       "preload.js",
       "ui/**",
       "assets/**"
