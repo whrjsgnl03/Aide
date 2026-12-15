@@ -35,9 +35,15 @@ jobs:
             Write-Host " never-shown  STA: $([P]::Q($gh))"
             Write-Host " foreground   STA: $([P]::Q([P]::GetForegroundWindow()))"
           }
+          $k = New-Object System.Windows.Forms.Form; $k.ShowInTaskbar = $false; $k.TopMost = $true; $k.Show(); [System.Windows.Forms.Application]::DoEvents(); Start-Sleep 1
+          Write-Host " k visible desk1: $([P]::Q($k.Handle))"; $k.Hide(); [System.Windows.Forms.Application]::DoEvents()
           dump 'before'
           [P]::NewDesk(); Start-Sleep 3
           dump 'after Win+Ctrl+D'
+          $f.Show(); [System.Windows.Forms.Application]::DoEvents(); Start-Sleep 1
+          Write-Host " f re-shown on desk2: $([P]::Q($fh))"
+          $k.Show(); $k.Activate(); [System.Windows.Forms.Application]::DoEvents(); Start-Sleep 1
+          Write-Host " k (no taskbar, topmost) re-shown+activate on desk2: $([P]::Q($k.Handle))  fg=$([P]::GetForegroundWindow()) k=$($k.Handle)"
           $h2 = New-Object System.Windows.Forms.Form; $h2.Show(); [System.Windows.Forms.Application]::DoEvents(); Start-Sleep 1
           Write-Host " new form on desk2: $([P]::Q($h2.Handle))"
           Stop-Process -Id $n.Id -Force
