@@ -34,6 +34,7 @@
       "stt.js",
       "startup.js",
       "vdesk.js",
+      "localvoice.js",
       "preload.js",
       "ui/**",
       "assets/**"

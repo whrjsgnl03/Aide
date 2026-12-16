@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:">
 <title>Aide</title>
 <link rel="stylesheet" href="home.css">
 </head>
@@ -139,6 +139,8 @@
       <div class="field"><label data-t="voiceName"></label><select id="voiceName"></select>
         <button class="btn ghost" id="voiceTry" data-t="try"></button></div>
       <small class="formnote" id="voiceNote" hidden></small>
+      <div class="field" id="lvRow"><label data-t="lv"></label><button class="btn" id="lvGet"></button></div>
+      <small class="formnote" id="lvNote"></small>
     </div>
     <div class="glass panel" id="phonePanel">
       <h2 data-t="phone"></h2>

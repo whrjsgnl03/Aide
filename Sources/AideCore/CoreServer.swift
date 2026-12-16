@@ -16,6 +16,8 @@ public final class CoreServer {
     }
 
     public let session: SessionController
+    /// 내장 목소리: (글, 목소리, 언어, 끝나면) → wav 파일 경로. 없으면 tts 요청에 오류로 답한다
+    public var localVoice: ((String, String, String, @escaping (Result<String, Error>) -> Void) -> Void)?
     private let files: Files
     public private(set) var store: ConversationStore
     private let save: (ConversationStore) -> Void
@@ -77,6 +79,17 @@ public final class CoreServer {
             emit(.error(id: "", message: "bad line")); return
         }
         switch t {
+        case "tts":
+            let id = obj["id"] as? String ?? ""
+            guard let voice = localVoice else {
+                emitRaw(["t": "tts", "id": id, "error": L("내장 목소리가 아직 없어요.", "The built-in voice isn't installed.")]); return
+            }
+            voice(obj["text"] as? String ?? "", obj["voice"] as? String ?? "F1", obj["lang"] as? String ?? AppLanguage.current.ttsLang) { [weak self] r in
+                switch r {
+                case .success(let f): self?.emitRaw(["t": "tts", "id": id, "file": f])
+                case .failure(let e): self?.emitRaw(["t": "tts", "id": id, "error": "\(e)"])
+                }
+            }
         case "hello":
             emit(.history(messages: history()))
         case "ask":

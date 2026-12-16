@@ -17,6 +17,8 @@ const { RelayLink, PairStore } = require('./relay');
 const { supportDir, loadOrCreateToken, installExtension } = require('./extinstall');
 const { LOGIN_ARG, opensHomeAtLaunch, StartLog } = require('./startup');
 const { hwndOf } = require('./vdesk');
+const os = require('node:os');
+const localvoice = require('./localvoice');
 
 const env = process.env;
 if (env.AIDE_USER_DATA) app.setPath('userData', env.AIDE_USER_DATA);   // 시험용: 설정·기록을 따로
@@ -72,8 +74,31 @@ function winTools() {
   return fs.existsSync(p) ? p : null;
 }
 
+/** 내장 목소리 (Supertonic): 엔진 dll 은 aide-core 옆, 모델은 처음 켤 때 userData 로 받는다 (localvoice.js) */
+function ortLib() {
+  const name = isWin ? 'onnxruntime.dll' : process.platform === 'darwin' ? 'libonnxruntime.dylib' : 'libonnxruntime.so';
+  return env.AIDE_ORT_LIB || path.join(path.dirname(coreCommandPath()), name);
+}
+function ttsOut() { return path.join(os.tmpdir(), 'aide-tts'); }   // aide-core 가 wav 를 여기 만든다
+function ttsDir() { return env.AIDE_TTS_DIR || path.join(app.getPath('userData'), 'voice', 'supertonic-3'); }
+function localVoiceInfo() {
+  const st = localvoice.status(ttsDir());
+  return { engine: fs.existsSync(ortLib()), ready: st.ready && fs.existsSync(ortLib()), total: st.total, downloading: !!lvDownload };
+}
+let lvDownload = null;
+function downloadLocalVoice() {
+  if (lvDownload) return lvDownload;
+  let last = 0;
+  lvDownload = localvoice.download(ttsDir(), {
+    onProgress: p => { const now = Date.now(); if (now - last > 250 || p.done === p.total) { last = now; broadcast('local-voice', { ...p, state: 'downloading' }); } },
+  }).then(() => { lvDownload = null; slog.write('local voice model ready'); broadcast('local-voice', { state: 'ready' }); broadcast('info', info()); return { ok: true }; },
+    e => { lvDownload = null; slog.write('local voice download failed: ' + e.message); broadcast('local-voice', { state: 'error', message: e.message }); return { ok: false, message: e.message }; });
+  return lvDownload;
+}
+
 function coreEnv() {
-  return { AIDE_PROVIDER: settings.get('provider'), AIDE_LANG: lang, AIDE_SHELL_PID: String(process.pid), ...(winTools() ? { AIDE_WIN_MCP: winTools() } : {}) };
+  return { AIDE_PROVIDER: settings.get('provider'), AIDE_LANG: lang, AIDE_SHELL_PID: String(process.pid), ...(winTools() ? { AIDE_WIN_MCP: winTools() } : {}),
+           AIDE_ORT_LIB: ortLib(), AIDE_TTS_DIR: ttsDir(), AIDE_TTS_OUT: ttsOut() };
 }
 
 function startCore() {
@@ -231,7 +256,7 @@ function info() {
     lang, provider: settings.get('provider'), hotkey: settings.get('hotkey'), openAtLogin: settings.get('openAtLogin'),
     langSetting: settings.get('lang'), platform: process.platform, version: app.getVersion() + ' Beta',
     speak: settings.get('speak'), wake: settings.get('wake'), voiceName: settings.get('voiceName'), holdKey: settings.get('holdKey'),
-    holdKeys: Object.keys(KEYS), voiceAvailable: !!(voice && voice.available),
+    holdKeys: Object.keys(KEYS), voiceAvailable: !!(voice && voice.available), localVoice: localVoiceInfo(),
     extConnected: hub ? hub.connected : 0, extDir,
     providers: PROVIDERS.map(id => ({ id, title: TITLES[id] })),
   };
@@ -350,6 +375,14 @@ ipcMain.handle('setup-recheck', async () => {
 ipcMain.on('draw-clear', (_e, kind) => draw && draw.clear(kind === 'board' ? 'board' : 'screen'));
 ipcMain.on('draw-mouse', (_e, inside) => drawWins && drawWins.screen.win.setIgnoreMouseEvents(!inside, { forward: true }));
 ipcMain.handle('info', () => info());
+ipcMain.handle('local-voice-get', () => downloadLocalVoice());
+// aide-core 가 만든 wav 를 창에 넘긴다 (창은 blob 으로 재생). aide-tts 임시 폴더 밖 파일은 안 읽음
+ipcMain.handle('tts-read', (_e, file) => {
+  const dir = path.resolve(ttsOut()) + path.sep;
+  const f = path.resolve(String(file || ''));
+  if (!f.startsWith(dir) || !f.endsWith('.wav')) return null;
+  try { const b = fs.readFileSync(f); fs.rmSync(f, { force: true }); return b; } catch { return null; }
+});
 ipcMain.handle('setting', (_e, k, v) => applySetting(k, v));
 
 app.on('second-instance', () => openHome());

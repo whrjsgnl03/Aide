@@ -26,6 +26,16 @@ jobs:
           Write-Host "Swift runtime: $rt"
           Copy-Item "$rt/*.dll" desktop/core-bin/
           Get-ChildItem desktop/core-bin | Measure-Object -Property Length -Sum | ForEach-Object { "core-bin: {0} files, {1:N1} MB" -f $_.Count, ($_.Sum/1MB) }
+      - name: 내장 목소리 엔진 (ONNX Runtime 1.32 win-x64, Microsoft NuGet — 모델은 앱이 처음 켤 때 받음)
+        shell: pwsh
+        run: |
+          $t = "$env:RUNNER_TEMP\ort"; New-Item -ItemType Directory -Force $t | Out-Null
+          Invoke-WebRequest "https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime/1.32.0/microsoft.ml.onnxruntime.1.32.0.nupkg" -OutFile "$t\ort.zip"
+          Expand-Archive "$t\ort.zip" "$t\x" -Force
+          Copy-Item "$t\x\runtimes\win-x64\native\onnxruntime.dll" desktop/core-bin/
+          Copy-Item "$t\x\LICENSE" desktop/core-bin/onnxruntime-LICENSE.txt
+          Copy-Item "$t\x\ThirdPartyNotices.txt" desktop/core-bin/onnxruntime-ThirdPartyNotices.txt
+          Get-Item desktop/core-bin/onnxruntime.dll | ForEach-Object { "onnxruntime.dll {0:N1} MB" -f ($_.Length/1MB) }
       - name: aide-win 빌드 (화면 조작 도구, .NET Framework 4.8)
         shell: pwsh
         run: |
@@ -35,6 +45,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - name: 내장 목소리 끝까지 (모델 받기 + sha256 → aide-core 가 wav 만들기)
+        run: node desktop/test/tts-e2e.mjs desktop/core-bin/aide-core.exe desktop/core-bin/onnxruntime.dll "${{ runner.temp }}/supertonic-3"
       - name: aide-win 을 진짜 창에 써 보기 (읽기·입력·누르기·클립보드·사진·메모장)
         run: node desktop/win-tools/test/e2e.mjs desktop/core-bin/aide-win.exe
       - name: 말하기 키 감시 (aide-win --keys)

@@ -32,7 +32,7 @@
     phoneApk: ['폰 앱은 aide-mauve.vercel.app 의 "폰 앱"에서 받아요. 앱에서 QR 을 찍으면 끝.', 'Get the phone app at aide-mauve.vercel.app (Phone app), then scan the QR.'],
     stepExt: ['브라우저 확장', 'Browser extension'], stepExtSub: ['Chrome·Edge 에서 웹페이지를 훨씬 빠르게 다뤄요 (마우스 안 움직임). 한 번만: 확장 페이지 열기 → 오른쪽 위 개발자 모드 켜기 → "압축해제된 확장 프로그램 로드" → 확장 폴더 고르기.', 'Much faster web pages in Chrome/Edge (no mouse). Once: open the extensions page → turn on Developer mode → "Load unpacked" → pick the extension folder.'],
     extFolder: ['확장 폴더 열기', 'Open extension folder'],
-    voice: ['목소리', 'Voice'], speak: ['답 읽어 주기', 'Read answers aloud'], voiceName: ['목소리 고르기', 'Voice'], try: ['들어 보기', 'Preview'], login: ['컴퓨터 켤 때 실행', 'Start at login'], lang: ['언어', 'Language'],
+    voice: ['목소리', 'Voice'], speak: ['답 읽어 주기', 'Read answers aloud'], voiceName: ['목소리 고르기', 'Voice'], lv: ['내장 목소리 받기', 'Built-in voice'], try: ['들어 보기', 'Preview'], login: ['컴퓨터 켤 때 실행', 'Start at login'], lang: ['언어', 'Language'],
   };
 
   // ── 화면 이동 ──
@@ -67,7 +67,7 @@
     const KEYNAME = { Alt: ['왼쪽 Alt', 'Left Alt'], RightCtrl: ['오른쪽 Ctrl', 'Right Ctrl'], RightShift: ['오른쪽 Shift', 'Right Shift'], LeftCtrl: ['왼쪽 Ctrl', 'Left Ctrl'] };
     $('holdKey').innerHTML = (info.holdKeys || []).map(k => `<option value="${k}">${T(...(KEYNAME[k] || [k, k]))}</option>`).join('');
     $('holdKey').value = info.holdKey; $('speak').checked = !!info.speak; $('wake').checked = !!info.wake; $('wake').disabled = !info.voiceAvailable;
-    voices();
+    voices(); renderLocalVoice();
     $('voiceNote').hidden = info.voiceAvailable !== false || info.platform !== 'win32';
     $('voiceNote').textContent = T('말하기 재료(받아쓰기)가 없어요. 글로 묻기와 답 읽기만 돼요.', 'Speech files are missing — typing and reading aloud still work.');
     $('hotkey').value = info.hotkey; $('openAtLogin').checked = !!info.openAtLogin; $('lang').value = info.langSetting || 'auto';
@@ -230,14 +230,43 @@
   $('voiceName').onchange = e => setting('voiceName', e.target.value);
   $('voiceTry').onclick = () => {
     speechSynthesis.cancel();
+    const b = /^aide:([FM][1-5])$/.exec($('voiceName').value);
+    if (b) { A.send({ t: 'tts', id: 'pv' + Date.now(), text: T('안녕하세요, 저는 Aide 예요. 이 목소리로 읽어 드릴게요.', "Hi, I'm Aide. I'll read answers in this voice."), voice: b[1], lang: info.lang }); return; }
     const u = new SpeechSynthesisUtterance(T('안녕하세요, 저는 Aide 예요. 이 목소리로 읽어 드릴게요.', "Hi, I'm Aide. I'll read answers in this voice."));
     const v = speechSynthesis.getVoices().find(x => x.name === $('voiceName').value); if (v) { u.voice = v; u.lang = v.lang; }
     speechSynthesis.speak(u);
   };
   // OS 목소리 목록 (윈도우: 설정 › 시간 및 언어 › 음성 에서 더 받을 수 있음)
+  // 내장 목소리 (Supertonic, 오프라인·무료): 처음 한 번 받으면 목록에 나온다
+  const LV_NAMES = { F1: ['여자 1', 'Female 1'], F2: ['여자 2', 'Female 2'], F3: ['여자 3', 'Female 3'], F4: ['여자 4', 'Female 4'], F5: ['여자 5', 'Female 5'],
+                     M1: ['남자 1', 'Male 1'], M2: ['남자 2', 'Male 2'], M3: ['남자 3', 'Male 3'], M4: ['남자 4', 'Male 4'], M5: ['남자 5', 'Male 5'] };
+  let lvProgress = null;
+  function renderLocalVoice() {
+    const lv = info.localVoice || {};
+    $('lvRow').hidden = !lv.engine || lv.ready;
+    const mb = n => Math.round(n / 1e6);
+    if (lv.ready) { $('lvNote').textContent = T('내장 목소리를 받았어요 — 위 목록의 "Aide 내장" 목소리는 인터넷 없이 읽어요.', 'Built-in voice installed — the "Aide built-in" voices above work offline.'); $('lvNote').hidden = false; return; }
+    if (!lv.engine) { $('lvNote').hidden = true; return; }
+    $('lvNote').hidden = false;
+    if (lvProgress && lvProgress.state === 'downloading') {
+      $('lvGet').disabled = true; $('lvGet').textContent = `${Math.floor(100 * lvProgress.done / lvProgress.total)}%`;
+      $('lvNote').textContent = T(`받는 중… ${mb(lvProgress.done)} / ${mb(lvProgress.total)} MB`, `Downloading… ${mb(lvProgress.done)} / ${mb(lvProgress.total)} MB`);
+    } else {
+      $('lvGet').disabled = false; $('lvGet').textContent = T(`받기 (${mb(lv.total || 0)} MB)`, `Download (${mb(lv.total || 0)} MB)`);
+      $('lvNote').textContent = lvProgress && lvProgress.state === 'error'
+        ? T('받지 못했어요: ', 'Download failed: ') + lvProgress.message
+        : T('Supertonic 3 오프라인 목소리 (한 번만 받으면 무료·인터넷 없이). Hugging Face 에서 받아요.', 'Supertonic 3 offline voice — download once, free and offline after. From Hugging Face.');
+    }
+  }
+  $('lvGet').onclick = () => { lvProgress = { state: 'downloading', done: 0, total: (info.localVoice || {}).total || 1 }; renderLocalVoice(); A.localVoiceGet(); };
+  A.onLocalVoice(p => { lvProgress = p; if (p.state === 'ready') lvProgress = null; renderLocalVoice(); });
+
   function voices() {
     const vs = speechSynthesis.getVoices().filter(v => v.lang.toLowerCase().startsWith(info.lang)), all = vs.length ? vs : speechSynthesis.getVoices();
-    $('voiceName').innerHTML = `<option value="">${T('기본 목소리', 'Default voice')}</option>` + all.map(v => `<option value="${esc(v.name)}">${esc(v.name)}</option>`).join('');
+    const lv = (info.localVoice || {}).ready
+      ? `<optgroup label="${T('Aide 내장 (오프라인)', 'Aide built-in (offline)')}">` + Object.keys(LV_NAMES).map(k => `<option value="aide:${k}">Aide ${T(...LV_NAMES[k])}</option>`).join('') + '</optgroup>'
+      : '';
+    $('voiceName').innerHTML = `<option value="">${T('기본 목소리', 'Default voice')}</option>` + lv + all.map(v => `<option value="${esc(v.name)}">${esc(v.name)}</option>`).join('');
     $('voiceName').value = info.voiceName || '';
   }
   speechSynthesis.onvoiceschanged = () => voices();
@@ -247,6 +276,10 @@
   // ── aide-core 메시지 ──
   let noteTimer;
   A.onCore(m => {
+    if (m.t === 'tts' && /^pv/.test(m.id || '')) {   // 들어 보기
+      if (m.file) A.ttsRead(m.file).then(b => { if (b) { const u = URL.createObjectURL(new Blob([b], { type: 'audio/wav' })); const a = new Audio(u); a.onended = () => URL.revokeObjectURL(u); a.play(); } });
+      return;
+    }
     switch (m.t) {
       case 'rooms': rooms = m; renderRooms(); return;
       case 'lists': lists = m; renderAuto(); renderActivity(); return;

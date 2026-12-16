@@ -32,6 +32,19 @@ let server = MainActor.assumeIsolated {
                output: { print($0); fflush(stdout) })
 }
 
+// 내장 목소리 (Supertonic): 껍데기가 엔진 dll 과 받아 둔 모델 폴더를 알려 준다
+let env = ProcessInfo.processInfo.environment
+if let lib = env["AIDE_ORT_LIB"], let dir = env["AIDE_TTS_DIR"] {
+    let worker = env["AIDE_TTS_OUT"].map { LocalVoiceWorker(library: URL(fileURLWithPath: lib), modelDir: URL(fileURLWithPath: dir), outDir: URL(fileURLWithPath: $0, isDirectory: true)) }
+        ?? LocalVoiceWorker(library: URL(fileURLWithPath: lib), modelDir: URL(fileURLWithPath: dir))
+    MainActor.assumeIsolated {
+        server.localVoice = { text, voice, lang, done in
+            guard worker.isReady else { done(.failure(OrtError(description: L("내장 목소리 모델을 아직 안 받았어요.", "The built-in voice model isn't downloaded yet.")))); return }
+            worker.speak(text, voice: voice, lang: lang, done: done)
+        }
+    }
+}
+
 Thread.detachNewThread {
     while let line = readLine(strippingNewline: true) {
         DispatchQueue.main.async { MainActor.assumeIsolated { server.handle(line: line) } }

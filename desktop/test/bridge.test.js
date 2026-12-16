@@ -13,3 +13,8 @@ test('window may send only known core commands, with clean fields', () => {
   assert.strictEqual(coreCommand({ t: 'tool', name: 'chrome_click' }), null);
   assert.strictEqual(coreCommand('nope'), null);
 });
+
+test('내장 목소리 읽기 요청(tts)은 글·목소리·언어만 넘긴다', () => {
+  const { coreCommand } = require('../bridge');
+  assert.deepEqual(coreCommand({ t: 'tts', id: 's1', text: '안녕', voice: 'F1', lang: 'ko', evil: 1 }), { t: 'tts', id: 's1', text: '안녕', voice: 'F1', lang: 'ko' });
+});

@@ -9,6 +9,9 @@ contextBridge.exposeInMainWorld('aide', {
   hide: () => ipcRenderer.send('hide'),
   openHome: section => ipcRenderer.send('home', section),
   info: () => ipcRenderer.invoke('info'),
+  localVoiceGet: () => ipcRenderer.invoke('local-voice-get'),   // 내장 목소리 모델 받기 (약 390MB)
+  ttsRead: file => ipcRenderer.invoke('tts-read', file),       // 내장 목소리 wav 바이트
+  onLocalVoice: f => ipcRenderer.on('local-voice', (_e, p) => f(p)),
   setting: (k, v) => ipcRenderer.invoke('setting', k, v),
   onCore: f => ipcRenderer.on('core', (_e, m) => f(m)),
   onInfo: f => ipcRenderer.on('info', (_e, m) => f(m)),

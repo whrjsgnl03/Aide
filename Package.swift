@@ -7,9 +7,9 @@ let package = Package(
     name: "Aide",
     platforms: [.macOS(.v14)],
     targets: [
-        .target(name: "AideCore"),
-        // 내장 로컬 음성(Supertonic)용 ONNX Runtime C API 헤더 (라이브러리는 앱 Frameworks 에서 실행 중 불러온다)
+        // 내장 로컬 음성(Supertonic)용 ONNX Runtime C API 헤더 (라이브러리는 실행 중 불러온다)
         .target(name: "COnnxRuntime"),
+        .target(name: "AideCore", dependencies: ["COnnxRuntime"]),
         // Objective-C 예외 잡기 (installTap 등)
         .target(name: "ObjCCatch"),
         .executableTarget(name: "Aide", dependencies: ["AideCore", "COnnxRuntime", "ObjCCatch"]),
@@ -25,7 +25,8 @@ let package = Package(
     name: "Aide",
     dependencies: [.package(url: "https://github.com/apple/swift-crypto.git", "3.0.0"..<"5.0.0")],
     targets: [
-        .target(name: "AideCore", dependencies: [.product(name: "Crypto", package: "swift-crypto")]),
+        .target(name: "COnnxRuntime"),
+        .target(name: "AideCore", dependencies: ["COnnxRuntime", .product(name: "Crypto", package: "swift-crypto")]),
         .executableTarget(name: "aide-core", dependencies: ["AideCore"]),
         .testTarget(name: "AideCoreTests", dependencies: ["AideCore", .product(name: "Crypto", package: "swift-crypto")],
                     resources: [.copy("Fixtures")])

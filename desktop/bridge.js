@@ -5,6 +5,7 @@ const FIELDS = {
   run: ['id', 'routine', 'undo', 'prompt', 'shown'],
   tool: ['name', 'args'],
   set: ['key', 'value'],
+  tts: ['id', 'text', 'voice', 'lang'],   // 내장 목소리로 한 문장 만들기 (aide-core → {t:'tts',id,file})
 };
 const TOOLS = ['aide_routine', 'aide_schedule'];
 

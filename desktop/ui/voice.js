@@ -130,18 +130,52 @@
     const vs = speechSynthesis.getVoices();
     return vs.find(v => v.name === info.voiceName) || vs.find(v => v.lang.toLowerCase().startsWith(info.lang)) || null;
   }
-  function speak(text, id) {
-    if (!info.speak || !text) return;
-    if (current !== id) { speechSynthesis.cancel(); current = id; }
+  // 내장 목소리(Supertonic, 설정 값 "aide:F1" 등): aide-core 에 문장마다 wav 를 부탁해 순서대로 재생
+  function builtin() {
+    const m = /^aide:([FM][1-5])$/.exec(info.voiceName || '');
+    return m && info.localVoice && info.localVoice.ready ? m[1] : null;
+  }
+  const lvQueue = []; let lvPlaying = null, lvSeq = 0;
+  function speakLocal(text, v) {
+    const item = { sid: 'lv' + (++lvSeq), text, file: null, failed: false };
+    lvQueue.push(item);
+    A.send({ t: 'tts', id: item.sid, text, voice: v, lang: info.lang });
+  }
+  async function pump() {
+    if (lvPlaying) return;
+    const it = lvQueue[0];
+    if (!it) { speaking = false; render(); return; }
+    if (!it.file && !it.failed) return;                               // 아직 만드는 중
+    lvQueue.shift();
+    const bytes = it.file ? await A.ttsRead(it.file) : null;
+    if (!bytes) { osSpeak(it.text, () => pump()); return; }           // 실패한 문장은 OS 목소리로
+    const url = URL.createObjectURL(new Blob([bytes], { type: 'audio/wav' }));
+    const a = new Audio(url);
+    lvPlaying = a; speaking = true; render();
+    const next = () => { URL.revokeObjectURL(url); if (lvPlaying === a) { lvPlaying = null; pump(); } };
+    a.onended = a.onerror = next;
+    a.play().catch(next);
+  }
+  function osSpeak(text, after) {
     const u = new SpeechSynthesisUtterance(text);
     const v = pickVoice(); if (v) u.voice = v;
     u.lang = v ? v.lang : (info.lang === 'ko' ? 'ko-KR' : 'en-US');
     u.rate = 1.05;
     u.onstart = () => { speaking = true; render(); };
-    u.onend = u.onerror = () => { speaking = speechSynthesis.speaking; render(); };
+    u.onend = u.onerror = () => { speaking = speechSynthesis.speaking; render(); if (after) after(); };
     speechSynthesis.speak(u);
   }
-  function hush() { speechSynthesis.cancel(); current = null; speaking = false; }
+  function speak(text, id) {
+    if (!info.speak || !text) return;
+    if (current !== id) { hush(); current = id; }
+    const b = builtin();
+    if (b) speakLocal(text, b); else osSpeak(text);
+  }
+  function hush() {
+    speechSynthesis.cancel(); current = null; speaking = false;
+    lvQueue.length = 0;
+    if (lvPlaying) { const a = lvPlaying; lvPlaying = null; a.pause(); }
+  }
 
   // ── 메인에서 오는 말하기 키 신호 ──
   A.onVoice(async v => {
@@ -173,6 +207,11 @@
     if (m.t === 'ask' || m.t === 'turn') busy = true;
     if (m.t === 'done' || m.t === 'error' || m.t === 'busy') busy = false;
     if (m.t === 'speak') return speak(m.text, m.id);
+    if (m.t === 'tts') {                                               // 내장 목소리 wav 가 다 됨
+      const it = lvQueue.find(x => x.sid === m.id);
+      if (it) { if (m.file) it.file = m.file; else it.failed = true; pump(); }
+      return;
+    }
     if (m.t === 'ask' && m.id !== current) hush();                     // 새 질문이면 읽던 것 멈춤
     if (!voiceId || m.id !== voiceId) return;
     if (m.t === 'status') { phase = m.phase; render(); }
