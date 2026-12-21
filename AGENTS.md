@@ -98,7 +98,7 @@ Aide는 사용자가 직접 만든 **macOS 메뉴바 음성 비서**다. "자비
 | `Backends/AgyBackend.swift` | `agy --print= --input-format stream-json`, 메시지 `{"event":"user","message":{"content":…}}`, `--conversation` 으로 이어가기. **MCP를 실행 인자로 못 넘겨 전역 설정(`AgyMCPConfig`)을 쓴다** |
 | `Backends/BackendFactory.swift` | 설정을 읽어 백엔드 생성 (`cua-driver` 불필요) |
 | `AXTree.swift`, `MacMCP.swift` | **내장 접근성 화면 제어 순수 로직** (§8.2): 초압축 AX 트리 포맷터, `aide-mac` 14개 도구 JSON-RPC·`mac_batch`·`MacSnapshotIndex`·`AgyMCPConfigMerger` |
-| `Settings.swift` | `Provider`(claude/codex/agy), 모델·effort 목록, `AideSettings`(UserDefaults) |
+| `Settings.swift` | `Provider`(claude/codex/agy), 모델·effort 목록(AGY 기본 `gemini-helium`), `AideSettings`(UserDefaults) |
 | `ConversationStore.swift` | 대화방 목록 JSON 저장 |
 | `ChromeBridge.swift` | Chrome 확장 연결 정보(포트·토큰·빌드 지문) + **MCP 표준입출력 규칙 처리**(`ChromeMCP.handle`)와 도구 정의 |
 | `DropletPhysics.swift` | 물방울 테두리 진동 물리 (§8.5) |
@@ -548,3 +548,4 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
   - #87 윈도우 가상 데스크톱 2 에서 단축키 → 지금 데스크톱에 창 (#88: 실제론 효과 없음 확인)
   - #88 AGY 답 중에 새로 물으면 새 질문도 interrupted → 새 프로세스로
   - #89 사이트 방문 집계 스크립트 · #90 윈도우 내장 목소리(Supertonic, 처음 켤 때 받기)
+  - #91 AGY 에 Gemini Helium 추가(기본 모델)

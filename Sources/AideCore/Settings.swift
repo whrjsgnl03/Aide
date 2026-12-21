@@ -8,8 +8,8 @@ public enum Provider: String, CaseIterable, Codable {
     public var models: [String] {
         switch self {
         case .claude: return ["haiku", "sonnet", "opus"]
-        // agy models 로 확인. 실측(low): hydrogen 7.1s, carbon 10.3s, neon 21s
-        case .agy: return ["gemini-4-hydrogen", "gemini-4-carbon", "gemini-4-neon"]
+        // agy models 로 확인. 실측(low): helium 6.3~6.6s(2026-12), hydrogen 7.1~8.9s, carbon 10.3s, neon 21s
+        case .agy: return ["gemini-helium", "gemini-4-hydrogen", "gemini-4-carbon", "gemini-4-neon"]
         case .codex: return []
         }
     }
@@ -25,7 +25,7 @@ public enum Provider: String, CaseIterable, Codable {
     public var defaultModel: String? {
         switch self {
         case .claude: return "sonnet"
-        case .agy: return "gemini-4-hydrogen"
+        case .agy: return "gemini-helium"
         case .codex: return nil
         }
     }
@@ -54,7 +54,8 @@ public enum Provider: String, CaseIterable, Codable {
     public static func modelLabel(_ id: String) -> String {
         let names: [String: String] = [
             "haiku": L("Haiku (가장 빠름)", "Haiku (fastest)"), "sonnet": "Sonnet", "opus": L("Opus (가장 똑똑함·느림)", "Opus (smartest, slow)"),
-            "gemini-4-hydrogen": L("Gemini 4 Hydrogen (가장 빠름)", "Gemini 4 Hydrogen (fastest)"),
+            "gemini-helium": L("Gemini Helium (가장 빠름)", "Gemini Helium (fastest)"),
+            "gemini-4-hydrogen": "Gemini 4 Hydrogen",
             "gemini-4-carbon": "Gemini 4 Carbon",
             "gemini-4-neon": L("Gemini 4 Neon (느림)", "Gemini 4 Neon (slow)"),
             "gemini-3.8-flash-tts": L("Gemini 3.8 Flash (음질 좋음)", "Gemini 3.8 Flash (better quality)"),
