@@ -507,6 +507,7 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
 - **AI 도구가 보내는 키·마우스에는 `SyntheticInput.tag` 를 붙이고(`CGEventSource.userData`), 단축키 감시(`HotkeyMonitor`)는 그 이벤트를 무시한다.** 안 붙이면 AI 가 누른 Esc 가 "사용자가 멈춤"으로 읽혀 AI 가 자기 작업을 끊는다(12-13 "(중단됨)" 연속). 새 이벤트 소스를 만들 땐 꼭 붙일 것.
 - **메인 스레드에서 `Process.waitUntilExit` 금지.** 기다리는 동안 메인 런루프를 돌려서, SwiftUI 버튼 동작·body·바인딩 setter 도중에 다른 화면 갱신이 끼어든다 (12-12 설정 화면 안 바뀜, 12-13 폰 연결하기 뒤 멈춤의 유력 원인). 짧은 도구는 `BlockingProcess.run`(세마포어로만 기다림, 테스트 `doesNotSpinMainRunLoopWhileWaiting`), 오래 걸리는 것(관리자 암호 창 등)은 뒤 스레드에서 돌리고 끝나면 메인으로 알린다.
 - **화면 위 그림을 물방울 자동 숨김(`bubble.onHidden`)에 묶지 마라**: 답 완료 몇 초 뒤 물방울이 숨겨지면서 사용자가 보고 있던 화면 그림까지 사라지는 사고가 있었다 → `✕ 그림 지우기` 버튼·`Esc`·새 질문으로만 닫는다.
+- **릴리즈 때 윈도우 exe 는 VERSION 커밋 뒤 다시 빌드**: exe 이름과 자동 업데이트 비교에 VERSION 이 들어간다. VERSION 만 바꾼 커밋은 windows app 워크플로가 자동으로 안 돌므로 `gh workflow run windows-app.yml` 로 돌려서 새 exe 를 올린다(#92).
 
 ---
 
@@ -548,4 +549,4 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
   - #87 윈도우 가상 데스크톱 2 에서 단축키 → 지금 데스크톱에 창 (#88: 실제론 효과 없음 확인)
   - #88 AGY 답 중에 새로 물으면 새 질문도 interrupted → 새 프로세스로
   - #89 사이트 방문 집계 스크립트 · #90 윈도우 내장 목소리(Supertonic, 처음 켤 때 받기)
-  - #91 AGY 에 Gemini Helium 추가(기본 모델)
+  - #91 AGY 에 Gemini Helium 추가(기본 모델) · #92 v1.4.1 릴리즈(맥·윈도우)
