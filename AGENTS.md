@@ -98,7 +98,7 @@ Aide는 사용자가 직접 만든 **macOS 메뉴바 음성 비서**다. "자비
 | `Backends/AgyBackend.swift` | `agy --print= --input-format stream-json`, 메시지 `{"event":"user","message":{"content":…}}`, `--conversation` 으로 이어가기. **MCP를 실행 인자로 못 넘겨 전역 설정(`AgyMCPConfig`)을 쓴다** |
 | `Backends/BackendFactory.swift` | 설정을 읽어 백엔드 생성 (`cua-driver` 불필요) |
 | `AXTree.swift`, `MacMCP.swift` | **내장 접근성 화면 제어 순수 로직** (§8.2): 초압축 AX 트리 포맷터, `aide-mac` 14개 도구 JSON-RPC·`mac_batch`·`MacSnapshotIndex`·`AgyMCPConfigMerger` |
-| `Settings.swift` | `Provider`(claude/codex/agy), 모델·effort 목록(AGY 기본 `gemini-helium`), `AideSettings`(UserDefaults) |
+| `Settings.swift` | `Provider`(claude/codex/agy), 모델·effort 목록(AGY 기본 `gemini-helium`, Codex 는 `CodexCatalog.swift` 가 CLI 캐시에서), `AideSettings`(UserDefaults) |
 | `ConversationStore.swift` | 대화방 목록 JSON 저장 |
 | `ChromeBridge.swift` | Chrome 확장 연결 정보(포트·토큰·빌드 지문) + **MCP 표준입출력 규칙 처리**(`ChromeMCP.handle`)와 도구 정의 |
 | `DropletPhysics.swift` | 물방울 테두리 진동 물리 (§8.5) |
@@ -509,6 +509,7 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
 - **화면 위 그림을 물방울 자동 숨김(`bubble.onHidden`)에 묶지 마라**: 답 완료 몇 초 뒤 물방울이 숨겨지면서 사용자가 보고 있던 화면 그림까지 사라지는 사고가 있었다 → `✕ 그림 지우기` 버튼·`Esc`·새 질문으로만 닫는다.
 - **릴리즈 때 윈도우 exe 는 VERSION 커밋 뒤 다시 빌드**: exe 이름과 자동 업데이트 비교에 VERSION 이 들어간다. VERSION 만 바꾼 커밋은 windows app 워크플로가 자동으로 안 돌므로 `gh workflow run windows-app.yml` 로 돌려서 새 exe 를 올린다(#92).
 - **CLI 를 못 찾으면 PATH 부터**: Finder 로 켠 앱은 셸 설정(nvm 등)을 모른다. 찾을 폴더는 `CleanEnvironment.extraPaths`·`nodeManagerPaths` 에 넣는다(#93).
+- **Codex `thread/resume` 은 `-c` 모델·effort 를 무시한다**: 요청 params 의 `model`·`config` 로 넘긴다(#94).
 
 ---
 
@@ -551,4 +552,4 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
   - #88 AGY 답 중에 새로 물으면 새 질문도 interrupted → 새 프로세스로
   - #89 사이트 방문 집계 스크립트 · #90 윈도우 내장 목소리(Supertonic, 처음 켤 때 받기)
   - #91 AGY 에 Gemini Helium 추가(기본 모델) · #92 v1.4.1 릴리즈(맥·윈도우)
-  - #93 nvm 등으로 깐 CLI(Codex) 찾기
+  - #93 nvm 등으로 깐 CLI(Codex) 찾기 · #94 Codex 모델 고르기(`CodexCatalog`), 이어 가는 대화에 모델·effort 적용

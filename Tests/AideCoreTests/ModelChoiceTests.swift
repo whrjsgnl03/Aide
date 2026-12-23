@@ -6,7 +6,29 @@ import Testing
     @Test func modelsAreBaseNamesWithoutEffort() {
         #expect(Provider.claude.models == ["haiku", "sonnet", "opus"])
         #expect(Provider.agy.models == ["gemini-helium", "gemini-4-hydrogen", "gemini-4-carbon", "gemini-4-neon"])
-        #expect(Provider.codex.models.isEmpty)   // Codex 는 기본 모델만
+    }
+    static let codexCache = Data("""
+    {"models":[
+     {"slug":"gpt-b","display_name":"GPT-B","visibility":"list","priority":2,"supported_reasoning_levels":[{"effort":"low"},{"effort":"high"},{"effort":"max"},{"effort":"ultra"}]},
+     {"slug":"gpt-hidden","display_name":"H","visibility":"hide","priority":3},
+     {"slug":"gpt-a","display_name":"GPT-A","visibility":"list","priority":1,"supported_reasoning_levels":[{"effort":"medium"}]}
+    ]}
+    """.utf8)
+    @Test func codexCatalogListsVisibleModelsByPriority() {
+        let c = CodexCatalog.parse(cache: Self.codexCache, config: "model = \"gpt-b\"\n[profiles.x]\nmodel = \"gpt-a\"\n")
+        #expect(c.models == ["gpt-a", "gpt-b"])
+        #expect(c.defaultModel == "gpt-b")          // 사용자가 Codex 에 정해 둔 것
+        #expect(c.labels["gpt-b"] == "GPT-B")
+        #expect(c.efforts["gpt-b"] == ["low", "high", "max"])   // Aide 가 아는 단계만
+    }
+    @Test func codexCatalogDefaults() {
+        #expect(CodexCatalog.parse(cache: Self.codexCache, config: nil).defaultModel == "gpt-a")
+        // 목록에 없는 모델을 쓰는 사람: 그 모델을 맨 앞에
+        #expect(CodexCatalog.parse(cache: Self.codexCache, config: "model = 'mine'").models == ["mine", "gpt-a", "gpt-b"])
+        // [표] 안의 model 은 기본 모델이 아니다
+        #expect(CodexCatalog.parse(cache: Self.codexCache, config: "[p]\nmodel = \"gpt-b\"").defaultModel == "gpt-a")
+        let none = CodexCatalog.parse(cache: Data("깨짐".utf8), config: nil)
+        #expect(none.models.isEmpty && none.defaultModel == nil)
     }
     @Test func effortsPerModel() {
         #expect(Provider.claude.efforts(for: "sonnet") == ["low", "medium", "high", "xhigh", "max"])

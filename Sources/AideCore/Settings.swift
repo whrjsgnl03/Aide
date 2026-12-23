@@ -4,20 +4,20 @@ public enum Provider: String, CaseIterable, Codable {
     case claude, codex, agy
     public var title: String { ["claude": "Claude", "codex": "Codex", "agy": "AGY"][rawValue]! }
     public var executable: String { rawValue }
-    /// 모델 이름 (effort 제외). Codex 는 기본 모델만 쓴다.
+    /// 모델 이름 (effort 제외). Codex 는 CLI 가 받아 둔 목록에서.
     public var models: [String] {
         switch self {
         case .claude: return ["haiku", "sonnet", "opus"]
         // agy models 로 확인. 실측(low): helium 6.3~6.6s(2026-12), hydrogen 7.1~8.9s, carbon 10.3s, neon 21s
         case .agy: return ["gemini-helium", "gemini-4-hydrogen", "gemini-4-carbon", "gemini-4-neon"]
-        case .codex: return []
+        case .codex: return CodexCatalog.current.models
         }
     }
 
     public func efforts(for model: String?) -> [String] {
         switch self {
         case .claude: return ["low", "medium", "high", "xhigh", "max"]
-        case .codex: return ["low", "medium", "high", "xhigh"]
+        case .codex: return model.flatMap { CodexCatalog.current.efforts[$0] } ?? ["low", "medium", "high", "xhigh"]
         case .agy: return model == "gemini-4-carbon" ? ["low", "medium", "high"] : ["low", "medium", "high", "xhigh"]
         }
     }
@@ -26,7 +26,7 @@ public enum Provider: String, CaseIterable, Codable {
         switch self {
         case .claude: return "sonnet"
         case .agy: return "gemini-helium"
-        case .codex: return nil
+        case .codex: return CodexCatalog.current.defaultModel
         }
     }
     public var defaultEffort: String { "low" }
@@ -61,7 +61,7 @@ public enum Provider: String, CaseIterable, Codable {
             "gemini-3.8-flash-tts": L("Gemini 3.8 Flash (음질 좋음)", "Gemini 3.8 Flash (better quality)"),
             "gemini-3.8-flash-lite-tts": L("Gemini 3.8 Flash Lite (더 저렴)", "Gemini 3.8 Flash Lite (cheaper)"),
         ]
-        if let n = names[id] { return n }
+        if let n = names[id] ?? CodexCatalog.current.labels[id] { return n }
         return id.prefix(1).uppercased() + id.dropFirst()
     }
 }

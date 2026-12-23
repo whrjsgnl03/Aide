@@ -20,6 +20,13 @@ import Testing
         #expect(r.params["threadId"] as? String == "T1")
         #expect(CodexBackend.threadRequest(resumeId: nil, cwd: "/w").method == "thread/start")
     }
+    /// thread/resume 은 -c 로 준 모델·effort 를 무시하고 예전 것을 쓴다(실제 확인) → 요청에 직접 넣는다
+    @Test func codexResumeCarriesModelAndEffort() {
+        let p = CodexBackend.threadRequest(resumeId: "T1", cwd: "/w", model: "gpt-a", effort: "high").params
+        #expect(p["model"] as? String == "gpt-a")
+        #expect((p["config"] as? [String: Any])?["model_reasoning_effort"] as? String == "high")
+        #expect(CodexBackend.threadRequest(resumeId: "T1", cwd: "/w").params["model"] == nil)
+    }
 }
 
 @MainActor @Suite struct ResumeSessionTests {

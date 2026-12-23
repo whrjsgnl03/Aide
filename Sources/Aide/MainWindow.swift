@@ -965,6 +965,12 @@ struct SettingsPane: View {
                 .labelsHidden().fixedSize()
             }
         }
+        // 목록을 아직 못 받은 Codex: 모델 칸이 통째로 사라져 생각 수준이 모델처럼 보이지 않게
+        else {
+            row(L("모델", "Model"), L("Codex 를 한 번 쓰면 고를 수 있어요.", "Use Codex once to choose a model.")) {
+                Text(L("Codex 기본", "Codex default")).font(.system(size: 12.5)).foregroundStyle(Tone.faint)
+            }
+        }
         row(L("생각 수준", "Thinking level"), L("높일수록 꼼꼼하지만 느려요. 보통은 low.", "Higher is more careful but slower. low is usually fine.")) {
             Picker("", selection: Binding(get: { AideSettings.effort(for: cur) }, set: { model.setEffort($0) })) {
                 ForEach(cur.efforts(for: AideSettings.model(for: cur)), id: \.self) { Text($0).tag($0) }

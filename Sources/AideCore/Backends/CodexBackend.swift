@@ -76,15 +76,18 @@ public final class CodexBackend: AgentBackend {
     }
 
     /// 저장된 스레드가 있으면 이어 붙이고, 없으면 새로 시작
-    static func threadRequest(resumeId: String?, cwd: String) -> (method: String, params: [String: Any]) {
+    /// thread/resume 은 -c 로 준 모델·effort 를 무시하고 예전 것을 쓴다 → 요청에도 넣는다
+    static func threadRequest(resumeId: String?, cwd: String, model: String? = nil, effort: String? = nil) -> (method: String, params: [String: Any]) {
         var p: [String: Any] = ["cwd": cwd, "approvalPolicy": "never", "sandbox": "danger-full-access",
                                 "developerInstructions": developerInstructions]
+        if let model { p["model"] = model }
+        if let effort { p["config"] = ["model_reasoning_effort": effort] }
         if let r = resumeId { p["threadId"] = r; return ("thread/resume", p) }
         return ("thread/start", p)
     }
 
     private func sendThreadRequest() {
-        let (method, params) = Self.threadRequest(resumeId: resumeId, cwd: workspace.path)
+        let (method, params) = Self.threadRequest(resumeId: resumeId, cwd: workspace.path, model: model, effort: effort)
         try? proc?.write(line: CodexRPC.request(id: threadRequestId, method: method, params: params))
     }
 
