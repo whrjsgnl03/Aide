@@ -26,6 +26,26 @@ import Testing
     @Test func locatorReturnsNilWhenMissing() {
         #expect(ExecutableLocator.find("claude", env: [:], home: "/Users/u", windows: false, isExecutable: { _ in false }) == nil)
     }
+    /// nvm 으로 깐 codex: Finder 로 켠 앱의 PATH 에는 nvm 폴더가 없다. 여러 버전이면 최신(숫자 순)부터.
+    @Test func locatorFindsNvmInstallNewestFirst() throws {
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent("aide-nvm-\(UUID().uuidString)").path
+        defer { try? FileManager.default.removeItem(atPath: home) }
+        for v in ["v9.1.0", "v24.18.0", "v22.3.0"] {
+            try FileManager.default.createDirectory(atPath: "\(home)/.nvm/versions/node/\(v)/bin", withIntermediateDirectories: true)
+        }
+        let find = { (ok: @escaping (String) -> Bool) in
+            ExecutableLocator.find("codex", env: ["PATH": "/usr/bin"], home: home, windows: false, isExecutable: ok)
+        }
+        #expect(find { $0.hasSuffix("/bin/codex") && $0.contains("/.nvm/") } == "\(home)/.nvm/versions/node/v24.18.0/bin/codex")
+        #expect(find { $0.contains("v9.1.0") } == "\(home)/.nvm/versions/node/v9.1.0/bin/codex")
+        // 원래 찾던 곳이 먼저
+        #expect(find { _ in true } == "\(home)/.local/bin/codex")
+    }
+    @Test func locatorFindsVolta() {
+        let found = ExecutableLocator.find("codex", env: [:], home: "/Users/u", windows: false,
+                                           isExecutable: { $0 == "/Users/u/.volta/bin/codex" })
+        #expect(found == "/Users/u/.volta/bin/codex")
+    }
 }
 
 @Suite struct SpokenTextTests {

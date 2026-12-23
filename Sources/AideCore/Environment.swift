@@ -14,6 +14,20 @@ public enum CleanEnvironment {
         ["\(home)/.local/bin", "/opt/homebrew/bin", "/usr/local/bin", "\(home)/.bun/bin", "\(home)/.npm-global/bin"]
     }
 
+    /// Node 버전 관리 도구로 깐 CLI(npm i -g …)가 있는 곳. 셸 설정에서만 PATH 에 들어가서 Finder 로 켠 앱은 모른다.
+    /// nvm 은 버전마다 폴더가 따로라 최신부터.
+    static func nodeManagerPaths(home: String) -> [String] {
+        let nvm = "\(home)/.nvm/versions/node"
+        let versions = ((try? FileManager.default.contentsOfDirectory(atPath: nvm)) ?? [])
+            .filter { $0.hasPrefix("v") }
+            .sorted { $0.compare($1, options: .numeric) == .orderedDescending }
+        return versions.map { "\(nvm)/\($0)/bin" } + [
+            "\(home)/.volta/bin", "\(home)/.local/share/fnm/aliases/default/bin",
+            "\(home)/Library/Application Support/fnm/aliases/default/bin",
+            "\(home)/.local/share/mise/shims", "\(home)/.asdf/shims", "\(home)/Library/pnpm",
+        ]
+    }
+
     public static func make(from env: [String: String], home: String, windows: Bool = Platform.isWindows) -> [String: String] {
         var out = env.filter { key, _ in
             keptKeys.contains(key) ||
@@ -30,6 +44,7 @@ public enum CleanEnvironment {
         var parts = (env["PATH"] ?? "").split(separator: ":").map(String.init)
         for p in extraPaths(home: home).reversed() where !parts.contains(p) { parts.insert(p, at: 0) }
         for p in ["/usr/bin", "/bin", "/usr/sbin", "/sbin"] where !parts.contains(p) { parts.append(p) }
+        for p in nodeManagerPaths(home: home) where !parts.contains(p) { parts.append(p) }   // 맨 뒤: 원래 찾던 게 먼저
         out["PATH"] = parts.joined(separator: ":")
         return out
     }
