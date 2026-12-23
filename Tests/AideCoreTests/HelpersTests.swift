@@ -27,7 +27,8 @@ import Testing
         #expect(ExecutableLocator.find("claude", env: [:], home: "/Users/u", windows: false, isExecutable: { _ in false }) == nil)
     }
     /// nvm 으로 깐 codex: Finder 로 켠 앱의 PATH 에는 nvm 폴더가 없다. 여러 버전이면 최신(숫자 순)부터.
-    @Test func locatorFindsNvmInstallNewestFirst() throws {
+    /// 진짜 임시 폴더를 쓰므로 윈도우에선 건너뜀 ("C:" 가 ":" 구분자에 잘린다 — 앱은 윈도우에서 이 길을 안 탄다)
+    @Test(.enabled(if: !Platform.isWindows)) func locatorFindsNvmInstallNewestFirst() throws {
         let home = FileManager.default.temporaryDirectory.appendingPathComponent("aide-nvm-\(UUID().uuidString)").path
         defer { try? FileManager.default.removeItem(atPath: home) }
         for v in ["v9.1.0", "v24.18.0", "v22.3.0"] {

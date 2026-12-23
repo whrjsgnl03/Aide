@@ -553,3 +553,4 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
   - #89 사이트 방문 집계 스크립트 · #90 윈도우 내장 목소리(Supertonic, 처음 켤 때 받기)
   - #91 AGY 에 Gemini Helium 추가(기본 모델) · #92 v1.4.1 릴리즈(맥·윈도우)
   - #93 nvm 등으로 깐 CLI(Codex) 찾기 · #94 Codex 모델 고르기(`CodexCatalog`), 이어 가는 대화에 모델·effort 적용
+  - #95 v1.4.2 릴리즈(맥·윈도우)
