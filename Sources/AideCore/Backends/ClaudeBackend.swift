@@ -29,13 +29,15 @@ public final class ClaudeBackend: AgentBackend {
 
     static func mcpConfig(aideMCP: String? = ChromeBridgeConfig.mcpCommand, winMCP: String? = WindowsTools.helperPath,
                           toolsMCP: String? = WindowsTools.toolsServerPath) -> String {
-        var servers: [String: Any] = [:]
+        // alwaysLoad: Aide 도구만 처음부터 싣는다 → ToolSearch 왕복이 없어진다 (전부 싣으면 토큰이 5배)
+        var servers: [String: [String: Any]] = [:]
         if let c = aideMCP {
             servers["aide-mac"] = ["command": c, "args": ["--mac-mcp"]]
             servers["aide-chrome"] = ["command": c, "args": ["--chrome-mcp"]]
         }
         if let w = winMCP { servers["aide-win"] = ["command": w, "args": [String]()] }
         if let t = toolsMCP { servers["aide-tools"] = ["command": t, "args": ["--tools-mcp"]] }
+        for k in servers.keys { servers[k]!["alwaysLoad"] = true }
         let cfg: [String: Any] = ["mcpServers": servers]
         let data = try! JSONSerialization.data(withJSONObject: cfg)
         return String(data: data, encoding: .utf8)!

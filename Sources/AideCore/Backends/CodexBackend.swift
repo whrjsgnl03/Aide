@@ -23,6 +23,15 @@ public final class CodexBackend: AgentBackend {
 
     static var developerInstructions: String { PromptBuilder.systemPrompt + L(" 중간 설명 없이 최종 답만 말하라.", " Give only the final answer, no running commentary.") }
 
+    /// Aide 도구 사용법 (맥). 이게 없으면 모델이 도구를 찾느라 왕복 한 번을 더 쓴다.
+    static let toolGuide: String = {
+        let lines = MacMCP.tools.map { ToolSignature.line(server: "aide-mac", tool: $0) }
+            + ChromeMCP.allTools.map { ToolSignature.line(server: "aide-chrome", tool: $0) }
+        return """
+        [aide-mac·aide-chrome 도구 사용법 — 여기 다 있으니 ALL_TOOLS 나 도구 검색으로 다시 찾지 말고 바로 불러라. exec 안에서는 text(await tools.이름({...})). 왕복이 가장 느리다: 서로 상관없는 호출과, 앞 결과를 코드로 골라 이어 갈 수 있는 호출은 exec 한 번에 묶어라. ? 는 선택 인자. 여기 없는 도구만 찾아라.]
+        """ + "\n" + lines.joined(separator: "\n")
+    }()
+
     /// 끌 MCP 서버: 전부 쓰기면 cua-driver 와 겹치는 것만, 빠르게면 전부
     static func serversToDisable(configText: String, fullTools: Bool) -> [String] {
         let names = otherMcpServers(configText: configText)
@@ -77,9 +86,10 @@ public final class CodexBackend: AgentBackend {
 
     /// 저장된 스레드가 있으면 이어 붙이고, 없으면 새로 시작
     /// thread/resume 은 -c 로 준 모델·effort 를 무시하고 예전 것을 쓴다 → 요청에도 넣는다
-    static func threadRequest(resumeId: String?, cwd: String, model: String? = nil, effort: String? = nil) -> (method: String, params: [String: Any]) {
+    static func threadRequest(resumeId: String?, cwd: String, model: String? = nil, effort: String? = nil,
+                              aideTools: Bool = false) -> (method: String, params: [String: Any]) {
         var p: [String: Any] = ["cwd": cwd, "approvalPolicy": "never", "sandbox": "danger-full-access",
-                                "developerInstructions": developerInstructions]
+                                "developerInstructions": developerInstructions + (aideTools ? "\n\n" + toolGuide : "")]
         if let model { p["model"] = model }
         if let effort { p["config"] = ["model_reasoning_effort": effort] }
         if let r = resumeId { p["threadId"] = r; return ("thread/resume", p) }
@@ -87,7 +97,7 @@ public final class CodexBackend: AgentBackend {
     }
 
     private func sendThreadRequest() {
-        let (method, params) = Self.threadRequest(resumeId: resumeId, cwd: workspace.path, model: model, effort: effort)
+        let (method, params) = Self.threadRequest(resumeId: resumeId, cwd: workspace.path, model: model, effort: effort, aideTools: aideMCP != nil)
         try? proc?.write(line: CodexRPC.request(id: threadRequestId, method: method, params: params))
     }
 

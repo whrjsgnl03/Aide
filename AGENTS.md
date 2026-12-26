@@ -510,6 +510,7 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
 - **릴리즈 때 윈도우 exe 는 VERSION 커밋 뒤 다시 빌드**: exe 이름과 자동 업데이트 비교에 VERSION 이 들어간다. VERSION 만 바꾼 커밋은 windows app 워크플로가 자동으로 안 돌므로 `gh workflow run windows-app.yml` 로 돌려서 새 exe 를 올린다(#92).
 - **CLI 를 못 찾으면 PATH 부터**: Finder 로 켠 앱은 셸 설정(nvm 등)을 모른다. 찾을 폴더는 `CleanEnvironment.extraPaths`·`nodeManagerPaths` 에 넣는다(#93).
 - **Codex `thread/resume` 은 `-c` 모델·effort 를 무시한다**: 요청 params 의 `model`·`config` 로 넘긴다(#94).
+- **느리면 도구가 아니라 왕복 수를 봐라**: Aide 도구는 0.1초 미만, 모델 왕복이 1번에 1.5~3초. 도구 답은 AI 가 다시 확인하러 가지 않게 이유까지 적고, MCP 도구는 처음부터 보이게 한다(#96).
 
 ---
 
@@ -554,3 +555,4 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
   - #91 AGY 에 Gemini Helium 추가(기본 모델) · #92 v1.4.1 릴리즈(맥·윈도우)
   - #93 nvm 등으로 깐 CLI(Codex) 찾기 · #94 Codex 모델 고르기(`CodexCatalog`), 이어 가는 대화에 모델·effort 적용
   - #95 v1.4.2 릴리즈(맥·윈도우)
+  - #96 속도: Codex 도구 사용법 미리 주기·Claude `alwaysLoad`(도구 찾기 왕복 제거)

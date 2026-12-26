@@ -241,7 +241,11 @@ final class MacAutomationEngine: @unchecked Sendable {
             let status = r.minimized ? " [minimized]" : (r.onScreen ? "" : " [offscreen]")
             return "win=\(r.windowId) pid=\(r.pid) \(r.app) \(title) \(r.frame.compactString)\(status)"
         }
-        return MacCallResult(text: lines.isEmpty ? "(조건에 맞는 창 없음)" : lines.joined(separator: "\n"), isError: false)
+        if lines.isEmpty {
+            let running = filterPid.flatMap { NSRunningApplication(processIdentifier: $0)?.localizedName }
+            return MacCallResult(text: AppMatch.noWindows(query: args["app"] as? String, running: running), isError: false)
+        }
+        return MacCallResult(text: lines.joined(separator: "\n"), isError: false)
     }
 
     // MARK: - 3. mac_read
@@ -1115,10 +1119,12 @@ final class MacAutomationEngine: @unchecked Sendable {
     }
 
     private func findRunningApp(_ query: String) -> NSRunningApplication? {
-        let q = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        let apps = NSWorkspace.shared.runningApplications
-        return apps.first { ($0.bundleIdentifier?.lowercased() == q) || ($0.localizedName?.lowercased() == q) }
-            ?? apps.first { ($0.localizedName?.lowercased().contains(q) ?? false) || ($0.bundleIdentifier?.lowercased().contains(q) ?? false) }
+        // 보통 앱을 먼저 본다 (도우미 프로세스가 부분 일치로 걸리지 않게)
+        let all = NSWorkspace.shared.runningApplications
+        let apps = all.filter { $0.activationPolicy == .regular } + all.filter { $0.activationPolicy != .regular }
+        return AppMatch.find(query, in: apps.map {
+            AppMatch.App(name: $0.localizedName, bundleId: $0.bundleIdentifier, file: $0.bundleURL?.deletingPathExtension().lastPathComponent)
+        }).map { apps[$0] }
     }
 
     private func frontmostNonAidePid() -> Int32? {
