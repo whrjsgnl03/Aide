@@ -61,3 +61,17 @@ import Testing
         #expect(AppMatch.noWindows(query: nil, running: nil) == "(조건에 맞는 창 없음)")
     }
 }
+
+@Suite struct AgyToolGuideTests {
+    /// AGY 는 첫 작업 때 도구 사용법 파일부터 읽느라 왕복을 버린다 → 맥에서는 첫 지시에 미리 적어 준다
+    @Test func firstInstructionsCarryEveryMacTool() {
+        let text = AgyBackend.instructions(fullTools: true, macTools: true)
+        for t in MacMCP.tools + ChromeMCP.allTools { #expect(text.contains("\(t["name"] as! String)(")) }
+        #expect(!text.contains("mcp__"))
+        #expect(!text.contains("ALL_TOOLS"))
+    }
+    /// 윈도우 도구 정의는 C# 에 있다 → 없는 맥 도구를 알려 주면 안 된다
+    @Test func windowsGetsNoMacGuide() {
+        #expect(!AgyBackend.instructions(fullTools: true, macTools: false).contains("mac_batch({"))
+    }
+}

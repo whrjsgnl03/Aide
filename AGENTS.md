@@ -556,3 +556,4 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
   - #93 nvm 등으로 깐 CLI(Codex) 찾기 · #94 Codex 모델 고르기(`CodexCatalog`), 이어 가는 대화에 모델·effort 적용
   - #95 v1.4.2 릴리즈(맥·윈도우)
   - #96 속도: Codex 도구 사용법 미리 주기·Claude `alwaysLoad`(도구 찾기 왕복 제거)
+  - #97 속도: AGY 첫 지시에 맥 도구 사용법(`AgyBackend.toolGuide`)
