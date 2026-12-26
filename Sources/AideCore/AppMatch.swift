@@ -4,7 +4,10 @@ import Foundation
 public enum AppMatch {
     public struct App {
         let names: [String]
-        public init(name: String?, bundleId: String?, file: String?) {
+        let regular: Bool
+        /// regular: Dock 에 뜨는 보통 앱. 도우미 프로세스(false)는 이름이 정확할 때만 맞는 것으로 친다
+        public init(name: String?, bundleId: String?, file: String?, regular: Bool = true) {
+            self.regular = regular
             names = [name, bundleId, file].compactMap { $0?.lowercased() }
         }
     }
@@ -12,7 +15,7 @@ public enum AppMatch {
     public static func find(_ query: String, in apps: [App]) -> Int? {
         let q = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         guard !q.isEmpty else { return nil }
-        return apps.firstIndex { $0.names.contains(q) } ?? apps.firstIndex { $0.names.contains { $0.contains(q) } }
+        return apps.firstIndex { $0.names.contains(q) } ?? apps.firstIndex { $0.regular && $0.names.contains { $0.contains(q) } }
     }
 
     /// 창이 없을 때의 답. 이유까지 말해야 AI 가 다시 확인하러 가지 않는다.

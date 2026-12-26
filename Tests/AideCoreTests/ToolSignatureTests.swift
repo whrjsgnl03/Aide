@@ -49,6 +49,12 @@ import Testing
         #expect(AppMatch.find("Safari", in: apps) == nil)
         #expect(AppMatch.find("  ", in: apps) == nil)
     }
+    @Test func helperProcessMatchesOnlyByExactName() {
+        // Safari 가 꺼져 있을 때 "com.apple.Safari…" 도우미를 Safari 로 착각하면 안 된다
+        let helper = [AppMatch.App(name: "자동 완성", bundleId: "com.apple.SafariPlatformSupport.Helper", file: "Helper", regular: false)]
+        #expect(AppMatch.find("Safari", in: helper) == nil)
+        #expect(AppMatch.find("자동 완성", in: helper) == 0)
+    }
     @Test func emptyWindowAnswerIsConclusive() {
         #expect(AppMatch.noWindows(query: "Finder", running: "Finder").contains("열린 창이 없"))
         #expect(AppMatch.noWindows(query: "Safari", running: nil).contains("실행 중이 아니"))

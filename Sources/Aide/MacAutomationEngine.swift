@@ -1123,7 +1123,8 @@ final class MacAutomationEngine: @unchecked Sendable {
         let all = NSWorkspace.shared.runningApplications
         let apps = all.filter { $0.activationPolicy == .regular } + all.filter { $0.activationPolicy != .regular }
         return AppMatch.find(query, in: apps.map {
-            AppMatch.App(name: $0.localizedName, bundleId: $0.bundleIdentifier, file: $0.bundleURL?.deletingPathExtension().lastPathComponent)
+            AppMatch.App(name: $0.localizedName, bundleId: $0.bundleIdentifier, file: $0.bundleURL?.deletingPathExtension().lastPathComponent,
+                         regular: $0.activationPolicy != .prohibited)
         }).map { apps[$0] }
     }
 
