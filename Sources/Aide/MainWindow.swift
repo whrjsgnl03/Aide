@@ -440,7 +440,7 @@ struct Sidebar: View {
             Spacer()
 
             VStack(alignment: .leading, spacing: 7) {
-                keyHint(AideSettings.holdKey.label, L("길게 누르고 말하기", "hold and talk"))
+                keyHint(AideSettings.holdKey.label, AideSettings.tapToTalk ? L("짧게 또는 길게 눌러 말하기", "tap or hold to talk") : L("길게 누르고 말하기", "hold and talk"))
                 keyHint(AideSettings.comboKeys.label, L("글로 묻기", "type a question"))
                 if AideSettings.wakeWordEnabled { keyHint("“", L("하이 에이드”라고 부르기", "Hey Aide” to call")) }
             }
@@ -1098,6 +1098,11 @@ struct SettingsPane: View {
             model.recordingHotkey == .hold ? (model.hotkeyNote ?? L("길게 누를 키를 한 번 눌렀다 떼세요. 오른쪽 키를 누르면 그쪽만 써요(왼쪽은 글자 입력용으로 남음).", "Press and release the key to hold. Press a right-side key to use only that side."))
                                            : L("이 키를 길게 누른 채 말하고, 떼면 보내요. ⌃ ⌥ ⇧ ⌘ fn 중 하나.", "Hold this key and talk; release to send. One of ⌃ ⌥ ⇧ ⌘ fn.")) {
             hotkeyControl(.hold, AideSettings.holdKey.label)
+        }
+        row(L("짧게 눌러 계속 듣기", "Tap to keep listening"),
+            L("말하기 키를 짧게 누르면 손을 떼도 들어요. 다시 누르면 보내고, Esc 는 취소예요.", "Tap the talk key to listen hands-free; tap again to send, Esc to cancel.")) {
+            Toggle("", isOn: Binding(get: { AideSettings.tapToTalk }, set: { AideSettings.tapToTalk = $0; model.tick += 1 }))
+                .toggleStyle(.switch).labelsHidden().tint(Tone.violet)
         }
         row(L("글로 묻기 키", "Type key"),
             model.recordingHotkey == .combo ? (model.hotkeyNote ?? L("함께 누를 키들을 눌렀다 떼세요 (두 개 이상).", "Press the keys together, then release (two or more)."))

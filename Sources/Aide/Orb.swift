@@ -456,7 +456,7 @@ struct VoiceView: View {
     private var caption: String? {
         if session.isNotice, session.phase == .answered { return session.answerText }
         switch session.phase {
-        case .listening: return session.userText.isEmpty ? L("듣는 중…", "Listening…") : session.userText
+        case .listening: return session.userText.isEmpty ? session.listeningHint : session.userText
         case .error(let m): return m
         default: return nil
         }

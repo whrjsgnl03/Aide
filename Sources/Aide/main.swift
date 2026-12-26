@@ -6,6 +6,7 @@ signal(SIGPIPE, SIG_IGN)   // 죽은 CLI 파이프에 쓰다 앱이 꺼지지 �
 if CommandLine.arguments.contains("--render-setup") { MainActor.assumeIsolated { OnboardingSnapshot.run(CommandLine.arguments) } }
 if CommandLine.arguments.contains("--render-main") { MainActor.assumeIsolated { MainSnapshot.run(CommandLine.arguments) } }
 if CommandLine.arguments.contains("--tts-test") { SupertonicSelfTest.run(CommandLine.arguments) }
+if CommandLine.arguments.contains("--stt-test") { SpeechFileTest.run(CommandLine.arguments) }
 if CommandLine.arguments.contains("--chrome-mcp") {
     ChromeMCPRunner.run(dev: ChromeBridgeConfig.isDev)
 }

@@ -5,6 +5,10 @@ import AideCore
 final class HotkeyMonitor {
     var onHoldBegan: (() -> Void)?
     var onHoldEnded: (() -> Void)?
+    /// 짧게 눌렀다 뗌 → 계속 듣기 시작 (끝은 onHoldEnded)
+    var onLatched: (() -> Void)?
+    var isLatched: Bool { detector.isLatched }
+    func unlatch() { detector.unlatch() }
     var onHoldCancelled: (() -> Void)?
     var onEscape: (() -> Void)?
     /// ⌥⌘: 누르는 순간 / 섞이지 않고 뗌 / 다른 키와 섞임(다른 앱 단축키)
@@ -39,6 +43,7 @@ final class HotkeyMonitor {
             if let r = recorder { r(s); return }   // 설정에서 새 단축키를 누르는 중 — Aide 는 반응하지 않음
             let hk = AideSettings.holdKey, ck = AideSettings.comboKeys
             emit(combo.flagsChanged(comboDown: ck.allDown(s), anyComboKeyDown: ck.anyDown(s), others: ck.othersDown(s)))
+            detector.latchEnabled = AideSettings.tapToTalk
             signal = detector.flagsChanged(optionDown: hk.isDown(s), otherModifiersDown: hk.othersDown(s), at: t)
         case .keyDown:
             if recorder != nil { return }
@@ -71,6 +76,7 @@ final class HotkeyMonitor {
             }
         case .began: onHoldBegan?()
         case .ended: onHoldEnded?()
+        case .latched: onLatched?()
         case .cancelled: onHoldCancelled?()
         case .none: break
         }

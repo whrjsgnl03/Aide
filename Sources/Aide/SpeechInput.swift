@@ -29,6 +29,7 @@ final class SpeechInput {
     private var request: SFSpeechAudioBufferRecognitionRequest?
     private var task: SFSpeechRecognitionTask?
     private var latest = ""
+    private var joiner = TranscriptJoiner()
     private var completion: ((String) -> Void)?
     private var configObserver: NSObjectProtocol?
     private var buffers = 0
@@ -39,7 +40,7 @@ final class SpeechInput {
 
     func start() throws {
         cancel()
-        latest = ""; buffers = 0; peak = 0
+        latest = ""; joiner = TranscriptJoiner(); buffers = 0; peak = 0
         guard let recognizer else { AideLog.write("speech: 한국어 인식기 없음"); return }
         guard recognizer.isAvailable else { AideLog.write("speech: 인식기 사용 불가"); return }
         guard SFSpeechRecognizer.authorizationStatus() == .authorized else {
@@ -62,7 +63,8 @@ final class SpeechInput {
             DispatchQueue.main.async {
                 guard let self else { return }
                 if let result {
-                    self.latest = result.bestTranscription.formattedString
+                    self.latest = self.joiner.feed(result.bestTranscription.formattedString,
+                                                   segmentEnded: result.speechRecognitionMetadata != nil)
                     self.onPartial?(self.latest)
                     if result.isFinal { self.complete() }
                 }

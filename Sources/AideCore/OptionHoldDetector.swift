@@ -4,6 +4,7 @@ public enum HoldSignal: Equatable {
     case none
     case scheduleCheck(at: TimeInterval)
     case began
+    case latched       // 짧게 눌렀다 뗌 → 다시 누를 때까지 계속 듣기 (끝나면 .ended)
     case ended
     case cancelled     // 듣던 중 다른 키/클릭 → 타이핑으로 보고 취소
 }
@@ -15,14 +16,31 @@ public struct OptionHoldDetector {
         case pending(deadline: TimeInterval)
         case invalidated        // 이번 누름은 무효, Option 뗄 때까지 무시
         case holding
+        case latched                        // 손을 떼고 계속 듣는 중
+        case latchedPress(clean: Bool)      // 듣는 중에 다시 누름. 다른 키가 섞이면 단축키로 보고 계속 듣는다
     }
 
     public let threshold: TimeInterval
     private var state: State = .idle
 
-    public init(threshold: TimeInterval = 0.4) { self.threshold = threshold }
+    /// 짧게 눌러 계속 듣기 (설정)
+    public var latchEnabled: Bool
+
+    public init(threshold: TimeInterval = 0.4, latchEnabled: Bool = false) { self.threshold = threshold; self.latchEnabled = latchEnabled }
 
     public var isHolding: Bool { state == .holding }
+    public var isLatched: Bool {
+        switch state { case .latched, .latchedPress: return true; default: return false }
+    }
+
+    /// 밖에서 듣기를 끝냈을 때 (Esc, 대화 창 열기, 오류)
+    public mutating func unlatch() {
+        switch state {
+        case .latched: state = .idle
+        case .latchedPress: state = .invalidated
+        default: break
+        }
+    }
 
     public mutating func flagsChanged(optionDown: Bool, otherModifiersDown: Bool, at t: TimeInterval) -> HoldSignal {
         switch state {
@@ -35,7 +53,18 @@ public struct OptionHoldDetector {
             if optionDown { state = .invalidated }
             return .none
         case .pending:
-            if !optionDown { state = .idle } else if otherModifiersDown { state = .invalidated }
+            if otherModifiersDown { state = optionDown ? .invalidated : .idle; return .none }
+            if !optionDown {
+                state = latchEnabled ? .latched : .idle
+                return latchEnabled ? .latched : .none
+            }
+            return .none
+        case .latched:
+            if optionDown { state = .latchedPress(clean: !otherModifiersDown) }
+            return .none
+        case .latchedPress(let clean):
+            if !optionDown { state = clean && !otherModifiersDown ? .idle : .latched; return state == .idle ? .ended : .none }
+            if otherModifiersDown { state = .latchedPress(clean: false) }
             return .none
         case .invalidated:
             if !optionDown { state = .idle }
@@ -55,6 +84,7 @@ public struct OptionHoldDetector {
         switch state {
         case .pending: state = .invalidated; return .none
         case .holding: state = .invalidated; return .cancelled
+        case .latchedPress: state = .latchedPress(clean: false); return .none
         default: return .none
         }
     }

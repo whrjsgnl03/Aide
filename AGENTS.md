@@ -11,6 +11,7 @@
 Aide는 사용자가 직접 만든 **macOS 메뉴바 음성 비서**다. "자비스" 같은 걸 원해서 시작했다.
 
 - **⌥ Option을 0.4초 길게 누른 채 말하고 떼거나, "하이 에이드"라고 부르면**, AI가 듣고 답한다(소리로도 읽어 준다).
+- **⌥ 를 짧게 눌렀다 떼면** 손을 떼고 계속 듣고, 다시 누르면 보낸다(Esc 취소, 맥만, 설정 `tapToTalk`).
 - **⌥⌘(Option+Command)를 누르면** 텍스트 채팅 창이 열린다. 한 번 더 누르면 닫힌다.
 - AI는 사용자의 **구독형 CLI**를 쓴다 (API 키 과금 없이):
   - **Claude Code** (`claude`) / **OpenAI Codex** (`codex`) / **Google Antigravity** (`agy`)
@@ -557,3 +558,4 @@ cua의 브라우저 도구(CDP)는 로그인된 내 Chrome에 붙으려면 `--gr
   - #95 v1.4.2 릴리즈(맥·윈도우)
   - #96 속도: Codex 도구 사용법 미리 주기·Claude `alwaysLoad`(도구 찾기 왕복 제거)
   - #97 속도: AGY 첫 지시에 맥 도구 사용법(`AgyBackend.toolGuide`)
+  - #98 ⌥ 짧게 눌러 계속 듣기(`tapToTalk`), 쉬었다 말해도 앞말 유지(`TranscriptJoiner`)

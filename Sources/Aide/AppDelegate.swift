@@ -343,6 +343,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         speech.onPartial = { [weak self] text in self?.session.partialTranscript(text) }
         hotkey.onHoldBegan = { [weak self] in self?.holdBegan() }
         hotkey.onHoldEnded = { [weak self] in self?.holdEnded() }
+        hotkey.onLatched = { [weak self] in self?.holdBegan(latched: true) }
         hotkey.onHoldCancelled = { [weak self] in
             self?.speech.cancel()
             self?.session.cancelListening()
@@ -642,6 +643,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func escape() {
         replyToken += 1   // 읽는 중 Esc → 되물음에 바로 듣기도 취소
         AgentCursor.shared.hide()
+        if hotkey.isLatched {
+            grab.cancel()
+            session.cancelListening()
+            releaseLatchIfStopped()
+            return
+        }
         if wake.isCapturing {
             wake.cancelCapture()
             session.cancelListening()
@@ -736,10 +743,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private static let releaseTail: TimeInterval = Ack.releaseTail
     private var holdToken = 0
 
-    private func holdBegan() {
+    /// 짧게 눌러 듣기 시작했는데 이만큼 말이 없으면 실수로 보고 닫는다 (마이크가 계속 켜져 있지 않게)
+    private static let latchSilence: TimeInterval = 15
+    private var latchedListening = false
+
+    private func holdBegan(latched: Bool = false) {
+        latchedListening = latched
         holdTarget = Self.frontTarget()
         grab.start(pid: holdTarget.pid, windowId: holdTarget.windowId)   // 말하는 동안 화면을 미리 찍는다
-        AideLog.write("hotkey: \(AideSettings.holdKey.label) 길게 누름 (마이크 권한 \(Permissions.microphone), 음성 인식 권한 \(Permissions.speech))")
+        AideLog.write("hotkey: \(AideSettings.holdKey.label) \(latched ? "짧게 누름 → 계속 듣기" : "길게 누름") (마이크 권한 \(Permissions.microphone), 음성 인식 권한 \(Permissions.speech))")
         holdToken += 1
         wake.suspend()
         if !session.textMode { finishTypingFocus() }
@@ -747,7 +759,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if !Permissions.microphone || !Permissions.speech, let notice = Permissions.missingNotice {
             session.showError(notice); bubble.show(); wake.resume(); return
         }
-        session.listeningStarted()
+        session.listeningStarted(handsFree: latched)
+        if latched {
+            let token = holdToken
+            DispatchQueue.main.asyncAfter(deadline: .now() + Self.latchSilence) { [weak self] in
+                guard let self, token == self.holdToken, self.hotkey.isLatched, self.session.userText.isEmpty else { return }
+                AideLog.write("hotkey: 계속 듣기 — 말이 없어 닫음")
+                self.grab.cancel()
+                self.session.cancelListening()
+            }
+        }
         speaker.prepare()
         do { try speech.start() } catch {
             session.showError(error.localizedDescription)
@@ -756,7 +777,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         bubble.show()
     }
 
+    /// 계속 듣는 중에 다른 일(Esc·대화 창·폰 질문·오류)로 듣기가 끝났으면 마이크도 놓는다
+    private func releaseLatchIfStopped() {
+        guard hotkey.isLatched, session.phase != .listening else { return }
+        AideLog.write("hotkey: 계속 듣기 멈춤")
+        hotkey.unlatch()
+        speech.cancel()
+        wake.resume()
+    }
+
     private func holdEnded() {
+        // 오래 들었으면 그사이 창이 바뀌었을 수 있다 → 지금 화면으로 다시 읽는다 (말끝을 기다리는 동안 끝난다)
+        if latchedListening, session.phase == .listening {
+            holdTarget = Self.frontTarget()
+            grab.start(pid: holdTarget.pid, windowId: holdTarget.windowId)
+        }
         guard session.phase == .listening else { wake.resume(); return }   // 권한 오류 등으로 안 듣고 있었으면 그대로 둔다
         let target = holdTarget
         let token = holdToken
@@ -784,6 +819,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func refreshBubble() {
+        releaseLatchIfStopped()
         menu.refresh()
         // 폰에서 온 턴은 맥에 말풍선·물방울을 띄우지 않는다 (에이전트 커서는 그대로)
         if session.silentTurn, !session.textMode {

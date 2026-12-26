@@ -95,6 +95,11 @@ public enum AideSettings {
         get { d.object(forKey: "lidAwake") as? Bool ?? false }
         set { d.set(newValue, forKey: "lidAwake") }
     }
+    /// 말하기 키를 짧게 누르면 다시 누를 때까지 계속 듣기
+    public static var tapToTalk: Bool {
+        get { d.object(forKey: "tapToTalk") as? Bool ?? true }
+        set { d.set(newValue, forKey: "tapToTalk") }
+    }
     public static var wakeWordEnabled: Bool {
         get { d.object(forKey: "wakeWordEnabled") as? Bool ?? false }
         set { d.set(newValue, forKey: "wakeWordEnabled") }

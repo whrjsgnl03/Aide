@@ -68,10 +68,18 @@ public final class SessionController: ObservableObject {
         self.saveSession = saveSession
     }
 
+    /// 손을 떼고 듣는 중 (짧게 눌러 시작) — 끝내는 법을 화면에 알려 준다
+    public private(set) var handsFree = false
+    /// 듣는 동안 아직 받아쓴 말이 없을 때의 안내
+    public var listeningHint: String {
+        handsFree ? L("듣는 중 · \(AideSettings.holdKey.label) 를 다시 누르면 보내요", "Listening · press \(AideSettings.holdKey.label) again to send") : L("듣는 중…", "Listening…")
+    }
+
     public func warmUp() { _ = ensureBackend() }
 
     /// 듣기 시작. 그려 둔 그림은 남긴다 — 그림을 보면서 이어서 묻는 일이 많다 (지우기: ✕ 그림 지우기·Esc·AI 가 clear)
-    public func listeningStarted() {
+    public func listeningStarted(handsFree: Bool = false) {
+        self.handsFree = handsFree
         silentTurn = false
         speaker.stop()
         interruptIfBusy()

@@ -245,7 +245,7 @@ struct ChatView: View {
             case .thinking: return L("생각하는 중…", "Thinking…")
             case .looking: return L("화면 보는 중…", "Looking at the screen…")
             case .working: return L("조작 중 · Esc로 멈추기", "Working · Esc to stop")
-            case .listening: return session.userText.isEmpty ? L("듣는 중…", "Listening…") : "🎙 " + session.userText
+            case .listening: return session.userText.isEmpty ? session.listeningHint : "🎙 " + session.userText
             case .error(let m): return m
             default: return nil
             }
